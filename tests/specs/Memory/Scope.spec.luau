@@ -9,7 +9,6 @@ return function(context)
 	local Value = Seam.Value
 	local Computed = Seam.Computed
 	local New = Seam.New
-	local Component = Seam.Component
 
 	describe("Scope", function()
 		it("constructs scoped values and destroys them with the scope", function()
@@ -47,17 +46,11 @@ return function(context)
 
 		it("passes the scope to plain functions and to New", function()
 			local seen = nil
-			local Widget = Component({
-				Init = function(self, scope, properties)
-					self.Scope = scope
-					self.Text = properties.Text
-				end,
-				Construct = function(self)
-					local folder = Instance.new("Folder")
-					folder.Name = self.Text
-					return folder
-				end,
-			})
+			local function Widget(innerScope, properties)
+				return innerScope:New("Folder", {
+					Name = properties.Text,
+				})
+			end
 
 			local scope = Scope({
 				New = New,
@@ -69,7 +62,7 @@ return function(context)
 			scope:Mark()
 			expect(seen).toBe(scope)
 
-			local folder = scope:New(Widget, { Text = "Panel" })
+			local folder = Widget(scope, { Text = "Panel" })
 			expect(folder.Name).toBe("Panel")
 
 			local root = Instance.new("Folder")

@@ -29,11 +29,9 @@ local METADATA_BY_KEY : {[string] : Metadata} = {
 	Attribute = { CanBeScoped = false, Type = nil },
 	FollowProperty = { CanBeScoped = false, Type = nil },
 	FollowAttribute = { CanBeScoped = false, Type = nil },
-	Component = { CanBeScoped = true, Type = nil },
 	GetValue = { CanBeScoped = false, Type = nil },
 	SetValue = { CanBeScoped = false, Type = nil },
 	IsState = { CanBeScoped = false, Type = nil },
-	IsComponent = { CanBeScoped = false, Type = nil },
 	LockValue = { CanBeScoped = false, Type = nil },
 	Inspect = { CanBeScoped = true, Type = nil },
 }
@@ -85,11 +83,9 @@ local function EnsureRegistered()
 		Attribute = require(Declarations.Attribute),
 		FollowProperty = require(Declarations.FollowProperty),
 		FollowAttribute = require(Declarations.FollowAttribute),
-		Component = require(Declarations.Component),
 		GetValue = require(Utilities.GetValue),
 		SetValue = require(Utilities.SetValue),
 		IsState = require(Utilities.IsState),
-		IsComponent = require(Utilities.IsComponent),
 		LockValue = require(Utilities.LockValue),
 		Inspect = require(Utilities.Inspect),
 	})
