@@ -165,9 +165,10 @@ return function(value : any, speed : any, dampening : any)
 
 			BucketInstance:Add(StateManager.AttachStateToObject(object, {
 				Value = function()
-					Batch.Fire(ChangedSignal, "Value")
 					return self.Value
 				end,
+
+				Changed = ChangedSignal,
 
 				PropertyName = index,
 			}))

@@ -109,6 +109,8 @@ return function(value : any, tweenInformation : any)
 					return self.Value
 				end,
 
+				Changed = ChangedSignal,
+
 				PropertyName = index,
 			}))
 

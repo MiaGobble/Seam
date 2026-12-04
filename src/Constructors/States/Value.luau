@@ -204,6 +204,8 @@ return function(thisValue : any)
 				end
 			end,
 
+			Changed = ChangedSignal,
+
 			PropertyName = index,
 		}))
 		end,

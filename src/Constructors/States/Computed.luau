@@ -121,6 +121,8 @@ return function(callback : ((value : any) -> any) -> any?)
 					return CurrentValue
 				end,
 
+				Changed = ChangedSignal,
+
 				PropertyName = index,
 			}))
 
