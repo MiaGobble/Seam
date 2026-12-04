@@ -99,6 +99,8 @@ return function(callback : () -> any)
 					return self.Value
 				end,
 
+				Changed = ChangedSignal,
+
 				PropertyName = index,
 			}))
 

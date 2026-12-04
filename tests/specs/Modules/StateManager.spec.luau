@@ -4,6 +4,7 @@ return function(context)
 	local expect = context.expect
 	local Instance = context.Instance
 	local Value = context.Seam.Value
+	local Computed = context.Seam.Computed
 
 	local StateManager = context.requirePath({ "Modules", "StateManager" })
 
@@ -59,6 +60,38 @@ return function(context)
 			context.step(0)
 			expect(folder.Name).toBe("Drawer")
 
+			context.task.wait()
+			context.task.wait()
+		end)
+
+		it("updates an instance bound to a Value as soon as it changes, without a heartbeat", function()
+			local folder = Instance.new("Folder")
+			local name = Value("Panel")
+			name(folder, "Name")
+
+			expect(folder.Name).toBe("Panel")
+			name.Value = "Drawer"
+			expect(folder.Name).toBe("Drawer")
+
+			name:Destroy()
+			context.task.wait()
+			context.task.wait()
+		end)
+
+		it("updates an instance bound to a Computed as soon as it changes, without a heartbeat", function()
+			local folder = Instance.new("Folder")
+			local source = Value("Panel")
+			local label = Computed(function(use)
+				return `{use(source)}Label`
+			end)
+			label(folder, "Name")
+
+			expect(folder.Name).toBe("PanelLabel")
+			source.Value = "Drawer"
+			expect(folder.Name).toBe("DrawerLabel")
+
+			label:Destroy()
+			source:Destroy()
 			context.task.wait()
 			context.task.wait()
 		end)
