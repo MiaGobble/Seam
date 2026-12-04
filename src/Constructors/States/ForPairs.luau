@@ -1,17 +1,9 @@
-local ForPairs = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Symbol = require(Modules.Symbol)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 local Computed = require(script.Parent.Computed)
 
-ForPairs.__SEAM_INDEX = Symbol.new("ForPairs")
-ForPairs.__SEAM_CAN_BE_SCOPED = true
-
-function ForPairs.__CALLBACK(_ : Types.ConstructorCompiled, trackedValue : Types.ValueInstance<any>, callback : ((value : Types.ValueInstance<any>) -> any) -> any?)
+return function(trackedValue : any, callback : (use : (any) -> any, index : any, value : any) -> any)
 	local LastValues = {}
 	local OutputtedValues = {}
 
@@ -48,7 +40,5 @@ function ForPairs.__CALLBACK(_ : Types.ConstructorCompiled, trackedValue : Types
 		return ThisOuput
 	end)
 
-	return ActiveComputation :: Types.ForPairsInstance<any>
+	return ActiveComputation
 end
-
-return Compiler.CompileConstructor(ForPairs) :: Types.ForPairsConstructor<any>

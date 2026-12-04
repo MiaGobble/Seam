@@ -1,12 +1,8 @@
-local Component = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Symbol = require(Modules.Symbol)
 
-function Component.__CALLBACK(_ : Types.ConstructorCompiled, componentModule : {[any] : any})
+return function(componentModule : {[any] : any})
 	-- This function just validates what we have and turns the module into a class
 
 	if not componentModule.Init then
@@ -19,27 +15,25 @@ function Component.__CALLBACK(_ : Types.ConstructorCompiled, componentModule : {
 
 	componentModule.__index = componentModule
 
-	local ComponentObject : Types.ObjectDecompiled = {
-		__SEAM_COMPONENT = Symbol.new("Component"),
-	}
+	local ComponentSymbol = Symbol.new("Component")
 
-	function ComponentObject.__CALLBACK(_ : Types.ObjectCompiled, thisScope : Types.ScopeInstance?, properties : {[string] : any}) : any
-		local ClassInstance = setmetatable({}, componentModule) -- OOP but only kinda
+	return setmetatable({}, {
+		__index = function(_, index)
+			if index == "__SEAM_COMPONENT" then
+				return ComponentSymbol
+			end
 
-		ClassInstance:Init(thisScope, properties)
+			return componentModule[index]
+		end,
+		__newindex = function(_, index, value)
+			componentModule[index] = value
+		end,
+		__call = function(_, thisScope, properties)
+			local ClassInstance = setmetatable({}, componentModule)
 
-		return ClassInstance:Construct(thisScope, properties)
-	end
+			ClassInstance:Init(thisScope, properties)
 
-	function ComponentObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		return componentModule[index]
-	end
-
-	function ComponentObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, value : any?)
-		componentModule[index] = value
-	end
-
-	return Compiler.CompileObject(ComponentObject) :: (thisScope : Types.ScopeInstance?, properties : {[string] : any}) -> any
+			return ClassInstance:Construct(thisScope, properties)
+		end,
+	})
 end
-
-return Compiler.CompileConstructor(Component) :: Types.Component

@@ -1,5 +1,3 @@
-local Tween = {}
-
 -- Constants
 local EPSILON = 0.001
 
@@ -9,8 +7,6 @@ local TweenService = game:GetService("TweenService")
 -- Imports
 local Constructors = script.Parent.Parent.Parent
 local Modules = Constructors.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Batch = require(Modules.Batch)
 local GetValue = require(Constructors.Utilities.GetValue)
 local StateManager = require(Modules.StateManager)
@@ -20,9 +16,6 @@ local Signal = require(Modules.Signal)
 local IsValueChanged = require(Modules.IsValueChanged)
 local Symbol = require(Modules.Symbol)
 local UpdateSignals = require(Modules.UpdateSignals)
-
-Tween.__SEAM_OBJECT = Symbol.new("Tween")
-Tween.__SEAM_CAN_BE_SCOPED = true
 
 local function ConvertValueToUnpackedTweens(value : any)
 	local ValueType = typeof(value)
@@ -49,7 +42,7 @@ local function GetTweenPosition(thisTween : any, thisTweenInformation : TweenInf
 	return Position, Alpha
 end
 
-function Tween.__CALLBACK(_ : Types.ConstructorCompiled, value : any, tweenInformation : Types.BaseState<any> | TweenInfo) : Types.TweenInstance<any>
+return function(value : any, tweenInformation : any)
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
 	local UnpackedTweens = ConvertValueToUnpackedTweens(CurrentTarget)
@@ -59,7 +52,7 @@ function Tween.__CALLBACK(_ : Types.ConstructorCompiled, value : any, tweenInfor
 	local CurrentValue = CurrentTarget
 	local LastValue = CurrentTarget
 	local IsSleeping = false
-	local ActiveValue : Types.ObjectCompiled
+	local ActiveValue : any
 
 	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
 		if IsSleeping then
@@ -95,7 +88,7 @@ function Tween.__CALLBACK(_ : Types.ConstructorCompiled, value : any, tweenInfor
 		end
 	end))
 
-	local TweenObject : Types.ObjectDecompiled = {
+	local TweenObject = {
 		__SEAM_OBJECT = Symbol.new("Tween"),
 		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
@@ -107,31 +100,30 @@ function Tween.__CALLBACK(_ : Types.ConstructorCompiled, value : any, tweenInfor
 		BucketInstance = nil
 	end
 
-	function TweenObject.__CALLBACK(self : Types.ObjectCompiled, object : any, index : string)
-		AttachedSignal:Fire(object)
+	ActiveValue = setmetatable({}, {
+		__call = function(self, object, index)
+			AttachedSignal:Fire(object)
 
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				return self.Value
-			end,
+			BucketInstance:Add(StateManager.AttachStateToObject(object, {
+				Value = function()
+					return self.Value
+				end,
 
-			PropertyName = index,
-		}))
+				PropertyName = index,
+			}))
 
-		return ActiveValue
-	end
-
-	function TweenObject.__INDEX(_ : Types.ObjectCompiled, index : string)
+			return ActiveValue
+		end,
+		__index = function(_, index)
 		if index == "Value" then
 			return CurrentValue
 		elseif index == "TweenInfo" then
 			return tweenInformation
 		end
 
-		return nil
-	end
-
-	function TweenObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
+		return TweenObject[index]
+		end,
+		__newindex = function(_, index, newValue)
 		if index == "Target" then
 			IsSleeping = false
 			CurrentTarget = GetValue(newValue)
@@ -158,15 +150,12 @@ function Tween.__CALLBACK(_ : Types.ConstructorCompiled, value : any, tweenInfor
 			IsSleeping = false
 			tweenInformation = newValue
 		end
-	end
-
-	ActiveValue = Compiler.CompileObject(TweenObject)
+		end,
+	})
 
 	if typeof(value) == "table" and value.__SEAM_OBJECT then
 		value(ActiveValue, "Target")
 	end
 
-	return ActiveValue :: Types.TweenInstance<any>
+	return ActiveValue
 end
-
-return Compiler.CompileConstructor(Tween) :: Types.TweenConstructor<any>

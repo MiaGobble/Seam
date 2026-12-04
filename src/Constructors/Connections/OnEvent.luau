@@ -1,21 +1,20 @@
-local OnEvent = {}
-
 -- Types
-type EventBinding = {Destroy : () -> nil,} & typeof(setmetatable({}, {__call = function(_, object : Instance, callback : (...any?) -> nil) end,}))
+type EventBinding = {
+	Destroy : (self : EventBinding) -> (),
+	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> RBXScriptConnection,
+}
 
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Symbol = require(Modules.Symbol)
 
-OnEvent.__SEAM_CAN_BE_SCOPED = true
+local ONEVENT_INDEX_SYMBOL = Symbol.new("OnEvent")
 
-function OnEvent.__CALLBACK(self : Types.ConstructorCompiled, eventName : string) : RBXScriptConnection
-	local EventBinding : Types.ObjectDecompiled = {}
+return function(eventName : string) : RBXScriptConnection
+	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k",})
 
-	EventBinding.__SEAM_INDEX = Symbol.new("OnEvent")
+	EventBinding.__SEAM_INDEX = ONEVENT_INDEX_SYMBOL
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	function EventBinding.Destroy(self : EventBinding)
@@ -28,7 +27,7 @@ function OnEvent.__CALLBACK(self : Types.ConstructorCompiled, eventName : string
 		end
 	end
 
-	function EventBinding.__CALLBACK(self : EventBinding, object : Instance, callback : (...any?) -> nil)
+	function EventBinding.Bind(self : EventBinding, object : Instance, callback : (...any?) -> nil)
 		local ExistingConnection = ActiveConnections[object]
 		if ExistingConnection and ExistingConnection.Connected then
 			ExistingConnection:Disconnect()
@@ -40,7 +39,5 @@ function OnEvent.__CALLBACK(self : Types.ConstructorCompiled, eventName : string
 		return Connection
 	end
 
-	return Compiler.CompileObject(EventBinding) :: EventBinding
+	return EventBinding
 end
-
-return Compiler.CompileConstructor(OnEvent) :: Types.OnEvent

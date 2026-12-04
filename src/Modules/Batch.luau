@@ -6,7 +6,11 @@ type BatchedArguments = {
 	[number] : any,
 }
 
-export type Batch = ((callback : (...any) -> ...any, ...any) -> ...any)
+export type Batch = {
+	Begin : () -> (),
+	End : () -> (),
+	Fire : (changedSignal : any, ...any) -> (),
+} & ((callback : (...any) -> ...any, ...any) -> ...any)
 
 -- Variables
 local ActiveDepth = 0

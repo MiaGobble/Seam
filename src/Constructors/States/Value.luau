@@ -1,9 +1,5 @@
-local Value = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Batch = require(Modules.Batch)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
@@ -11,16 +7,13 @@ local Signal = require(Modules.Signal)
 local IsValueChanged = require(Modules.IsValueChanged)
 local Symbol = require(Modules.Symbol)
 
-Value.__SEAM_INDEX = Symbol.new("Value")
-Value.__SEAM_CAN_BE_SCOPED = true
-
-function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
+return function(thisValue : any)
 	local BucketInstance = Bucket.new()
 	local ChangedSignal = Signal.new()
 	local AttachedSignal = Signal.new()
 	local IsLocked = false
 	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
-	local ActiveValue : Types.ObjectCompiled
+	local ActiveValue : any
 
 	if ValueType == "table" then
 		-- Seam values clone tables before using them
@@ -96,7 +89,7 @@ function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
 		This.Changed -> As rbxscriptsignal
 	--]]
 
-	local ValueObject : Types.ObjectDecompiled = {
+	local ValueObject = {
 		__SEAM_OBJECT = Symbol.new("Value"),
 		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
@@ -106,7 +99,7 @@ function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
 		BucketInstance:Destroy()
 	end
 
-	function ValueObject.TableInsert(_ : Types.ObjectCompiled, insertedValue : any, path : {any}?)
+	function ValueObject.TableInsert(_ : any, insertedValue : any, path : {any}?)
 		local NewRoot, TargetTable = CloneTableToPath(path)
 
 		table.insert(TargetTable, insertedValue)
@@ -114,7 +107,7 @@ function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
 		ActiveValue.Value = NewRoot
 	end
 
-	function ValueObject.TableRemove(_ : Types.ObjectCompiled, removedValueIndex : number, path : {any}?)
+	function ValueObject.TableRemove(_ : any, removedValueIndex : number, path : {any}?)
 		if typeof(removedValueIndex) ~= "number" then
 			error("RemovedValueIndex must be a number")
 		end
@@ -126,7 +119,7 @@ function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
 		ActiveValue.Value = NewRoot
 	end
 
-	function ValueObject.TableSet(_ : Types.ObjectCompiled, newTargetValue : any, path : {any}?)
+	function ValueObject.TableSet(_ : any, newTargetValue : any, path : {any}?)
 		local SafePath = if path ~= nil then path else {}
 
 		if typeof(SafePath) ~= "table" then
@@ -143,7 +136,49 @@ function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
 		ActiveValue.Value = NewRoot
 	end
 
-	function ValueObject.__CALLBACK(_ : Types.ObjectCompiled, object : any, index : string)
+	ActiveValue = setmetatable({}, {
+		__index = function(_, index)
+			if index == "Value" then
+				return thisValue
+			end
+
+			return ValueObject[index]
+		end,
+		__newindex = function(_, index, newValue)
+			if index == "Value" then
+				if IsLocked then
+					error("Attempt to modify value when locked.")
+				end
+
+				if ValueType ~= nil then
+					if newValue ~= nil and typeof(newValue) ~= ValueType then
+						error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
+					end
+				elseif newValue ~= nil then
+					ValueType = typeof(newValue)
+				end
+
+				if not IsValueChanged(thisValue, newValue) then
+					return
+				end
+
+				thisValue = newValue
+
+				Batch.Fire(ChangedSignal, "Value", thisValue)
+				return
+			elseif index == "__LOCKED" then
+				if newValue == true then
+					IsLocked = true
+					ActiveValue:Destroy()
+					return
+				else
+					error("Can not unlock values.")
+				end
+			else
+				error("Ran into an unexpected error")
+			end
+		end,
+		__call = function(_, object, index)
 		if not object then
 			return
 		end
@@ -171,55 +206,8 @@ function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
 
 			PropertyName = index,
 		}))
-	end
+		end,
+	})
 
-	function ValueObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			return thisValue
-		end
-
-		return nil
-	end
-
-	function ValueObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
-		if index == "Value" then
-			if IsLocked then
-				error("Attempt to modify value when locked.")
-			end
-
-			if ValueType ~= nil then
-				if newValue ~= nil and typeof(newValue) ~= ValueType then
-					error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
-				end
-			elseif newValue ~= nil then
-				ValueType = typeof(newValue)
-			end
-
-			if not IsValueChanged(thisValue, newValue) then
-				return
-			end
-
-			thisValue = newValue
-
-			-- Make sure to fire the changed signal for other states
-			Batch.Fire(ChangedSignal, "Value", thisValue)
-			return
-		elseif index == "__LOCKED" then
-			if newValue == true then
-				IsLocked = true
-				ActiveValue:Destroy()
-				return
-			else
-				error("Can not unlock values.")
-			end
-		else
-			error("Ran into an unexpected error")
-		end
-	end
-
-	ActiveValue = Compiler.CompileObject(ValueObject)
-
-	return ActiveValue :: Types.ValueInstance<any>
+	return ActiveValue
 end
-
-return Compiler.CompileConstructor(Value) :: Types.ValueConstructor<any>

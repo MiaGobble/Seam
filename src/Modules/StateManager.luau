@@ -4,6 +4,7 @@ local StateManager = {}
 type StateInstance = {
 	Value : () -> any?,
 	PropertyName : string,
+	Changed : RBXScriptSignal?,
 }
 
 -- Imports

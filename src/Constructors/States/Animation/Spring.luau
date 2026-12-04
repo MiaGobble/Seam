@@ -1,13 +1,9 @@
-local Spring = {}
-
 -- Constants
 local EPSILON = 0.001
 
 -- Imports
 local Constructors = script.Parent.Parent.Parent
 local Modules = Constructors.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Batch = require(Modules.Batch)
 local GetValue = require(Constructors.Utilities.GetValue)
 local StateManager = require(Modules.StateManager)
@@ -18,13 +14,12 @@ local IsValueChanged = require(Modules.IsValueChanged)
 local Symbol = require(Modules.Symbol)
 local UpdateSignals = require(Modules.UpdateSignals)
 
-Spring.__SEAM_OBJECT = Symbol.new("Spring")
-Spring.__SEAM_CAN_BE_SCOPED = true
-
-local function GetPositionAndVelocity(oldPosition : number, oldVelocity : number, target : number, dampening : number, speed : number, timeStarted : number) : (number, number)
+local function GetPositionAndVelocity(oldPosition : number, oldVelocity : number, target : number, dampening : any, speed : any, timeStarted : number) : (number, number)
+	local Dampening = (dampening :: any) :: number
+	local Speed = (speed :: any) :: number
 	local TimePassed = os.clock() - timeStarted
-	local TimeValue = TimePassed * speed
-	local DampeningSquared = dampening ^ 2
+	local TimeValue = TimePassed * Speed
+	local DampeningSquared = Dampening ^ 2
 	local HighSpeedTime = nil
 	local Cosine = nil
 	local Sine = nil
@@ -34,7 +29,7 @@ local function GetPositionAndVelocity(oldPosition : number, oldVelocity : number
 
 		HighSpeedTime = (1 - DampeningSquared) ^ 0.5
 
-		local EulersFastTime = math.exp(-dampening * TimeValue) / HighSpeedTime
+		local EulersFastTime = math.exp(-Dampening * TimeValue) / HighSpeedTime
 		Cosine = EulersFastTime * math.cos(HighSpeedTime * TimeValue)
 		Sine = EulersFastTime * math.sin(HighSpeedTime * TimeValue)
 	elseif DampeningSquared == 1 then
@@ -42,27 +37,27 @@ local function GetPositionAndVelocity(oldPosition : number, oldVelocity : number
 
 		HighSpeedTime = 1
 
-		local EulersFastTime = math.exp(-dampening * TimeValue)
+		local EulersFastTime = math.exp(-Dampening * TimeValue)
 		Cosine = EulersFastTime
 		Sine = EulersFastTime * TimeValue
 	else
 		-- Over dampened
 
 		HighSpeedTime = (DampeningSquared - 1) ^ 0.5
-		Cosine = math.exp((-dampening + HighSpeedTime) * TimeValue) / (2 * HighSpeedTime) + math.exp((-dampening - HighSpeedTime) * TimeValue) / (2 * HighSpeedTime)
-		Sine = math.exp((-dampening + HighSpeedTime) * TimeValue) / (2 * HighSpeedTime) - math.exp((-dampening - HighSpeedTime) * TimeValue) / (2 * HighSpeedTime)
+		Cosine = math.exp((-Dampening + HighSpeedTime) * TimeValue) / (2 * HighSpeedTime) + math.exp((-Dampening - HighSpeedTime) * TimeValue) / (2 * HighSpeedTime)
+		Sine = math.exp((-Dampening + HighSpeedTime) * TimeValue) / (2 * HighSpeedTime) - math.exp((-Dampening - HighSpeedTime) * TimeValue) / (2 * HighSpeedTime)
 	end
 
 	local Value0 = {
-		HighSpeedTime * Cosine + dampening * Sine,
-		1 - (HighSpeedTime * Cosine + dampening * Sine),
-		Sine / speed,
+		HighSpeedTime * Cosine + Dampening * Sine,
+		1 - (HighSpeedTime * Cosine + Dampening * Sine),
+		Sine / Speed,
 	}
 
 	local Value1 = {
-		-speed * Sine,
-		speed * Sine,
-		HighSpeedTime * Cosine - dampening * Sine,
+		-Speed * Sine,
+		Speed * Sine,
+		HighSpeedTime * Cosine - Dampening * Sine,
 	}
 
 	local Position = Value0[1] * oldPosition + Value0[2] * target + Value0[3] * oldVelocity
@@ -87,7 +82,7 @@ local function ConvertValueToUnpackedSprings(value : any)
 	return UnpackedValue
 end
 
-function Spring.__CALLBACK(_ : Types.ConstructorCompiled, value : Types.BaseState<any> | any, speed : Types.BaseState<any> | number, dampening : Types.BaseState<any> | number) : Types.SpringInstance<any>
+return function(value : any, speed : any, dampening : any)
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
 	local UnpackedSprings = ConvertValueToUnpackedSprings(CurrentTarget)
@@ -97,7 +92,7 @@ function Spring.__CALLBACK(_ : Types.ConstructorCompiled, value : Types.BaseStat
 	local CurrentValue = CurrentTarget
 	local LastValue = CurrentTarget
 	local IsSleeping = false
-	local ActiveValue : Types.ObjectCompiled
+	local ActiveValue : any
 
 	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
 		if IsSleeping then
@@ -152,7 +147,7 @@ function Spring.__CALLBACK(_ : Types.ConstructorCompiled, value : Types.BaseStat
 		end
 	end))
 
-	local SpringObject : Types.ObjectDecompiled = {
+	local SpringObject = {
 		__SEAM_OBJECT = Symbol.new("Spring"),
 		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
@@ -164,22 +159,22 @@ function Spring.__CALLBACK(_ : Types.ConstructorCompiled, value : Types.BaseStat
 		BucketInstance = nil
 	end
 
-	function SpringObject.__CALLBACK(self : Types.ObjectCompiled, object : any, index : string)
-		AttachedSignal:Fire(object)
+	ActiveValue = setmetatable({}, {
+		__call = function(self, object, index)
+			AttachedSignal:Fire(object)
 
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				Batch.Fire(ChangedSignal, "Value")
-				return self.Value
-			end,
+			BucketInstance:Add(StateManager.AttachStateToObject(object, {
+				Value = function()
+					Batch.Fire(ChangedSignal, "Value")
+					return self.Value
+				end,
 
-			PropertyName = index,
-		}))
+				PropertyName = index,
+			}))
 
-		return ActiveValue
-	end
-
-	function SpringObject.__INDEX(_ : Types.ObjectCompiled, index : string)
+			return ActiveValue
+		end,
+		__index = function(_, index)
 		if index == "Value" then
 			return CurrentValue
 		elseif index == "Velocity" then
@@ -198,10 +193,9 @@ function Spring.__CALLBACK(_ : Types.ConstructorCompiled, value : Types.BaseStat
 			return dampening
 		end
 
-		return nil
-	end
-
-	function SpringObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
+		return SpringObject[index]
+		end,
+		__newindex = function(_, index, newValue)
 		if index == "Target" then
 			IsSleeping = false
 			CurrentTarget = GetValue(newValue)
@@ -245,15 +239,12 @@ function Spring.__CALLBACK(_ : Types.ConstructorCompiled, value : Types.BaseStat
 				thisSpring.StartingTime = os.clock()
 			end
 		end
-	end
-
-	ActiveValue = Compiler.CompileObject(SpringObject)
+		end,
+	})
 
 	if typeof(value) == "table" and value.__SEAM_OBJECT then
 		value(ActiveValue, "Target")
 	end
 
-	return ActiveValue :: Types.SpringInstance<any>
+	return ActiveValue
 end
-
-return Compiler.CompileConstructor(Spring) :: Types.SpringConstructor<any>

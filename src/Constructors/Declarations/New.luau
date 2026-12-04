@@ -1,18 +1,20 @@
-local New = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Symbol = require(Modules.Symbol)
+local ConstructorMetadata = require(Modules.ConstructorMetadata)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 local Children = require(script.Parent.Children)
 
-New.__SEAM_OBJECT = Symbol.new("New")
-New.__SEAM_CAN_BE_SCOPED = true
+local function ApplyIndexBinding(indexBinding : any, object : Instance, property : any)
+	if typeof(indexBinding) == "table" and typeof(indexBinding.Bind) == "function" then
+		return indexBinding:Bind(object, property)
+	end
 
-function New.__CALLBACK(_ : Types.ConstructorCompiled, class : string | Instance | (Types.ScopeInstance?, {[any] : any}) -> any, properties : {[any] : any}, thisScope : Types.ScopeInstance?)
-	local Object = nil
+	return indexBinding(object, property)
+end
+
+return function(class : string | Instance | (any?, {[any] : any}) -> any, properties : {[any] : any}, thisScope : any?)
+	local Object : any = nil
+	local ComponentConstructor : ((any?, {[any] : any}) -> any)? = nil
 
 	if typeof(class) == "Instance" then
 		-- Hydration
@@ -22,7 +24,7 @@ function New.__CALLBACK(_ : Types.ConstructorCompiled, class : string | Instance
 		Object = Instance.new(class)
 	elseif typeof(class) == "table" and class.__SEAM_COMPONENT then
 		-- Custom component
-		Object = nil
+		ComponentConstructor = class :: any
 	else
 		-- Invalid class
 		error(`Invalid class type! Expected string or instance, got {typeof(class)}: {CreateDeepTraceback()}`)
@@ -31,17 +33,23 @@ function New.__CALLBACK(_ : Types.ConstructorCompiled, class : string | Instance
 	if Object then
 		-- Normal construction or hydration
 		for index, property in properties do
-			if typeof(index) == "table" then
-				if index.__SEAM_INDEX then
-					-- A seam index is something like Attribute, Children, or Lifetime
-					index(Object, property)
+			local IndexType = ConstructorMetadata.GetType(index)
+
+			if IndexType == "index" then
+				-- A seam index is something like Attribute, Children, or Lifetime
+				ApplyIndexBinding(index, Object, property)
+			elseif typeof(index) == "table" then
+				local LegacyIndexType = ConstructorMetadata.GetType(index)
+
+				if LegacyIndexType == "index" then
+					ApplyIndexBinding(index, Object, property)
 				else
 					error(`Object hydration recieved invalid index type! Expected Seam object or string, got table ({Object:GetFullName()}); {CreateDeepTraceback()}`)
 				end
 			elseif typeof(index) == "number" then -- Allows for implicit
 				Children(Object, property)
-			elseif typeof(property) == "table" then
-				if property.__SEAM_OBJECT then
+			elseif typeof(property) == "table" or typeof(property) == "function" then
+				if ConstructorMetadata.GetType(property) == "object" then
 					-- A seam object is something like Computed, Value, or Spring
 					property(Object, index)
 				else
@@ -53,10 +61,12 @@ function New.__CALLBACK(_ : Types.ConstructorCompiled, class : string | Instance
 		end
 	else
 		-- Custom component
-		Object = class(thisScope, properties)
+		if ComponentConstructor == nil then
+			error(`Invalid component constructor type! Expected callable component, got {typeof(class)}: {CreateDeepTraceback()}`)
+		end
+
+		Object = ComponentConstructor(thisScope, properties)
 	end
 
 	return Object
 end
-
-return Compiler.CompileConstructor(New) :: Types.NewConstructor

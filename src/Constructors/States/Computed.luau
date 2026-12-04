@@ -1,9 +1,5 @@
-local Computed = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Batch = require(Modules.Batch)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
@@ -12,10 +8,7 @@ local Symbol = require(Modules.Symbol)
 local GetValue = require(script.Parent.Parent.Utilities.GetValue)
 local IsState = require(script.Parent.Parent.Utilities.IsState)
 
-Computed.__SEAM_INDEX = Symbol.new("Computed")
-Computed.__SEAM_CAN_BE_SCOPED = true
-
-function Computed.__CALLBACK(_ : Types.ConstructorCompiled, callback : ((value : Types.ValueInstance<any>) -> any) -> any?)
+return function(callback : ((value : any) -> any) -> any?)
 	-- This shit has caused me so much pain
 	local BucketInstance = Bucket.new()
 	local ChangedSignal = Signal.new()
@@ -25,7 +18,7 @@ function Computed.__CALLBACK(_ : Types.ConstructorCompiled, callback : ((value :
 	local AttachedSignal = Signal.new()
 	local IsRecomputing = false
 	local RecomputeAndFireChanged
-	local ActiveComputation : Types.ObjectCompiled
+	local ActiveComputation : any
 
 	local function CleanupDependencyConnections()
 		for _, connection in DependencyConnections do
@@ -46,7 +39,7 @@ function Computed.__CALLBACK(_ : Types.ConstructorCompiled, callback : ((value :
 
 		local SeenDependencies : {[any] : boolean} = {}
 
-		local function Use(thisValue : Types.ValueInstance<any>)
+		local function Use(thisValue : any)
 			-- Is Use connecting to a state? If not, just get the value
 
 			if thisValue ~= nil and IsState(thisValue) then
@@ -87,7 +80,7 @@ function Computed.__CALLBACK(_ : Types.ConstructorCompiled, callback : ((value :
 		RecomputeCore()
 	end
 
-	local ComputationObject : Types.ObjectDecompiled = {
+	local ComputationObject = {
 		__SEAM_OBJECT = Symbol.new("ComputedInstance"),
 	}
 
@@ -96,54 +89,44 @@ function Computed.__CALLBACK(_ : Types.ConstructorCompiled, callback : ((value :
 		BucketInstance:Destroy()
 	end
 
-	function ComputationObject.__CALLBACK(_ : Types.ObjectCompiled, object : Instance, index : string)
-		AttachedSignal:Fire(object)
-
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				-- We don't want to re-calculate the computed when the states haven't changed,
-				-- so let's just force-calculate only when it's first checked
-
+	ActiveComputation = setmetatable({}, {
+		__index = function(_, index)
+			if index == "Value" then
 				if not IsInitialized then
 					RecomputeSilently()
 				end
 
 				return CurrentValue
-			end,
+			elseif index == "Changed" then
+				if not IsInitialized then
+					RecomputeSilently()
+				end
 
-			PropertyName = index,
-		}))
-
-		return ActiveComputation
-	end
-
-	function ComputationObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			-- Same as above, let's not re-calculate
-
-			if not IsInitialized then
-				RecomputeSilently()
+				return ChangedSignal
+			elseif index == "AttachedToInstance" then
+				return AttachedSignal
 			end
 
-			return CurrentValue
-		elseif index == "Changed" then
-			-- We need to connect the Use() functions here to track changes
+			return ComputationObject[index]
+		end,
+		__call = function(_, object : Instance, index : string)
+			AttachedSignal:Fire(object)
 
-			if not IsInitialized then
-				RecomputeSilently()
-			end
+			BucketInstance:Add(StateManager.AttachStateToObject(object, {
+				Value = function()
+					if not IsInitialized then
+						RecomputeSilently()
+					end
 
-			return ChangedSignal
-		elseif index == "AttachedToInstance" then
-			return AttachedSignal
-		end
+					return CurrentValue
+				end,
 
-		return nil
-	end
+				PropertyName = index,
+			}))
 
-	ActiveComputation = Compiler.CompileObject(ComputationObject)
+			return ActiveComputation
+		end,
+	})
 
-	return ActiveComputation :: Types.ComputedInstance<any>
+	return ActiveComputation
 end
-
-return Compiler.CompileConstructor(Computed) :: Types.ComputedConstructor<any>
