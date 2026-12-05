@@ -22,8 +22,11 @@
 
 	The first read of a chain that has never evaluated is the one place a
 	call would still nest: reading .Value runs that computed, which reads the
-	previous .Value, and so on. Drive turns that pull into coroutines and
-	resumes them from this loop, so a 500-layer read stays flat.
+	previous .Value, and so on. Drive keeps that pull on an explicit stack.
+	A nested read throws a pull request instead of calling deeper. The loop
+	runs the child to completion, then runs the parent again from the top,
+	so a 500-layer read stays flat. The parent callback must not pcall across
+	use(), or it will swallow that request.
 
 	How to use it
 
@@ -171,7 +174,7 @@ function Graph.PopActive(node : Node)
 	end
 end
 
--- Nested .Value reads resume here, so a deep chain does not nest.
+-- Nested .Value reads throw a pull request, so a deep chain does not nest.
 local PULL = {}
 
 function Graph.Drive(evaluate : () -> ())
