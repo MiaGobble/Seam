@@ -9,9 +9,68 @@ local Symbol = require(Modules.Symbol)
 local IsValueChanged = require(Modules.IsValueChanged)
 local IsState = require(Utilities.IsState)
 
+-- Constants
+const COMPUTED_SYMBOL = Symbol.new("ComputedInstance")
+
+-- Variables
+const ComputedMethods = {}
+
+local function EnsureBucket(self)
+	local BucketInstance = self.__SEAM_BUCKET
+
+	if BucketInstance == nil then
+		BucketInstance = Bucket.new()
+		rawset(self, "__SEAM_BUCKET", BucketInstance)
+	end
+
+	return BucketInstance
+end
+
+local function EnsureAttached(self)
+	local AttachedSignal = self.__SEAM_ATTACHED
+
+	if AttachedSignal == nil then
+		AttachedSignal = Signal.new()
+		rawset(self, "__SEAM_ATTACHED", AttachedSignal)
+	end
+
+	return AttachedSignal
+end
+
+function ComputedMethods:Destroy()
+	Graph.DestroyNode(self.__SEAM_NODE)
+
+	local BucketInstance = self.__SEAM_BUCKET
+
+	if BucketInstance ~= nil then
+		BucketInstance:Destroy()
+	end
+end
+
+const ComputedMetatable = {
+	__index = function(self, index)
+		if index == "Value" then
+			return self.__SEAM_PULL()
+		elseif index == "AttachedToInstance" then
+			return EnsureAttached(self)
+		end
+
+		return ComputedMethods[index]
+	end,
+
+	__call = function(self, object : Instance, index : string)
+		EnsureAttached(self):Fire(object)
+
+		EnsureBucket(self):Add(StateManager.AttachStateToObject(object, {
+			Value = self.__SEAM_PULL,
+			PropertyName = index,
+		}))
+
+		return self
+	end,
+}
+
 return function(callback : ((value : any) -> any) -> any?)
-	local BucketInstance = Bucket.new()
-	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
 	local IsInitialized = false
 	local Seen : {[any] : boolean} = {}
@@ -109,42 +168,12 @@ return function(callback : ((value : any) -> any) -> any?)
 
 	Node.Evaluate = Run
 
-	local ComputationObject = {
-		__SEAM_OBJECT = Symbol.new("ComputedInstance"),
-	}
-
-	function ComputationObject.Destroy()
-		Graph.DestroyNode(Node)
-		BucketInstance:Destroy()
-	end
-
 	ActiveComputation = setmetatable({
 		__SEAM_STATE = true,
 		__SEAM_PULL = Ensure,
-	}, {
-		__index = function(_, index)
-			if index == "Value" then
-				return Ensure()
-			elseif index == "AttachedToInstance" then
-				return AttachedSignal
-			end
-
-			return ComputationObject[index]
-		end,
-		__call = function(_, object : Instance, index : string)
-			AttachedSignal:Fire(object)
-
-			BucketInstance:Add(StateManager.AttachStateToObject(object, {
-				Value = function()
-					return Ensure()
-				end,
-
-				PropertyName = index,
-			}))
-
-			return ActiveComputation
-		end,
-	})
+		__SEAM_NODE = Node,
+		__SEAM_OBJECT = COMPUTED_SYMBOL,
+	}, ComputedMetatable)
 
 	Graph.Register(ActiveComputation, Node)
 
