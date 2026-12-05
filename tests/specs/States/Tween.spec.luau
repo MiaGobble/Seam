@@ -7,6 +7,7 @@ return function(context)
 
 	local Tween = Seam.Tween
 	local Value = Seam.Value
+	local OnChanged = Seam.OnChanged
 
 	local function linear(time)
 		return {
@@ -28,7 +29,7 @@ return function(context)
 			expect(tween.Value).toBeCloseTo(2.5)
 
 			local fires = 0
-			tween.Changed:Connect(function()
+			OnChanged(tween, function()
 				fires += 1
 			end)
 

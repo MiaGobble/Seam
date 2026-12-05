@@ -6,12 +6,13 @@ return function(context)
 
 	local Batch = Seam.Batch
 	local Value = Seam.Value
+	local OnChanged = Seam.OnChanged
 
 	describe("Batch", function()
 		it("returns the callback results and flushes each signal once", function()
 			local state = Value(1)
 			local seen = {}
-			state.Changed:Connect(function(_property, value)
+			OnChanged(state, function(_property, value)
 				table.insert(seen, value)
 			end)
 
@@ -31,7 +32,7 @@ return function(context)
 		it("waits for the outermost batch before firing", function()
 			local state = Value(0)
 			local seen = {}
-			state.Changed:Connect(function(_property, value)
+			OnChanged(state, function(_property, value)
 				table.insert(seen, value)
 			end)
 
@@ -49,7 +50,7 @@ return function(context)
 		it("closes the batch when the callback throws", function()
 			local state = Value(1)
 			local seen = {}
-			state.Changed:Connect(function(_property, value)
+			OnChanged(state, function(_property, value)
 				table.insert(seen, value)
 			end)
 

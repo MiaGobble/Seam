@@ -1,21 +1,19 @@
-local OnChanged = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Symbol = require(Modules.Symbol)
+local Graph = require(Modules.Graph)
 
-OnChanged.__SEAM_INDEX = Symbol.new("OnChanged")
-OnChanged.__SEAM_CAN_BE_SCOPED = true
+return function(object : any, callback : (propertyChanged : string, newValue : any) -> nil)
+	if typeof(object) == "Instance" then
+		return object.Changed:Connect(function(propertyName : string)
+			callback(propertyName, object[propertyName])
+		end)
+	end
 
-function OnChanged.__CALLBACK(self : Types.ConstructorCompiled, object : any, callback : (propertyChanged : string, newValue : any) -> nil) : RBXScriptConnection
-	-- Fortunately, states also have a Changed signal, so this works out perfectly
-	-- for states as well!
+	if typeof(object) ~= "table" or object.__SEAM_STATE ~= true then
+		error("OnChanged expected an Instance or a Seam state")
+	end
 
-	return (object.Changed :: RBXScriptSignal):Connect(function(propertyName : string)
-		callback(propertyName, object[propertyName])
+	return Graph.Listen(object, function()
+		callback("Value", object.Value)
 	end)
 end
-
-return Compiler.CompileConstructor(OnChanged) :: Types.OnChanged
