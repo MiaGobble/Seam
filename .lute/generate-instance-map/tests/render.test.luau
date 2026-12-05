@@ -5,88 +5,79 @@
 	optional Properties, Property<T> and AncestorClasses exports.
 ]]
 
+-- Constants
+const FIXTURE = ".lute/generate-instance-map/tests/fixtures/apiDump.json" -- Relative to the repository root, where tests run from
+
+-- Imports
 const fs = require("@std/fs")
 const json = require("@std/json")
 const test = require("@std/test")
 
-const dump = require("../dump")
-const render = require("../render")
+const Dump = require("../dump")
+const Render = require("../render")
 
--- Constants --
-
--- Relative to the repository root, where tests are run from
-const FIXTURE = ".lute/generate-instance-map/tests/fixtures/api-dump.json"
-
--- Functions --
-
-const function loadIndex(): dump.ClassIndex
-	return dump.indexClasses(dump.parse(json.deserialize(fs.readFileToString(FIXTURE))) :: dump.Dump)
+const function LoadClassIndex() : Dump.ClassIndex
+	return Dump.IndexClasses(Dump.Parse(json.deserialize(fs.readFileToString(FIXTURE))) :: Dump.ApiDump)
 end
 
-const function renderModule(overrides: { [string]: any }?): (string, { string })
-	const options: any = {
-		command = "generate-instance-map -p",
-		classNames = { "Frame", "TextLabel" },
-		classIndex = loadIndex(),
+const function RenderModule(overrides : {[string] : any}?) : (string, {string})
+	const Options : any = {
+		Command = "generate-instance-map -p",
+		ClassNames = {"Frame", "TextLabel"},
+		ClassIndex = LoadClassIndex(),
 	}
 	for key, value in overrides or {} do
-		options[key] = value
+		Options[key] = value
 	end
 
-	return render.module(options)
+	return Render.RenderModule(Options)
 end
 
 test.suite("render", function(suite)
 	suite:case("quotes every table key", function(assert)
-		assert.eq(render.tableKey("Name"), '["Name"]')
-		assert.eq(render.tableKey("Odd Name"), '["Odd Name"]')
-		assert.eq(render.tableKey("end"), '["end"]')
-		assert.eq(render.tableKey('"TODO" Color'), '["\\"TODO\\" Color"]')
+		assert.eq(Render.FormatTableKey("Name"), '["Name"]')
+		assert.eq(Render.FormatTableKey("Odd Name"), '["Odd Name"]')
+		assert.eq(Render.FormatTableKey("end"), '["end"]')
+		assert.eq(Render.FormatTableKey('"TODO" Color'), '["\\"TODO\\" Color"]')
 	end)
 
 	suite:case("renders Classes and ClassNames without properties", function(assert)
-		const source, warnings = renderModule()
-		assert.eq(#warnings, 0)
-		assert.strContains(source, "generate-instance-map -p")
-		assert.strContains(source, 'export type Classes = {\n\t["Frame"]: Frame,\n\t["TextLabel"]: TextLabel,\n}')
-		assert.strContains(source, 'export type ClassNames = \n\t| "Frame"\n\t| "TextLabel"\n\nreturn nil')
-		assert.eq(string.find(source, "Properties", 1, true), nil)
+		const Source, Warnings = RenderModule()
+		assert.eq(#Warnings, 0)
+		assert.strContains(Source, "generate-instance-map -p")
+		assert.strContains(Source, 'export type Classes = {\n\t["Frame"]: Frame,\n\t["TextLabel"]: TextLabel,\n}')
+		assert.strContains(Source, 'export type ClassNames = \n\t| "Frame"\n\t| "TextLabel"\n\nreturn nil')
+		assert.eq(string.find(Source, "Properties", 1, true), nil)
 	end)
 
 	suite:case("renders a string ClassNames for an empty selection", function(assert)
-		const source = renderModule({ classNames = {} })
-		assert.strContains(source, "export type ClassNames = \nstring")
+		const Source = RenderModule({ClassNames = {}})
+		assert.strContains(Source, "export type ClassNames = \nstring")
 	end)
 
 	suite:case("renders properties for the classes and their ancestors", function(assert)
-		const source = renderModule({ properties = true, propertyWrapper = "T | {Value: any}" })
-		assert.strContains(
-			source,
-			'export type AncestorClasses = {\n\t["GuiObject"]: GuiObject,\n\t["Instance"]: Instance,\n}'
-		)
-		assert.strContains(source, "export type Property<T> = T | {Value: any}")
-		assert.strContains(source, '\t["Frame"]: {\n\t\tread ["Archivable"]: Property<boolean>?,')
-		assert.strContains(source, '\t\tread ["Style"]: Property<Enum.FrameStyle>?,')
-		assert.strContains(source, '\t\tread ["NextSelectionUp"]: Property<GuiObject>?,')
-		assert.strContains(source, '\t\tread ["Odd Name"]: Property<number>?,')
-		assert.strContains(source, '\t\tread ["end"]: Property<number>?,')
-		assert.strContains(
-			source,
-			'\t["Instance"]: {\n\t\tread ["Archivable"]: Property<boolean>?,\n\t\tread ["Name"]: Property<string>?,'
-		)
-		assert.eq(string.find(source, "ContentText", 1, true), nil)
-		assert.eq(string.find(source, "DataCost", 1, true), nil)
+		const Source = RenderModule({IncludesProperties = true, PropertyWrapper = "T | {Value: any}"})
+		assert.strContains(Source, 'export type AncestorClasses = {\n\t["GuiObject"]: GuiObject,\n\t["Instance"]: Instance,\n}')
+		assert.strContains(Source, "export type Property<T> = T | {Value: any}")
+		assert.strContains(Source, '\t["Frame"]: {\n\t\tread ["Archivable"]: Property<boolean>?,')
+		assert.strContains(Source, '\t\tread ["Style"]: Property<Enum.FrameStyle>?,')
+		assert.strContains(Source, '\t\tread ["NextSelectionUp"]: Property<GuiObject>?,')
+		assert.strContains(Source, '\t\tread ["Odd Name"]: Property<number>?,')
+		assert.strContains(Source, '\t\tread ["end"]: Property<number>?,')
+		assert.strContains(Source, '\t["Instance"]: {\n\t\tread ["Archivable"]: Property<boolean>?,\n\t\tread ["Name"]: Property<string>?,')
+		assert.eq(string.find(Source, "ContentText", 1, true), nil)
+		assert.eq(string.find(Source, "DataCost", 1, true), nil)
 	end)
 
 	suite:case("defaults the property wrapper to T", function(assert)
-		const source = renderModule({ properties = true })
-		assert.strContains(source, "export type Property<T> = T\n")
+		const Source = RenderModule({IncludesProperties = true})
+		assert.strContains(Source, "export type Property<T> = T\n")
 	end)
 
 	suite:case("warns about properties whose type falls back to any", function(assert)
-		const source, warnings = renderModule({ properties = true })
-		assert.strContains(source, '\t\tread ["Mystery"]: Property<any>?,')
-		assert.eq(#warnings, 1)
-		assert.strContains(warnings[1], "TextLabel.Mystery has unknown type DataType:Mystery")
+		const Source, Warnings = RenderModule({IncludesProperties = true})
+		assert.strContains(Source, '\t\tread ["Mystery"]: Property<any>?,')
+		assert.eq(#Warnings, 1)
+		assert.strContains(Warnings[1], "TextLabel.Mystery has unknown type DataType:Mystery")
 	end)
 end)

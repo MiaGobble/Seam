@@ -5,150 +5,153 @@
 	network, and resolving --roblox-version through the tracker's commits. Network and file access are faked.
 ]]
 
+-- Types
+type RunResult = {
+	Code : number,
+	Text : string,
+	Written : {[string] : string},
+	Requested : {string},
+}
+
+-- Constants
+const FIXTURE = ".lute/generate-instance-map/tests/fixtures/apiDump.json" -- Relative to the repository root, where tests run from
+
+-- Imports
 const fs = require("@std/fs")
 const json = require("@std/json")
 const test = require("@std/test")
 
-const main = require("../main")
-const output = require("../output")
+const Main = require("../main")
+const Output = require("../output")
 
--- Constants --
+--[=[
+	Runs the tool with fake dependencies.
 
--- Relative to the repository root, where tests are run from (cwd)
-const FIXTURE = ".lute/generate-instance-map/tests/fixtures/api-dump.json"
-
--- Types --
-type Run = {
-	code: number,
-	text: string,
-	written: { [string]: string },
-	requested: { string },
-}
-
--- Functions --
-
---[[
-	Runs the tool with fake dependencies. `responses` maps URL prefixes to response bodies; unmatched URLs fail.
-]]
-const function run(args: { string }, responses: { [string]: string }?): Run
-	const out, lines = output.capture()
-	const written: { [string]: string } = {}
-	const requested: { string } = {}
-	const code = main.run(args, {
-		out = out,
-		fetch = function(url: string): (string?, string?)
-			table.insert(requested, url)
+	@param arguments {string} -- The command-line arguments
+	@param responses {[string] : string}? -- Response bodies by URL prefix; unmatched URLs fail
+	@return RunResult -- The exit code, captured output, written files and requested URLs
+]=]
+const function RunTool(arguments : {string}, responses : {[string] : string}?) : RunResult
+	const CapturedOutput, Lines = Output.CreateCapture()
+	const Written : {[string] : string} = {}
+	const Requested : {string} = {}
+	const Code = Main.Run(arguments, {
+		Output = CapturedOutput,
+		Fetch = function(url : string) : (string?, string?)
+			table.insert(Requested, url)
 			for prefix, body in responses or {} do
 				if string.sub(url, 1, #prefix) == prefix then
 					return body, nil
 				end
 			end
+
 			return nil, "HTTP 404 (not found)"
 		end,
-		readFile = fs.readFileToString,
-		writeFile = function(path: string, contents: string)
-			written[path] = contents
+		ReadFile = fs.readFileToString,
+		WriteFile = function(path : string, contents : string)
+			Written[path] = contents
 		end,
 	})
 
-	return { code = code, text = table.concat(lines, "\n"), written = written, requested = requested }
+	return {Code = Code, Text = table.concat(Lines, "\n"), Written = Written, Requested = Requested}
 end
 
-const function commitSearch(items: { { sha: string, message: string, date: string } }): string
-	const encoded = {}
+const function EncodeCommitSearch(items : {{Sha : string, Message : string, Date : string}}) : string
+	const Encoded = {}
 	for _, item in items do
-		table.insert(encoded, { sha = item.sha, commit = { message = item.message, committer = { date = item.date } } })
+		table.insert(Encoded, {sha = item.Sha, commit = {message = item.Message, committer = {date = item.Date}}})
 	end
-	return json.serialize({ items = encoded } :: any)
+
+	return json.serialize({items = Encoded} :: any)
 end
 
 test.suite("main", function(suite)
 	suite:case("prints help", function(assert)
-		for _, args in { { "--help" }, { "-h" } } do
-			const result = run(args)
-			assert.eq(result.code, 0)
-			assert.strContains(result.text, "Usage: lute [run] generate-instance-map [options]")
-			assert.strContains(result.text, "--roblox-version (-r)")
+		for _, arguments in {{"--help"}, {"-h"}} do
+			const Result = RunTool(arguments)
+			assert.eq(Result.Code, 0)
+			assert.strContains(Result.Text, "Usage: lute [run] generate-instance-map [options]")
+			assert.strContains(Result.Text, "--roblox-version (-r)")
 		end
 	end)
 
 	suite:case("reports unknown arguments as usage errors", function(assert)
-		const result = run({ "--nope" })
-		assert.eq(result.code, 2)
-		assert.strContains(result.text, "Unknown argument: nope")
+		const Result = RunTool({"--nope"})
+		assert.eq(Result.Code, 2)
+		assert.strContains(Result.Text, "Unknown argument: nope")
 	end)
 
 	suite:case("rejects --dump with --roblox-version", function(assert)
-		const result = run({ "-d", FIXTURE, "-r", "0.746" })
-		assert.eq(result.code, 2)
-		assert.strContains(result.text, "can't be used together")
+		const Result = RunTool({"-d", FIXTURE, "-r", "0.746"})
+		assert.eq(Result.Code, 2)
+		assert.strContains(Result.Text, "can't be used together")
 	end)
 
 	suite:case("writes the module from a dump file, recording the command", function(assert)
-		const result = run({ "-d", FIXTURE, "-t", "!NotCreatable", "-o", "out.luau" })
-		assert.eq(result.code, 0)
-		const source = result.written["out.luau"]
-		assert.strContains(source, `generate-instance-map -d {FIXTURE} -t '!NotCreatable' -o out.luau`)
-		assert.strContains(source, '\t["Frame"]: Frame,')
-		assert.eq(string.find(source, "Workspace", 1, true), nil)
+		const Result = RunTool({"-d", FIXTURE, "-t", "!NotCreatable", "-o", "out.luau"})
+		assert.eq(Result.Code, 0)
+		const Source = Result.Written["out.luau"]
+		assert.strContains(Source, `generate-instance-map -d {FIXTURE} -t '!NotCreatable' -o out.luau`)
+		assert.strContains(Source, '\t["Frame"]: Frame,')
+		assert.eq(string.find(Source, "Workspace", 1, true), nil)
 	end)
 
 	suite:case("prints the module without --output", function(assert)
-		const result = run({ "-d", FIXTURE, "-c", "Frame", "-w", "T | {Value: any}" })
-		assert.eq(result.code, 0)
-		assert.strContains(result.text, "plain: --[[")
-		assert.strContains(result.text, "export type Property<T> = T | {Value: any}")
+		const Result = RunTool({"-d", FIXTURE, "-c", "Frame", "-w", "T | {Value: any}"})
+		assert.eq(Result.Code, 0)
+		assert.strContains(Result.Text, "Plain: --[[")
+		assert.strContains(Result.Text, "export type Property<T> = T | {Value: any}")
 	end)
 
 	suite:case("warns about unknown classes and fallback types", function(assert)
-		const result = run({ "-d", FIXTURE, "-c", "TextLabel,Nope", "-p" })
-		assert.eq(result.code, 0)
-		assert.strContains(result.text, "warn: Unknown class 'Nope' (not in dump)")
-		assert.strContains(result.text, "warn: TextLabel.Mystery has unknown type DataType:Mystery, using any")
+		const Result = RunTool({"-d", FIXTURE, "-c", "TextLabel,Nope", "-p"})
+		assert.eq(Result.Code, 0)
+		assert.strContains(Result.Text, "Warn: Unknown class 'Nope' (not in dump)")
+		assert.strContains(Result.Text, "Warn: TextLabel.Mystery has unknown type DataType:Mystery, using any")
 	end)
 
 	suite:case("fails when the dump can't be read or parsed", function(assert)
-		assert.eq(run({ "-d", "missing.json" }).code, 1)
+		assert.eq(RunTool({"-d", "missing.json"}).Code, 1)
 
-		const notJson = run({}, { [main.DUMP_URL] = "<html>" })
-		assert.eq(notJson.code, 1)
-		assert.strContains(notJson.text, "isn't valid JSON")
+		const NotJson = RunTool({}, {[Main.DUMP_URL] = "<html>"})
+		assert.eq(NotJson.Code, 1)
+		assert.strContains(NotJson.Text, "isn't valid JSON")
 
-		const offline = run({})
-		assert.eq(offline.code, 1)
-		assert.strContains(offline.text, "Failed to fetch the API dump: HTTP 404")
+		const Offline = RunTool({})
+		assert.eq(Offline.Code, 1)
+		assert.strContains(Offline.Text, "Failed to fetch the API dump: HTTP 404")
 	end)
 
 	suite:case("fetches the latest dump by default", function(assert)
-		const result = run({ "-c", "Frame" }, { [main.DUMP_URL] = fs.readFileToString(FIXTURE) })
-		assert.eq(result.code, 0)
-		assert.eq(result.requested[1], main.DUMP_URL)
+		const Result = RunTool({"-c", "Frame"}, {[Main.DUMP_URL] = fs.readFileToString(FIXTURE)})
+		assert.eq(Result.Code, 0)
+		assert.eq(Result.Requested[1], Main.DUMP_URL)
 	end)
 
 	suite:case("resolves --roblox-version to the newest matching build", function(assert)
-		const search = commitSearch({
-			{ sha = "aaa", message = "0.746.0.7450001 (JSON)", date = "2026-11-01T00:00:00Z" },
-			{ sha = "bbb", message = "0.746.0.7461269 (JSON)", date = "2026-11-10T00:00:00Z" },
-			{ sha = "ccc", message = "0.7460.0.1 (JSON)", date = "2026-11-20T00:00:00Z" },
-			{ sha = "ddd", message = "0.746.0.7461269 (CSV)", date = "2026-11-21T00:00:00Z" },
+		const Search = EncodeCommitSearch({
+			{Sha = "aaa", Message = "0.746.0.7450001 (JSON)", Date = "2026-11-01T00:00:00Z"},
+			{Sha = "bbb", Message = "0.746.0.7461269 (JSON)", Date = "2026-11-10T00:00:00Z"},
+			{Sha = "ccc", Message = "0.7460.0.1 (JSON)", Date = "2026-11-20T00:00:00Z"},
+			{Sha = "ddd", Message = "0.746.0.7461269 (CSV)", Date = "2026-11-21T00:00:00Z"},
 		})
-		const result = run({ "-r", "0.746", "-v", "-c", "Frame" }, {
-			["https://api.github.com/search/commits"] = search,
+		const Result = RunTool({"-r", "0.746", "-v", "-c", "Frame"}, {
+			["https://api.github.com/search/commits"] = Search,
 			["https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/bbb/"] = fs.readFileToString(FIXTURE),
 		})
-		assert.eq(result.code, 0)
-		assert.strContains(result.text, "Using the API dump of Roblox 0.746.0.7461269")
-		assert.strContains(result.requested[2], "/bbb/API-Dump.json")
+		assert.eq(Result.Code, 0)
+		assert.strContains(Result.Text, "Using the API dump of Roblox 0.746.0.7461269")
+		assert.strContains(Result.Requested[2], "/bbb/API-Dump.json")
 	end)
 
 	suite:case("fails for versions that aren't found or aren't versions", function(assert)
-		const missing = run({ "-r", "0.999" }, { ["https://api.github.com/"] = commitSearch({}) })
-		assert.eq(missing.code, 1)
-		assert.strContains(missing.text, "No API dump found for Roblox version 0.999")
+		const Missing = RunTool({"-r", "0.999"}, {["https://api.github.com/"] = EncodeCommitSearch({})})
+		assert.eq(Missing.Code, 1)
+		assert.strContains(Missing.Text, "No API dump found for Roblox version 0.999")
 
-		const invalid = run({ "-r", "latest" })
-		assert.eq(invalid.code, 1)
-		assert.strContains(invalid.text, "isn't a Roblox version")
-		assert.eq(#invalid.requested, 0)
+		const Invalid = RunTool({"-r", "latest"})
+		assert.eq(Invalid.Code, 1)
+		assert.strContains(Invalid.Text, "isn't a Roblox version")
+		assert.eq(#Invalid.Requested, 0)
 	end)
 end)

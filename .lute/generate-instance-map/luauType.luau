@@ -7,14 +7,14 @@
 
 	Example:
 	```luau
-	luauType.fromValueType({ Name = "AutomaticSize", Category = "Enum" }, classIndex) -- "Enum.AutomaticSize"
-	luauType.fromValueType({ Name = "int64", Category = "Primitive" }, classIndex) -- "number"
+	LuauType.FromValueType({Name = "AutomaticSize", Category = "Enum"}, ClassIndex) -- "Enum.AutomaticSize"
+	LuauType.FromValueType({Name = "int64", Category = "Primitive"}, ClassIndex) -- "number"
 	```
 ]]
 
-const dump = require("./dump")
+const LuauType = {}
 
--- Constants --
+-- Constants
 const PRIMITIVES = table.freeze({
 	bool = "boolean",
 	int = "number",
@@ -22,7 +22,7 @@ const PRIMITIVES = table.freeze({
 	float = "number",
 	double = "number",
 	string = "string",
-} :: { [string]: string })
+} :: {[string] : string})
 
 -- Data types that exist under the same name as Luau globals
 const DATA_TYPES = table.freeze({
@@ -50,7 +50,7 @@ const DATA_TYPES = table.freeze({
 	Vector2int16 = true,
 	Vector3 = true,
 	Vector3int16 = true,
-} :: { [string]: boolean })
+} :: {[string] : boolean})
 
 -- Data types stored as strings
 const STRING_DATA_TYPES = table.freeze({
@@ -58,45 +58,46 @@ const STRING_DATA_TYPES = table.freeze({
 	ContentId = true,
 	ProtectedString = true,
 	SharedString = true,
-} :: { [string]: boolean })
+} :: {[string] : boolean})
 
--- Written for value types this module doesn't know, so the output still type checks
-const FALLBACK = "any"
+const FALLBACK = "any" -- Written for value types this module doesn't know, so the output still type checks
 
--- Functions --
+-- Imports
+const Dump = require("./dump")
 
---[[
+LuauType.FALLBACK = FALLBACK
+
+--[=[
 	Returns the Luau type for an API dump value type.
 
-	@param classIndex Used to check that class-typed values name a class the dump knows.
-	@return The Luau type, and whether it's a fallback for an unrecognized value type.
-]]
-const function fromValueType(valueType: dump.ValueType, classIndex: dump.ClassIndex): (string, boolean)
-	const name, category = valueType.Name, valueType.Category
+	@param valueType Dump.ValueType -- The value type from the API dump
+	@param classIndex Dump.ClassIndex -- Used to check that class-typed values name a class the dump knows
+	@return string -- The Luau type
+	@return boolean -- Whether it's a fallback for an unrecognized value type
+]=]
+function LuauType.FromValueType(valueType : Dump.ValueType, classIndex : Dump.ClassIndex) : (string, boolean)
+	const Name, Category = valueType.Name, valueType.Category
 
-	if category == "Primitive" then
-		const primitive = PRIMITIVES[name]
-		if primitive then
-			return primitive, false
+	if Category == "Primitive" then
+		const Primitive = PRIMITIVES[Name]
+		if Primitive then
+			return Primitive, false
 		end
-	elseif category == "DataType" then
-		if DATA_TYPES[name] then
-			return name, false
-		elseif STRING_DATA_TYPES[name] then
+	elseif Category == "DataType" then
+		if DATA_TYPES[Name] then
+			return Name, false
+		elseif STRING_DATA_TYPES[Name] then
 			return "string", false
 		end
-	elseif category == "Enum" then
-		return `Enum.{name}`, false
-	elseif category == "Class" then
-		if classIndex[name] then
-			return name, false
+	elseif Category == "Enum" then
+		return `Enum.{Name}`, false
+	elseif Category == "Class" then
+		if classIndex[Name] then
+			return Name, false
 		end
 	end
 
 	return FALLBACK, true
 end
 
-return table.freeze({
-	FALLBACK = FALLBACK,
-	fromValueType = fromValueType,
-})
+return LuauType

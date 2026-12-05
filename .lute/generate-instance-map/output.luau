@@ -12,90 +12,89 @@
 
 	Example:
 	```luau
-	const out, lines = output.capture()
-	out.error("something failed")
-	print(lines[1]) -- error: something failed
+	const Out, Lines = Output.CreateCapture()
+	Out.Error("something failed")
+	print(Lines[1]) -- Error: something failed
 	```
 ]]
 
+const Output = {}
+
+-- Types
+export type Output = {
+	Plain : (message : string) -> (), -- Plain text, e.g. a rendered module
+	Info : (message : string) -> (),
+	Success : (message : string) -> (),
+	Warn : (message : string) -> (),
+	Error : (message : string) -> (),
+	Verbose : (message : string) -> (), -- Low-importance detail
+}
+
+-- Imports
 const io = require("@std/io")
 const process = require("@std/process")
 
-const ansi = require("./lib/ansi-format")
+const AnsiFormat = require("./lib/ansiFormat")
 
--- Types --
-export type Output = {
-	--- Plain text, e.g. a rendered manifest
-	plain: (message: string) -> (),
-	info: (message: string) -> (),
-	success: (message: string) -> (),
-	warn: (message: string) -> (),
-	error: (message: string) -> (),
-	--- Low-importance detail
-	verbose: (message: string) -> (),
-}
-
--- Functions --
-
-const function writeLine(message: string)
+const function WriteLine(message : string)
 	io.write(message, "\n")
 end
 
-const function writeErrorLine(message: string)
+const function WriteErrorLine(message : string)
 	io.ewrite(message, "\n")
 end
 
-const function colored(color: string, write: (message: string) -> ()): (message: string) -> ()
+const function CreateColoredWriter(color : string, write : (message : string) -> ()) : (message : string) -> ()
 	-- https://no-color.org
-	const noColor = process.env.NO_COLOR
-	if noColor and noColor ~= "" then
+	const NoColor = process.env.NO_COLOR
+	if NoColor and NoColor ~= "" then
 		return write
 	end
 
-	return function(message: string)
-		write(ansi.colorForeground(message, color))
+	return function(message : string)
+		write(AnsiFormat.ColorForeground(message, color))
 	end
 end
 
---[[
-	Output that prints to the terminal, with colours unless `NO_COLOR` is set. Warnings and errors go to stderr.
-]]
-const function console(): Output
+--[=[
+	Creates an output that prints to the terminal, with colours unless `NO_COLOR` is set. Warnings and errors go to
+	stderr.
+
+	@return Output -- The console output
+]=]
+function Output.CreateConsole() : Output
 	return {
-		plain = writeLine,
-		info = colored("Cyan", writeLine),
-		success = colored("Green", writeLine),
-		warn = colored("Yellow", writeErrorLine),
-		error = colored("Red", writeErrorLine),
-		verbose = colored("Bright Black", writeLine),
+		Plain = WriteLine,
+		Info = CreateColoredWriter("Cyan", WriteLine),
+		Success = CreateColoredWriter("Green", WriteLine),
+		Warn = CreateColoredWriter("Yellow", WriteErrorLine),
+		Error = CreateColoredWriter("Red", WriteErrorLine),
+		Verbose = CreateColoredWriter("Bright Black", WriteLine),
 	}
 end
 
---[[
-	Output that records messages instead of printing them.
+--[=[
+	Creates an output that records messages instead of printing them.
 
-	@return The output, and the list it appends `"<level>: <message>"` lines to.
-]]
-const function capture(): (Output, { string })
-	const lines: { string } = {}
-	const function recorder(level: string): (message: string) -> ()
-		return function(message: string)
-			table.insert(lines, `{level}: {message}`)
+	@return Output -- The capturing output
+	@return {string} -- The list it appends `"<Level>: <message>"` lines to
+]=]
+function Output.CreateCapture() : (Output, {string})
+	const Lines : {string} = {}
+	const function CreateRecorder(level : string) : (message : string) -> ()
+		return function(message : string)
+			table.insert(Lines, `{level}: {message}`)
 		end
 	end
 
-	-- stylua: ignore
 	return {
-		plain = recorder("plain"),
-		info = recorder("info"),
-		success = recorder("success"),
-		warn = recorder("warn"),
-		error = recorder("error"),
-		verbose = recorder("verbose"),
-	}, lines
+		Plain = CreateRecorder("Plain"),
+		Info = CreateRecorder("Info"),
+		Success = CreateRecorder("Success"),
+		Warn = CreateRecorder("Warn"),
+		Error = CreateRecorder("Error"),
+		Verbose = CreateRecorder("Verbose"),
+	}, Lines
 end
 
-return table.freeze({
-	console = console,
-	capture = capture,
-})
+return Output

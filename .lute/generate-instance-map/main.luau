@@ -1,34 +1,18 @@
 --[[
 	generate-instance-map's command-line entry: parses arguments, loads the API dump and writes the module.
 
-	`run` returns an exit code instead of exiting, so tests can drive the whole tool.
+	`Run` returns an exit code instead of exiting, so tests can drive the whole tool.
 ]]
 
-const fs = require("@std/fs")
-const json = require("@std/json")
-const net = require("@std/net")
+const Main = {}
 
-const ansi = require("./lib/ansi-format")
-const cli = require("./lib/cli")
-const dump = require("./dump")
-const output = require("./output")
-const render = require("./render")
-
--- Types --
-export type Deps = {
-	out: output.Output,
-	fetch: (url: string, headers: { [string]: string }?) -> (string?, string?),
-	readFile: (path: string) -> string,
-	writeFile: (path: string, contents: string) -> (),
-}
-
--- Constants --
+-- Constants
 const TOOL_NAME = "generate-instance-map"
-const TRACKER_REPO = "MaximumADHD/Roblox-Client-Tracker"
-const DUMP_URL = `https://raw.githubusercontent.com/{TRACKER_REPO}/roblox/API-Dump.json`
-const GITHUB_HEADERS: { [string]: string } = {
+const TRACKER_REPOSITORY = "MaximumADHD/Roblox-Client-Tracker"
+const DUMP_URL = `https://raw.githubusercontent.com/{TRACKER_REPOSITORY}/roblox/API-Dump.json`
+const GITHUB_HEADERS : {[string] : string} = {
 	["User-Agent"] = TOOL_NAME,
-	["Accept"] = "application/vnd.github+json",
+	Accept = "application/vnd.github+json",
 }
 const FAILURE = 1
 const USAGE_ERROR = 2
@@ -41,65 +25,80 @@ const DESCRIPTION = `Generates a Luau module exporting a 'Classes' type mapping 
 	The tracker's latest dump can be ahead of the Roblox Studio release, and types it adds would be unknown to\n\z
 	Studio. Use --roblox-version to generate from the dump of the version you target.`
 
--- Characters that never need quoting in POSIX shells (sh, bash, zsh)
-const SAFE_PATTERN = "^[%w@%%_+=:,./-]+$"
+const SAFE_PATTERN = "^[%w@%%_+=:,./-]+$" -- Characters that never need quoting in POSIX shells (sh, bash, zsh)
 
--- Functions --
+-- Imports
+const fs = require("@std/fs")
+const json = require("@std/json")
+const net = require("@std/net")
 
-const function defaultDeps(): Deps
+const AnsiFormat = require("./lib/ansiFormat")
+const Cli = require("./lib/cli")
+const Dump = require("./dump")
+const Output = require("./output")
+const Render = require("./render")
+
+-- Types extended
+export type Dependencies = {
+	Output : Output.Output,
+	Fetch : (url : string, headers : {[string] : string}?) -> (string?, string?),
+	ReadFile : (path : string) -> string,
+	WriteFile : (path : string, contents : string) -> (),
+}
+
+Main.TOOL_NAME = TOOL_NAME
+Main.DUMP_URL = DUMP_URL
+
+const function CreateDefaultDependencies() : Dependencies
 	return {
-		out = output.console(),
-		fetch = function(url: string, headers: { [string]: string }?): (string?, string?)
-			const response = net.request(url, { headers = headers })
-			if not response.ok then
-				return nil, `HTTP {response.status} ({response.body})`
+		Output = Output.CreateConsole(),
+		Fetch = function(url : string, headers : {[string] : string}?) : (string?, string?)
+			const Response = net.request(url, {headers = headers})
+			if not Response.ok then
+				return nil, `HTTP {Response.status} ({Response.body})`
 			end
 
-			return response.body, nil
+			return Response.body, nil
 		end,
-		readFile = fs.readFileToString,
-		writeFile = fs.writeStringToFile,
+		ReadFile = fs.readFileToString,
+		WriteFile = fs.writeStringToFile,
 	}
 end
 
-const function buildParser(): cli.Parser
-	const parser = cli.parser()
-	parser:add("help", "flag", { aliases = { "h" }, help = "Display this help message and exit." })
-	parser:add("output", "option", { aliases = { "o" }, help = "Where to write the module. Omit to use stdout." })
-	parser:add("class", "option", { aliases = { "c" }, help = "Only include these classes (Name[,Name...])." })
-	parser:add("superclass", "option", {
-		aliases = { "s" },
+const function BuildParser() : Cli.Parser
+	const Parser = Cli.parser()
+	Parser:add("help", "flag", {aliases = {"h"}, help = "Display this help message and exit."})
+	Parser:add("output", "option", {aliases = {"o"}, help = "Where to write the module. Omit to use stdout."})
+	Parser:add("class", "option", {aliases = {"c"}, help = "Only include these classes (Name[,Name...])."})
+	Parser:add("superclass", "option", {
+		aliases = {"s"},
 		help = "Only include these classes and their subclasses (Name[,Name...]).",
 	})
-	parser:add("tags", "option", {
-		aliases = { "t" },
+	Parser:add("tags", "option", {
+		aliases = {"t"},
 		help = "Filter classes with these tags (Tag[,Tag...], prefix ! to negate).",
 	})
-	parser:add("properties", "flag", {
-		aliases = { "p" },
+	Parser:add("properties", "flag", {
+		aliases = {"p"},
 		help = "Also export a 'Properties' type mapping each class name to a table of the properties a script can set.",
 	})
-	parser:add("property-wrapper", "option", {
-		aliases = { "w" },
+	Parser:add("property-wrapper", "option", {
+		aliases = {"w"},
 		help = "Wrap each property's type in this Luau type, written in terms of 'T'. Implies --properties.",
 	})
-	parser:add("roblox-version", "option", {
-		aliases = { "r" },
+	Parser:add("roblox-version", "option", {
+		aliases = {"r"},
 		help = "Fetch the API dump of this Roblox version (e.g. 0.746 or 0.746.0.7461269) instead of the latest.",
 	})
-	parser:add(
-		"dump",
-		"option",
-		{ aliases = { "d" }, help = "Read the API dump from this file instead of fetching it." }
-	)
-	parser:add("verbose", "flag", { aliases = { "v" }, help = "Verbose debug message output." })
+	Parser:add("dump", "option", {aliases = {"d"}, help = "Read the API dump from this file instead of fetching it."})
+	Parser:add("verbose", "flag", {aliases = {"v"}, help = "Verbose debug message output."})
 
-	return parser
+	return Parser
 end
 
-const function help(parser: cli.Parser): string
+const function FormatHelp(parser : Cli.Parser) : string
 	return table.concat({
-		ansi.colorForeground(TOOL_NAME, "Bright Green"),
+		AnsiFormat.ColorForeground(TOOL_NAME, "Bright Green"),
 		"",
 		DESCRIPTION,
 		"",
@@ -109,244 +108,251 @@ const function help(parser: cli.Parser): string
 	}, "\n")
 end
 
-const function splitComma(value: string?): { string }?
+const function SplitByComma(value : string?) : {string}?
 	if value == nil then
 		return nil
 	end
 
-	const parts: { string } = {}
+	const Parts : {string} = {}
 	for part in string.gmatch(value, "[^,]+") do
-		table.insert(parts, part)
+		table.insert(Parts, part)
 	end
 
-	return parts
+	return Parts
 end
 
-const function parseTags(value: string?): { dump.TagFilter }?
-	const rawTags = splitComma(value)
-	if rawTags == nil then
+const function ParseTags(value : string?) : {Dump.TagFilter}?
+	const RawTags = SplitByComma(value)
+	if RawTags == nil then
 		return nil
 	end
 
-	const tags: { dump.TagFilter } = {}
-	for _, tag in rawTags do
-		const negate = string.sub(tag, 1, 1) == "!"
-		table.insert(tags, { value = if negate then string.sub(tag, 2) else tag, negate = negate })
+	const Tags : {Dump.TagFilter} = {}
+	for _, tag in RawTags do
+		const IsNegated = string.sub(tag, 1, 1) == "!"
+		table.insert(Tags, {Value = if IsNegated then string.sub(tag, 2) else tag, IsNegated = IsNegated})
 	end
 
-	return tags
+	return Tags
 end
 
-const function quoteArg(arg: string): string
-	if arg == "" then
+const function QuoteArgument(argument : string) : string
+	if argument == "" then
 		return "''"
-	elseif string.match(arg, SAFE_PATTERN) then
-		return arg
+	elseif string.match(argument, SAFE_PATTERN) then
+		return argument
 	end
 
-	-- Wrap in single quotes; turn each embedded ' into '\''
-	return "'" .. string.gsub(arg, "'", "'\\''") .. "'"
+	return "'" .. string.gsub(argument, "'", "'\\''") .. "'" -- Wrap in single quotes; turn each embedded ' into '\''
 end
 
---[[
-	Formats the command line as it would be typed into a POSIX shell, for the generated module's header.
-]]
-const function formatCommand(args: { string }): string
-	const parts = { TOOL_NAME }
-	for _, arg in args do
-		table.insert(parts, quoteArg(arg))
-	end
-
-	return table.concat(parts, " ")
-end
-
---[[
+--[=[
 	Finds the URL of the API dump for a Roblox version, or for the newest version starting with `version`.
 
-	@return The URL and the full version, or nil and an error message.
-]]
-const function resolveVersionedDumpUrl(version: string, deps: Deps): (string?, string?)
+	@param version string -- A full Roblox version, or a prefix of one
+	@param dependencies Dependencies -- Used to search the tracker's commits
+	@return string? -- The URL, or nil if it couldn't be found
+	@return string? -- The full version, or an error message
+]=]
+const function ResolveVersionedDumpUrl(version : string, dependencies : Dependencies) : (string?, string?)
 	if not string.match(version, "^%d+[%d.]*$") then
 		return nil, `'{version}' isn't a Roblox version (expected e.g. 0.746 or 0.746.0.7461269)`
 	end
 
 	-- The tracker commits each Roblox version's API dump as "<version> (JSON)"
-	const searchUrl = `https://api.github.com/search/commits?q=repo:{TRACKER_REPO}+%22{version}%22+%22(JSON)%22`
-	const body, fetchError = deps.fetch(searchUrl, GITHUB_HEADERS)
-	if not body then
-		return nil, `Failed to search the tracker's commits for version {version}: {fetchError}`
+	const SearchUrl = `https://api.github.com/search/commits?q=repo:{TRACKER_REPOSITORY}+%22{version}%22+%22(JSON)%22`
+	const Body, FetchError = dependencies.Fetch(SearchUrl, GITHUB_HEADERS)
+	if not Body then
+		return nil, `Failed to search the tracker's commits for version {version}: {FetchError}`
 	end
 
-	const ok, decoded = pcall(json.deserialize, body)
-	const items: any = if ok and type(decoded) == "table" then (decoded :: any).items else nil
-	if type(items) ~= "table" then
+	const DidDecode, Decoded = pcall(json.deserialize, Body)
+	const Items : any = if DidDecode and type(Decoded) == "table" then (Decoded :: any).items else nil
+	if type(Items) ~= "table" then
 		return nil, `Unexpected response when searching for version {version}`
 	end
 
 	-- A prefix like "0.746" can match several builds; take the newest
-	local bestSha, bestVersion, bestDate = nil :: string?, nil :: string?, ""
-	for _, item in items do
-		const commit = if type(item) == "table" then item.commit else nil
-		const message = if type(commit) == "table" then commit.message else nil
-		const sha = if type(item) == "table" then item.sha else nil
-		if type(message) ~= "string" or type(sha) ~= "string" then
+	local BestSha, BestVersion, BestDate = nil :: string?, nil :: string?, ""
+	for _, item in Items do
+		const Commit = if type(item) == "table" then item.commit else nil
+		const Message = if type(Commit) == "table" then Commit.message else nil
+		const Sha = if type(item) == "table" then item.sha else nil
+		if type(Message) ~= "string" or type(Sha) ~= "string" then
 			continue
 		end
 
-		const matched = string.match(message, "^([%d.]+) %(JSON%)$")
-		if matched == nil or (matched ~= version and string.sub(matched, 1, #version + 1) ~= `{version}.`) then
+		const MatchedVersion = string.match(Message, "^([%d.]+) %(JSON%)$")
+		if MatchedVersion == nil or (MatchedVersion ~= version and string.sub(MatchedVersion, 1, #version + 1) ~= `{version}.`) then
 			continue
 		end
 
-		const committer = commit.committer
-		const date = if type(committer) == "table" and type(committer.date) == "string" then committer.date else ""
-		if bestSha == nil or date > bestDate then
-			bestSha, bestVersion, bestDate = sha, matched, date
+		const Committer = Commit.committer
+		const Date = if type(Committer) == "table" and type(Committer.date) == "string" then Committer.date else ""
+		if BestSha == nil or Date > BestDate then
+			BestSha, BestVersion, BestDate = Sha, MatchedVersion, Date
 		end
 	end
 
-	if bestSha == nil then
+	if BestSha == nil then
 		return nil, `No API dump found for Roblox version {version}`
 	end
 
-	return `https://raw.githubusercontent.com/{TRACKER_REPO}/{bestSha}/API-Dump.json`, bestVersion
+	return `https://raw.githubusercontent.com/{TRACKER_REPOSITORY}/{BestSha}/API-Dump.json`, BestVersion
 end
 
---[[
+--[=[
 	Loads and checks the API dump: from `path` when given, otherwise from the network, for `version` when given.
-]]
-const function loadDump(path: string?, version: string?, deps: Deps, verbose: boolean): (dump.Dump?, string?)
-	local body: string
+
+	@param path string? -- A file to read the dump from
+	@param version string? -- The Roblox version to fetch the dump of, when there's no `path`
+	@param dependencies Dependencies -- Used to read and fetch the dump, and to print progress
+	@param isVerbose boolean -- Whether to print progress
+	@return Dump.ApiDump? -- The dump, or nil if it couldn't be loaded
+	@return string? -- The error message when it couldn't
+]=]
+const function LoadDump(path : string?, version : string?, dependencies : Dependencies, isVerbose : boolean) : (Dump.ApiDump?, string?)
+	local Body : string
 	if path then
-		if verbose then
-			deps.out.verbose(`Reading API dump from {path}`)
+		if isVerbose then
+			dependencies.Output.Verbose(`Reading API dump from {path}`)
 		end
 
-		const ok, result = pcall(deps.readFile, path)
-		if not ok then
-			return nil, `Failed to read the API dump from {path}: {result}`
+		const DidRead, Result = pcall(dependencies.ReadFile, path)
+		if not DidRead then
+			return nil, `Failed to read the API dump from {path}: {Result}`
 		end
-		body = result
+		Body = Result
 	else
-		local url = DUMP_URL
+		local Url = DUMP_URL
 		if version then
-			const versionedUrl, resolved = resolveVersionedDumpUrl(version, deps)
-			if not versionedUrl then
-				return nil, resolved
+			const VersionedUrl, ResolvedVersion = ResolveVersionedDumpUrl(version, dependencies)
+			if not VersionedUrl then
+				return nil, ResolvedVersion
 			end
-			url = versionedUrl
+			Url = VersionedUrl
 
-			if verbose then
-				deps.out.verbose(`Using the API dump of Roblox {resolved}`)
+			if isVerbose then
+				dependencies.Output.Verbose(`Using the API dump of Roblox {ResolvedVersion}`)
 			end
 		end
 
-		if verbose then
-			deps.out.verbose(`Fetching API dump from {url}`)
+		if isVerbose then
+			dependencies.Output.Verbose(`Fetching API dump from {Url}`)
 		end
 
-		const fetched, err = deps.fetch(url)
-		if not fetched then
-			return nil, `Failed to fetch the API dump: {err}`
+		const Fetched, FetchError = dependencies.Fetch(Url)
+		if not Fetched then
+			return nil, `Failed to fetch the API dump: {FetchError}`
 		end
-		body = fetched
+		Body = Fetched
 	end
 
-	const ok, decoded = pcall(json.deserialize, body)
-	if not ok then
-		return nil, `The API dump isn't valid JSON: {decoded}`
+	const DidDecode, Decoded = pcall(json.deserialize, Body)
+	if not DidDecode then
+		return nil, `The API dump isn't valid JSON: {Decoded}`
 	end
 
-	const parsed, err = dump.parse(decoded)
-	if not parsed then
-		return nil, `Unexpected API dump format: {err}`
+	const Parsed, ParseError = Dump.Parse(Decoded)
+	if not Parsed then
+		return nil, `Unexpected API dump format: {ParseError}`
 	end
 
-	return parsed, nil
+	return Parsed, nil
 end
 
---[[
+--[=[
+	Formats the command line as it would be typed into a POSIX shell, for the generated module's header.
+
+	@param arguments {string} -- The command-line arguments, without the program name
+	@return string -- The command line
+]=]
+function Main.FormatCommand(arguments : {string}) : string
+	const Parts = {TOOL_NAME}
+	for _, argument in arguments do
+		table.insert(Parts, QuoteArgument(argument))
+	end
+
+	return table.concat(Parts, " ")
+end
+
+--[=[
 	Runs the tool.
 
-	@param args The command-line arguments, without the program name.
-	@param overrides Replacements for the default dependencies, for tests.
-	@return The exit code.
-]]
-const function run(args: { string }, overrides: Deps?): number
-	const deps = overrides or defaultDeps()
-	const parser = buildParser()
+	@param arguments {string} -- The command-line arguments, without the program name
+	@param overrides Dependencies? -- Replacements for the default dependencies, for tests
+	@return number -- The exit code
+]=]
+function Main.Run(arguments : {string}, overrides : Dependencies?) : number
+	const Dependencies = overrides or CreateDefaultDependencies()
+	const Parser = BuildParser()
 
-	const parsed, parseError = pcall(parser.parse, parser, args)
-	if not parsed then
-		deps.out.error(`{parseError}`)
-		deps.out.plain(parser:usage(`lute [run] {TOOL_NAME}`))
+	const DidParse, ParseError = pcall(Parser.parse, Parser, arguments)
+	if not DidParse then
+		Dependencies.Output.Error(`{ParseError}`)
+		Dependencies.Output.Plain(Parser:usage(`lute [run] {TOOL_NAME}`))
 		return USAGE_ERROR
 	end
 
-	if parser:has("help") then
-		deps.out.plain(help(parser))
+	if Parser:has("help") then
+		Dependencies.Output.Plain(FormatHelp(Parser))
 		return 0
 	end
 
-	const verbose = parser:has("verbose")
-	const propertyWrapper = parser:get("property-wrapper")
-	const filter: dump.ClassFilter = {
-		classes = splitComma(parser:get("class")),
-		superclasses = splitComma(parser:get("superclass")),
-		tags = parseTags(parser:get("tags")),
+	const IsVerbose = Parser:has("verbose")
+	const PropertyWrapper = Parser:get("property-wrapper")
+	const Filter : Dump.ClassFilter = {
+		Classes = SplitByComma(Parser:get("class")),
+		Superclasses = SplitByComma(Parser:get("superclass")),
+		Tags = ParseTags(Parser:get("tags")),
 	}
 
-	const dumpPath, robloxVersion = parser:get("dump"), parser:get("roblox-version")
-	if dumpPath and robloxVersion then
-		deps.out.error("--dump and --roblox-version can't be used together")
+	const DumpPath, RobloxVersion = Parser:get("dump"), Parser:get("roblox-version")
+	if DumpPath and RobloxVersion then
+		Dependencies.Output.Error("--dump and --roblox-version can't be used together")
 		return USAGE_ERROR
 	end
 
-	const apiDump, loadError = loadDump(dumpPath, robloxVersion, deps, verbose)
-	if not apiDump then
-		deps.out.error(loadError :: string)
+	const ApiDump, LoadError = LoadDump(DumpPath, RobloxVersion, Dependencies, IsVerbose)
+	if not ApiDump then
+		Dependencies.Output.Error(LoadError :: string)
 		return FAILURE
 	end
 
-	const classIndex = dump.indexClasses(apiDump)
-	for _, name in dump.unknownClasses(classIndex, filter) do
-		deps.out.warn(`Unknown class '{name}' (not in dump)`)
+	const ClassIndex = Dump.IndexClasses(ApiDump)
+	for _, name in Dump.FindUnknownClasses(ClassIndex, Filter) do
+		Dependencies.Output.Warn(`Unknown class '{name}' (not in dump)`)
 	end
 
-	const classNames = dump.selectClasses(classIndex, filter)
-	const source, warnings = render.module({
-		command = formatCommand(args),
-		classNames = classNames,
-		classIndex = classIndex,
-		properties = parser:has("properties") or propertyWrapper ~= nil,
-		propertyWrapper = propertyWrapper,
+	const ClassNames = Dump.SelectClasses(ClassIndex, Filter)
+	const Source, Warnings = Render.RenderModule({
+		Command = Main.FormatCommand(arguments),
+		ClassNames = ClassNames,
+		ClassIndex = ClassIndex,
+		IncludesProperties = Parser:has("properties") or PropertyWrapper ~= nil,
+		PropertyWrapper = PropertyWrapper,
 	})
 
-	for _, warning in warnings do
-		deps.out.warn(warning)
+	for _, warning in Warnings do
+		Dependencies.Output.Warn(warning)
 	end
 
-	const outputPath = parser:get("output")
-	if outputPath then
-		if verbose then
-			deps.out.verbose(`Writing module with {#classNames} classes to {outputPath}`)
+	const OutputPath = Parser:get("output")
+	if OutputPath then
+		if IsVerbose then
+			Dependencies.Output.Verbose(`Writing module with {#ClassNames} classes to {OutputPath}`)
 		end
 
-		const ok, err = pcall(deps.writeFile, outputPath, source)
-		if not ok then
-			deps.out.error(`Failed to write {outputPath}: {err}`)
+		const DidWrite, WriteError = pcall(Dependencies.WriteFile, OutputPath, Source)
+		if not DidWrite then
+			Dependencies.Output.Error(`Failed to write {OutputPath}: {WriteError}`)
 			return FAILURE
 		end
 	else
-		deps.out.plain(source)
+		Dependencies.Output.Plain(Source)
 	end
 
 	return 0
 end
 
-return table.freeze({
-	TOOL_NAME = TOOL_NAME,
-	DUMP_URL = DUMP_URL,
-	formatCommand = formatCommand,
-	run = run,
-})
+return Main

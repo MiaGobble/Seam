@@ -18,16 +18,16 @@
 	Module layout:
 	* `main.luau`: argument parsing, loading the dump and writing the module.
 	* `dump.luau`: API dump shapes, and selecting classes and writable properties.
-	* `luau-type.luau`: converting API dump value types to Luau types.
+	* `luauType.luau`: converting API dump value types to Luau types.
 	* `render.luau`: rendering the generated module.
 	* `output.luau`, `lib/`: console output, the argument parser and ANSI formatting.
 	* `tests/`: run with `lute test .lute/generate-instance-map/tests` from the repository root.
 ]]
 
+-- Imports
 const process = require("@std/process")
 
-const main = require("@self/main")
+const Main = require("@self/main")
 
--- `process.args[1]` is the script path
-const args = table.move(process.args, 2, #process.args, 1, {})
-process.exit(main.run(args))
+const Arguments = table.move(process.args, 2, #process.args, 1, {}) -- `process.args[1]` is the script path
+process.exit(Main.Run(Arguments))

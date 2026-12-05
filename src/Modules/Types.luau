@@ -1,5 +1,4 @@
---!strict
-
+-- Imports
 const InstanceTypeMap = require(script.Parent.InstanceTypeMap)
 
 -- Primitives
@@ -18,8 +17,8 @@ export type ObjectDecompiled = {
 export type ObjectCompiled = typeof(setmetatable({}, {__call = function() end})) & {[string] : any}
 
 -- Aliases to allow usage in UDTF
-type fnIndex<T, U> = index<T, U>
-type fnKeyOf<T> = keyof<T>
+type IndexOf<T, U> = index<T, U>
+type KeyOf<T> = keyof<T>
 
 type Classes = InstanceTypeMap.Classes
 type ClassNames = string | InstanceTypeMap.ClassNames
@@ -34,33 +33,33 @@ type Properties = InstanceTypeMap.Properties
 
 -- Selects the class's entry in Properties: the class name itself, the nearest known class an Instance type
 -- inherits from when hydrating, and Instance otherwise
-type function NewPropertiesKey(class: type): (type)
-	const tag = class.tag
-	if tag == "singleton" then
-		if pcall(fnIndex, Classes, class) then
+type function GetNewPropertiesKey(class : type) : (type)
+	const Tag = class.tag
+	if Tag == "singleton" then
+		if pcall(IndexOf, Classes, class) then
 			return class
 		end
-	elseif tag == "extern" then
-		local node = class
-		while node do
+	elseif Tag == "extern" then
+		local Node = class
+		while Node do
 			for _, classMap in {Classes, AncestorClasses} do
 				for key, entry in classMap:properties() do
-					if entry.read == node then
+					if entry.read == Node then
 						return key
 					end
 				end
 			end
 
-			node = node:readparent()
+			Node = Node:readparent()
 		end
 	end
 
 	return types.singleton("Instance")
 end
 
-type function ResolveNewClass(class: type): (type)
-	const tag = class.tag
-	if tag == "intersection" then
+type function ResolveNewClass(class : type) : (type)
+	const Tag = class.tag
+	if Tag == "intersection" then
 		-- Newer Luau (seen on 0.746/0.747, not 0.740) can run this while T is still being inferred, apparently with the
 		-- class parameter's intersection. Answering with a fallback then stops the properties table literal from being
 		-- checked against NewProperties<T>. Since Luau 0.744 a missing optional property no longer passes width subtyping,
@@ -69,27 +68,31 @@ type function ResolveNewClass(class: type): (type)
 			if component.tag == "extern" then
 				return component
 			elseif component.tag == "singleton" then
-				const exists, classType = pcall(fnIndex, Classes, component)
-				if exists then return classType end
+				const IsRegistered, ClassType = pcall(IndexOf, Classes, component)
+				if IsRegistered then
+					return ClassType
+				end
 			end
 		end
 
 		error("the class isn't resolved yet")
-	elseif tag == "extern" then
+	elseif Tag == "extern" then
 		return class
-	elseif tag == "singleton" then
-		const exists, classType = pcall(fnIndex, Classes, class)
-		if exists then return classType end
+	elseif Tag == "singleton" then
+		const IsRegistered, ClassType = pcall(IndexOf, Classes, class)
+		if IsRegistered then
+			return ClassType
+		end
 
 		print(`{class} isn't a registered class and can't be checked.\nAnnotate the class type to silence.`)
 		return InstanceAlias
-	elseif tag == "string" then
+	elseif Tag == "string" then
 		print(`Can't resolve class from string primitive, consider annotating the class.\nAnnotate as \`any\` to silence.`)
 		return InstanceAlias
-	elseif tag == "any" then
+	elseif Tag == "any" then
 		return InstanceAlias
 	else
-		--print(`Can't resolve class from {tag}type.`)
+		--print(`Can't resolve class from {Tag}type.`)
 		return InstanceAlias
 	end
 end
@@ -98,10 +101,10 @@ end
 -- by inhibiting ClassNames.
 -- Known class names return themselves: checking them against the full union is slow, and the union only helps
 -- autocomplete while the name is incomplete.
-type function InhibitClassNames(userClass: type): (type)
+type function InhibitClassNames(userClass : type) : (type)
 	if userClass.tag == "extern" then
 		return types.unknown
-	elseif userClass.tag == "singleton" and pcall(fnIndex, Classes, userClass) then
+	elseif userClass.tag == "singleton" and pcall(IndexOf, Classes, userClass) then
 		return userClass
 	else
 		return ClassNames
@@ -109,12 +112,9 @@ type function InhibitClassNames(userClass: type): (type)
 end
 
 -- A single index keeps type errors pointing at the property, with its expected type
-type NewProperties<T> = fnIndex<Properties, NewPropertiesKey<T>>
+type NewProperties<T> = IndexOf<Properties, GetNewPropertiesKey<T>>
 
-export type NewConstructor = <T>(
-	class: T & (InhibitClassNames<T> | "" | Instance),
-	properties: NewProperties<T>
-) -> (ResolveNewClass<T>)
+export type NewConstructor = <T>(class : T & (InhibitClassNames<T> | "" | Instance), properties : NewProperties<T>) -> (ResolveNewClass<T>)
 
 export type SequenceKeyframe = {number | () -> nil}
 export type EventSequenceInstance = {
@@ -179,7 +179,7 @@ export type TweenInstance<T> = {
 
 -- Memory
 export type ScopeInstance = {
-	New : <T>(self : ScopeInstance, class: T & (InhibitClassNames<T> | "" | Instance), properties: NewProperties<T>, from : any?) -> ResolveNewClass<T>,
+	New : <T>(self : ScopeInstance, class : T & (InhibitClassNames<T> | "" | Instance), properties : NewProperties<T>, from : any?) -> ResolveNewClass<T>,
 	Rendered : (self : ScopeInstance, callback : (number) -> any?) -> RenderedInstance<any>,
 	Value : (self : ScopeInstance, initialValue : any) -> ValueInstance<any>,
 	Spring : (self : ScopeInstance, value : BaseState<any> | any, speed : number, dampening : number) -> SpringInstance<any>,

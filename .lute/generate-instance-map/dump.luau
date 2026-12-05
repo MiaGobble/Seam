@@ -6,89 +6,97 @@
 
 	Example:
 	```luau
-	const index = dump.indexClasses(dump.parse(json))
-	const classNames = dump.selectClasses(index, { tags = { { value = "Service", negate = true } } })
-	const properties = dump.writableProperties(index, "Frame")
+	const ClassIndex = Dump.IndexClasses(Dump.Parse(DecodedJson))
+	const ClassNames = Dump.SelectClasses(ClassIndex, {Tags = {{Value = "Service", IsNegated = true}}})
+	const Properties = Dump.GetWritableProperties(ClassIndex, "Frame")
 	```
 ]]
 
-const json = require("@std/json")
+const Dump = {}
 
--- Types --
+-- Types
 export type ValueType = {
-	Name: string,
-	Category: string,
+	Name : string,
+	Category : string,
 }
 
 export type MemberInfo = {
-	MemberType: string,
-	Name: string,
-	ValueType: ValueType?,
-	--- Properties use the table form, other members may use a single string
-	Security: (string | { Read: string, Write: string })?,
-	Tags: { string }?,
+	MemberType : string,
+	Name : string,
+	ValueType : ValueType?,
+	Security : (string | {Read : string, Write : string})?, -- Properties use the table form, other members may use a string
+	Tags : {string}?,
 }
 
 export type ClassInfo = {
-	Name: string,
-	Superclass: string,
-	Members: { MemberInfo },
-	Tags: { string }?,
+	Name : string,
+	Superclass : string,
+	Members : {MemberInfo},
+	Tags : {string}?,
 }
 
-export type Dump = {
-	Classes: { ClassInfo },
+export type ApiDump = {
+	Classes : {ClassInfo},
 }
 
-export type ClassIndex = { [string]: ClassInfo }
+export type ClassIndex = {[string] : ClassInfo}
 
 export type TagFilter = {
-	value: string,
-	--- Whether classes with this tag are excluded instead of required
-	negate: boolean,
+	Value : string,
+	IsNegated : boolean, -- Whether classes with this tag are excluded instead of required
 }
 
 export type ClassFilter = {
-	--- Only these classes
-	classes: { string }?,
-	--- Only these classes and their subclasses
-	superclasses: { string }?,
-	tags: { TagFilter }?,
+	Classes : {string}?, -- Only these classes
+	Superclasses : {string}?, -- Only these classes and their subclasses
+	Tags : {TagFilter}?,
 }
 
 export type Property = {
-	name: string,
-	valueType: ValueType,
-	--- The class that declares the property, which may be an ancestor of the class it was collected for
-	owner: string,
+	Name : string,
+	ValueType : ValueType,
+	Owner : string, -- The class that declares the property, which may be an ancestor of the class it was collected for
 }
 
--- Constants --
+-- Constants
+const EXCLUDED_PROPERTY_TAGS = {"ReadOnly", "NotScriptable", "Deprecated"} -- Properties with these can't be set from a script
 
--- Properties with any of these tags can't be set from a script
-const EXCLUDED_PROPERTY_TAGS = { "ReadOnly", "NotScriptable", "Deprecated" }
+-- Imports
+const json = require("@std/json")
 
--- Functions --
-
-const function hasTag(tags: { string }?, tag: string): boolean
+const function HasTag(tags : {string}?, tag : string) : boolean
 	return tags ~= nil and table.find(tags, tag) ~= nil
 end
 
-const function setFrom(list: { string }): { [string]: true }
-	const set: { [string]: true } = {}
+const function CreateSet(list : {string}) : {[string] : true}
+	const Set : {[string] : true} = {}
 	for _, value in list do
-		set[value] = true
+		Set[value] = true
 	end
 
-	return set
+	return Set
 end
 
---[[
+const function InheritsFromAny(classIndex : ClassIndex, className : string, superclasses : {[string] : true}) : boolean
+	local Node : ClassInfo? = classIndex[className]
+	while Node do
+		if superclasses[Node.Name] then
+			return true
+		end
+		Node = classIndex[Node.Superclass]
+	end
+
+	return false
+end
+
+--[=[
 	Checks that decoded JSON has the shape of an API dump.
 
-	@return The dump, or nil and an error message.
-]]
-const function parse(decoded: json.Value): (Dump?, string?)
+	@param decoded json.Value -- The decoded API dump
+	@return ApiDump? -- The dump, or nil if it isn't one
+	@return string? -- The error message when it isn't
+]=]
+function Dump.Parse(decoded : json.Value) : (ApiDump?, string?)
 	if type(decoded) ~= "table" or type((decoded :: any).Classes) ~= "table" then
 		return nil, "the API dump has no 'Classes' list"
 	end
@@ -96,158 +104,157 @@ const function parse(decoded: json.Value): (Dump?, string?)
 	return decoded :: any, nil
 end
 
---[[
+--[=[
 	Maps each class name in the dump to its class.
-]]
-const function indexClasses(dump: Dump): ClassIndex
-	const index: ClassIndex = {}
-	for _, class in dump.Classes do
-		index[class.Name] = class
+
+	@param apiDump ApiDump -- The parsed dump
+	@return ClassIndex -- The classes by name
+]=]
+function Dump.IndexClasses(apiDump : ApiDump) : ClassIndex
+	const Index : ClassIndex = {}
+	for _, class in apiDump.Classes do
+		Index[class.Name] = class
 	end
 
-	return index
+	return Index
 end
 
---[[
-	Returns whether `className` is one of `superclasses` or inherits from one of them.
-]]
-const function inheritsFromAny(index: ClassIndex, className: string, superclasses: { [string]: true }): boolean
-	local node: ClassInfo? = index[className]
-	while node do
-		if superclasses[node.Name] then
-			return true
-		end
-		node = index[node.Superclass]
-	end
+--[=[
+	Finds the names given in `filter.Classes` and `filter.Superclasses` that aren't in the dump.
 
-	return false
-end
-
---[[
-	Returns the names given in `filter.classes` and `filter.superclasses` that aren't in the dump.
-]]
-const function unknownClasses(index: ClassIndex, filter: ClassFilter): { string }
-	const unknown: { string } = {}
-	for _, list in { filter.classes or {}, filter.superclasses or {} } do
+	@param classIndex ClassIndex -- The classes by name
+	@param filter ClassFilter -- The filter whose names to check
+	@return {string} -- The unknown names, each listed once
+]=]
+function Dump.FindUnknownClasses(classIndex : ClassIndex, filter : ClassFilter) : {string}
+	const UnknownNames : {string} = {}
+	for _, list in {filter.Classes or {}, filter.Superclasses or {}} do
 		for _, name in list do
-			if not index[name] and not table.find(unknown, name) then
-				table.insert(unknown, name)
+			if not classIndex[name] and not table.find(UnknownNames, name) then
+				table.insert(UnknownNames, name)
 			end
 		end
 	end
 
-	return unknown
+	return UnknownNames
 end
 
---[[
+--[=[
 	Selects the classes that pass `filter`, sorted by name.
 
-	A class passes when it's listed in `filter.classes`, or inherits from one of `filter.superclasses` (when neither is
+	A class passes when it's listed in `filter.Classes`, or inherits from one of `filter.Superclasses` (when neither is
 	given, every class does), and it matches every tag filter.
-]]
-const function selectClasses(index: ClassIndex, filter: ClassFilter): { string }
-	const classSet = if filter.classes then setFrom(filter.classes) else nil
-	const superclassSet = if filter.superclasses then setFrom(filter.superclasses) else nil
 
-	const selected: { string } = {}
-	for className, class in index do
-		const listed = (classSet and classSet[className])
-			or (superclassSet and inheritsFromAny(index, className, superclassSet))
-			or (classSet == nil and superclassSet == nil)
-		if not listed then
+	@param classIndex ClassIndex -- The classes by name
+	@param filter ClassFilter -- Which classes to keep
+	@return {string} -- The selected class names
+]=]
+function Dump.SelectClasses(classIndex : ClassIndex, filter : ClassFilter) : {string}
+	const ClassSet = if filter.Classes then CreateSet(filter.Classes) else nil
+	const SuperclassSet = if filter.Superclasses then CreateSet(filter.Superclasses) else nil
+
+	const Selected : {string} = {}
+	for className, class in classIndex do
+		const IsListed = (ClassSet and ClassSet[className])
+			or (SuperclassSet and InheritsFromAny(classIndex, className, SuperclassSet))
+			or (ClassSet == nil and SuperclassSet == nil)
+		if not IsListed then
 			continue
 		end
 
-		local tagsMatch = true
-		for _, tag in filter.tags or {} do
-			if hasTag(class.Tags, tag.value) == tag.negate then
-				tagsMatch = false
+		local DoTagsMatch = true
+		for _, tagFilter in filter.Tags or {} do
+			if HasTag(class.Tags, tagFilter.Value) == tagFilter.IsNegated then
+				DoTagsMatch = false
 				break
 			end
 		end
 
-		if tagsMatch then
-			table.insert(selected, className)
+		if DoTagsMatch then
+			table.insert(Selected, className)
 		end
 	end
 
-	table.sort(selected)
-	return selected
+	table.sort(Selected)
+	return Selected
 end
 
---[[
+--[=[
 	Returns whether a script running at the default security level can set the property.
-]]
-const function isWritable(member: MemberInfo): boolean
+
+	@param member MemberInfo -- The class member to check
+	@return boolean -- Whether it's a property a script can set
+]=]
+function Dump.IsWritable(member : MemberInfo) : boolean
 	if member.MemberType ~= "Property" or member.ValueType == nil then
 		return false
 	end
 
 	for _, tag in EXCLUDED_PROPERTY_TAGS do
-		if hasTag(member.Tags, tag) then
+		if HasTag(member.Tags, tag) then
 			return false
 		end
 	end
 
-	const security = member.Security
-	if type(security) == "table" then
-		return security.Read == "None" and security.Write == "None"
+	const Security = member.Security
+	if type(Security) == "table" then
+		return Security.Read == "None" and Security.Write == "None"
 	end
 
-	return security == nil or security == "None"
+	return Security == nil or Security == "None"
 end
 
---[[
-	Returns `className` followed by its ancestors, nearest first.
-]]
-const function ancestry(index: ClassIndex, className: string): { string }
-	const chain: { string } = {}
-	local node: ClassInfo? = index[className]
-	while node do
-		table.insert(chain, node.Name)
-		node = index[node.Superclass]
+--[=[
+	Gets `className` followed by its ancestors, nearest first.
+
+	@param classIndex ClassIndex -- The classes by name
+	@param className string -- The class to start from
+	@return {string} -- The class name and its ancestors' names
+]=]
+function Dump.GetAncestry(classIndex : ClassIndex, className : string) : {string}
+	const Chain : {string} = {}
+	local Node : ClassInfo? = classIndex[className]
+	while Node do
+		table.insert(Chain, Node.Name)
+		Node = classIndex[Node.Superclass]
 	end
 
-	return chain
+	return Chain
 end
 
---[[
+--[=[
 	Collects the properties of `className` that a script can set, including inherited ones, sorted by name.
 
 	A property declared again by a subclass is listed once, with the subclass's declaration.
-]]
-const function writableProperties(index: ClassIndex, className: string): { Property }
-	const properties: { Property } = {}
-	const seen: { [string]: true } = {}
 
-	local node: ClassInfo? = index[className]
-	while node do
-		for _, member in node.Members do
-			if not seen[member.Name] and isWritable(member) then
-				seen[member.Name] = true
-				table.insert(properties, {
-					name = member.Name,
-					valueType = member.ValueType :: ValueType,
-					owner = node.Name,
+	@param classIndex ClassIndex -- The classes by name
+	@param className string -- The class to collect properties for
+	@return {Property} -- The writable properties
+]=]
+function Dump.GetWritableProperties(classIndex : ClassIndex, className : string) : {Property}
+	const Properties : {Property} = {}
+	const SeenNames : {[string] : true} = {}
+
+	local Node : ClassInfo? = classIndex[className]
+	while Node do
+		for _, member in Node.Members do
+			if not SeenNames[member.Name] and Dump.IsWritable(member) then
+				SeenNames[member.Name] = true
+				table.insert(Properties, {
+					Name = member.Name,
+					ValueType = member.ValueType :: ValueType,
+					Owner = Node.Name,
 				})
 			end
 		end
-		node = index[node.Superclass]
+		Node = classIndex[Node.Superclass]
 	end
 
-	table.sort(properties, function(a: Property, b: Property)
-		return a.name < b.name
+	table.sort(Properties, function(first : Property, second : Property)
+		return first.Name < second.Name
 	end)
 
-	return properties
+	return Properties
 end
 
-return table.freeze({
-	parse = parse,
-	indexClasses = indexClasses,
-	unknownClasses = unknownClasses,
-	selectClasses = selectClasses,
-	isWritable = isWritable,
-	ancestry = ancestry,
-	writableProperties = writableProperties,
-})
+return Dump

@@ -5,94 +5,94 @@
 	inherited, sorted, without read-only, deprecated, non-scriptable or privileged ones.
 ]]
 
+-- Constants
+const FIXTURE = ".lute/generate-instance-map/tests/fixtures/apiDump.json" -- Relative to the repository root, where tests run from
+
+-- Imports
 const fs = require("@std/fs")
 const json = require("@std/json")
 const test = require("@std/test")
 
-const dump = require("../dump")
+const Dump = require("../dump")
 
--- Constants --
+const function LoadClassIndex() : Dump.ClassIndex
+	const Parsed = Dump.Parse(json.deserialize(fs.readFileToString(FIXTURE)))
+	if not Parsed then
+		error("The fixture should parse")
+	end
 
--- Relative to the repository root, where tests are run from
-const FIXTURE = ".lute/generate-instance-map/tests/fixtures/api-dump.json"
-
--- Functions --
-
-const function loadIndex(): dump.ClassIndex
-	const parsed = dump.parse(json.deserialize(fs.readFileToString(FIXTURE)))
-	assert(parsed, "fixture should parse")
-	return dump.indexClasses(parsed)
+	return Dump.IndexClasses(Parsed)
 end
 
-const function names(properties: { dump.Property }): string
-	const list = {}
+const function JoinPropertyNames(properties : {Dump.Property}) : string
+	const Names = {}
 	for _, property in properties do
-		table.insert(list, property.name)
+		table.insert(Names, property.Name)
 	end
-	return table.concat(list, ",")
+
+	return table.concat(Names, ",")
 end
 
 test.suite("dump", function(suite)
 	suite:case("rejects JSON without a Classes list", function(assert)
-		const parsed, err = dump.parse({ Version = 1 } :: any)
-		assert.eq(parsed, nil)
-		assert.strContains(err :: string, "Classes")
+		const Parsed, ParseError = Dump.Parse({Version = 1} :: any)
+		assert.eq(Parsed, nil)
+		assert.strContains(ParseError :: string, "Classes")
 	end)
 
 	suite:case("selects every class without filters, sorted", function(assert)
-		const selected = dump.selectClasses(loadIndex(), {})
-		assert.eq(table.concat(selected, ","), "Frame,GuiObject,Instance,TextLabel,Workspace")
+		const Selected = Dump.SelectClasses(LoadClassIndex(), {})
+		assert.eq(table.concat(Selected, ","), "Frame,GuiObject,Instance,TextLabel,Workspace")
 	end)
 
 	suite:case("filters by tags, negated or not", function(assert)
-		const index = loadIndex()
-		const creatable = dump.selectClasses(index, { tags = { { value = "NotCreatable", negate = true } } })
-		assert.eq(table.concat(creatable, ","), "Frame,TextLabel")
+		const ClassIndex = LoadClassIndex()
+		const Creatable = Dump.SelectClasses(ClassIndex, {Tags = {{Value = "NotCreatable", IsNegated = true}}})
+		assert.eq(table.concat(Creatable, ","), "Frame,TextLabel")
 
-		const services = dump.selectClasses(index, { tags = { { value = "Service", negate = false } } })
-		assert.eq(table.concat(services, ","), "Workspace")
+		const Services = Dump.SelectClasses(ClassIndex, {Tags = {{Value = "Service", IsNegated = false}}})
+		assert.eq(table.concat(Services, ","), "Workspace")
 	end)
 
 	suite:case("filters by class and superclass", function(assert)
-		const index = loadIndex()
+		const ClassIndex = LoadClassIndex()
+		assert.eq(table.concat(Dump.SelectClasses(ClassIndex, {Classes = {"Frame", "Workspace"}}), ","), "Frame,Workspace")
 		assert.eq(
-			table.concat(dump.selectClasses(index, { classes = { "Frame", "Workspace" } }), ","),
-			"Frame,Workspace"
-		)
-		assert.eq(
-			table.concat(dump.selectClasses(index, { superclasses = { "GuiObject" } }), ","),
+			table.concat(Dump.SelectClasses(ClassIndex, {Superclasses = {"GuiObject"}}), ","),
 			"Frame,GuiObject,TextLabel"
 		)
 	end)
 
 	suite:case("reports unknown class names once", function(assert)
-		const unknown = dump.unknownClasses(loadIndex(), { classes = { "Frame", "Nope" }, superclasses = { "Nope" } })
-		assert.eq(table.concat(unknown, ","), "Nope")
+		const UnknownNames = Dump.FindUnknownClasses(LoadClassIndex(), {Classes = {"Frame", "Nope"}, Superclasses = {"Nope"}})
+		assert.eq(table.concat(UnknownNames, ","), "Nope")
 	end)
 
 	suite:case("lists a class and its ancestors, nearest first", function(assert)
-		assert.eq(table.concat(dump.ancestry(loadIndex(), "TextLabel"), ","), "TextLabel,GuiObject,Instance")
+		assert.eq(table.concat(Dump.GetAncestry(LoadClassIndex(), "TextLabel"), ","), "TextLabel,GuiObject,Instance")
 	end)
 
 	suite:case("collects writable properties, inherited ones included", function(assert)
-		const index = loadIndex()
+		const ClassIndex = LoadClassIndex()
 		assert.eq(
-			names(dump.writableProperties(index, "Frame")),
+			JoinPropertyNames(Dump.GetWritableProperties(ClassIndex, "Frame")),
 			"Archivable,Name,NextSelectionUp,Parent,Size,Style,Visible"
 		)
 		-- Hidden but scriptable properties (Font) are kept; ReadOnly, NotScriptable, Deprecated and privileged ones aren't
 		assert.eq(
-			names(dump.writableProperties(index, "TextLabel")),
+			JoinPropertyNames(Dump.GetWritableProperties(ClassIndex, "TextLabel")),
 			"Archivable,Font,Mystery,Name,NextSelectionUp,Odd Name,Parent,Size,Text,Visible,end"
 		)
 	end)
 
 	suite:case("prefers a subclass's declaration of a property", function(assert)
-		for _, property in dump.writableProperties(loadIndex(), "TextLabel") do
-			if property.name == "Size" then
-				assert.eq(property.owner, "TextLabel")
-				assert.eq(property.valueType.Name, "Vector2")
+		for _, property in Dump.GetWritableProperties(LoadClassIndex(), "TextLabel") do
+			if property.Name ~= "Size" then
+				continue
 			end
+
+			assert.eq(property.Owner, "TextLabel")
+			assert.eq(property.ValueType.Name, "Vector2")
 		end
 	end)
 end)
