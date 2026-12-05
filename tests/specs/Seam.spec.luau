@@ -13,6 +13,7 @@ return function(context)
 				"Children",
 				"Computed",
 				"Destroyed",
+				"Effect",
 				"EventSequence",
 				"FollowAttribute",
 				"FollowProperty",
