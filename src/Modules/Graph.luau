@@ -180,7 +180,7 @@ function Graph.Drive(evaluate : () -> ())
 
 	IsDriving = true
 
-	local Current = coroutine.create(evaluate)
+	local Current = task.spawn(evaluate) --coroutine.create(evaluate)
 	local Waiting : {thread} = {}
 
 	while true do
@@ -189,7 +189,10 @@ function Graph.Drive(evaluate : () -> ())
 		if not IsSuccess then
 			IsDriving = false
 			ResetActive()
-			error(Request, 0)
+
+			if coroutine.status(Current) ~= "dead" then
+				error(Request, 0)
+			end
 		end
 
 		if coroutine.status(Current) == "dead" then
