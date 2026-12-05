@@ -64,6 +64,40 @@ return function(context)
 			context.task.wait()
 		end)
 
+		it("replaces a previous binding of the same source, object, and property", function()
+			local folder = Instance.new("Folder")
+			local source = Value("Panel")
+			local reads = 0
+			local first = StateManager.AttachStateToObject(folder, {
+				Value = function()
+					reads += 1
+					return source.Value
+				end,
+				PropertyName = "Name",
+				Source = source,
+			})
+			local readsAfterFirst = reads
+
+			StateManager.AttachStateToObject(folder, {
+				Value = function()
+					reads += 1
+					return source.Value
+				end,
+				PropertyName = "Name",
+				Source = source,
+			})
+
+			local readsAfterSecond = reads
+			expect(readsAfterSecond > readsAfterFirst).toBe(true)
+
+			source.Value = "Drawer"
+			expect(reads - readsAfterSecond).toBe(1)
+			expect(folder.Name).toBe("Drawer")
+
+			first:Destroy()
+			source:Destroy()
+		end)
+
 		it("updates an instance bound to a Value as soon as it changes, without a heartbeat", function()
 			local folder = Instance.new("Folder")
 			local name = Value("Panel")

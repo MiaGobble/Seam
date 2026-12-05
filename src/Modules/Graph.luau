@@ -358,11 +358,15 @@ function Graph.Listen(source : any, callback : () -> ())
 	}
 
 	function Listener.Evaluate()
-		if Listener.IsDestroyed then
+		if Listener.IsDestroyed or Listener.IsEvaluating then
 			return
 		end
 
+		-- A write inside the callback notifies this node. MarkDirty skips a node
+		-- that is evaluating, so the flush does not run the same listener again.
+		Listener.IsEvaluating = true
 		callback()
+		Listener.IsEvaluating = false
 	end
 
 	Graph.Subscribe(source, Listener)

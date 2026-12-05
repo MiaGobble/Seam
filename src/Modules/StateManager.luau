@@ -14,6 +14,42 @@ local IsValueChanged = require(script.Parent.IsValueChanged)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
+-- One live binding per source, object, and property. A second attach replaces it.
+local BindingsBySource = setmetatable({}, { __mode = "k" })
+
+local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
+	local SourceBindings = BindingsBySource[source]
+
+	if SourceBindings == nil then
+		SourceBindings = setmetatable({}, { __mode = "k" })
+		BindingsBySource[source] = SourceBindings
+	end
+
+	local PropertyBindings = SourceBindings[object]
+
+	if PropertyBindings == nil then
+		PropertyBindings = {}
+		SourceBindings[object] = PropertyBindings
+	end
+
+	local Previous = PropertyBindings[propertyName]
+
+	if Previous ~= nil then
+		PropertyBindings[propertyName] = nil
+		Previous:Destroy()
+	end
+
+	PropertyBindings[propertyName] = bucket
+
+	function bucket.Destroy(self)
+		if PropertyBindings[propertyName] == self then
+			PropertyBindings[propertyName] = nil
+		end
+
+		Bucket.Destroy(self)
+	end
+end
+
 local function GetObjectType(object : any) : string
 	if typeof(object) == "Instance" then
 		return "Instance"
@@ -92,6 +128,7 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	end
 
 	if stateInstance.Source ~= nil then
+		RememberBinding(stateInstance.Source, object, stateInstance.PropertyName, BucketInstance)
 		BucketInstance:Add(Graph.Listen(stateInstance.Source, UpdateFunction))
 	else
 		BucketInstance:Add(UpdateSignals.OnFrameUpdate:Connect(UpdateFunction))
