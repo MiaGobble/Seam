@@ -181,31 +181,32 @@ function Graph.Drive(evaluate : () -> ())
 	IsDriving = true
 
 	local Current = task.spawn(evaluate) --coroutine.create(evaluate)
-	local Waiting : {thread} = {}
+	--local Waiting : {thread} = {}
 
 	while true do
-		local IsSuccess, Request = coroutine.resume(Current)
+		-- local IsSuccess, Request = coroutine.resume(Current)
 
-		if not IsSuccess then
-			IsDriving = false
-			ResetActive()
+		-- if not IsSuccess then
+		-- 	IsDriving = false
+		-- 	ResetActive()
+		-- 	error(Request, 0)
+		-- end
 
-			if coroutine.status(Current) ~= "dead" then
-				error(Request, 0)
-			end
-		end
+		-- if coroutine.status(Current) == "dead" then
+		-- 	local Parent = table.remove(Waiting)
+
+		-- 	if Parent == nil then
+		-- 		break
+		-- 	end
+
+		-- 	Current = Parent
+		-- else
+		-- 	table.insert(Waiting, Current)
+		-- 	Current = coroutine.create(Request)
+		-- end
 
 		if coroutine.status(Current) == "dead" then
-			local Parent = table.remove(Waiting)
-
-			if Parent == nil then
-				break
-			end
-
-			Current = Parent
-		else
-			table.insert(Waiting, Current)
-			Current = coroutine.create(Request)
+			break
 		end
 	end
 
