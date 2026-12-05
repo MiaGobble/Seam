@@ -132,7 +132,6 @@ export type StyleSheetGroup = typeof(setmetatable({}, {__call = function() end})
 
 -- States
 export type ValueInstance<T> = {
-	Changed : RBXScriptSignal,
 	TableInsert : (self : ValueInstance<T>, insertedValue : any, path : {any}?) -> (),
 	TableRemove : (self : ValueInstance<T>, removedValueIndex : number, path : {any}?) -> (),
 	TableSet : (self : ValueInstance<T>, newTargetValue : any, path : {any}?) -> (),
@@ -142,7 +141,6 @@ export type ComputedInstance<T> = {} & BaseState<T>
 
 export type ResourceStatus = "Idle" | "Loading" | "Ready" | "Error"
 export type ResourceInstance<T> = {
-	Changed : RBXScriptSignal,
 	Status : ResourceStatus,
 	Error : any,
 	Refresh : (self : ResourceInstance<T>) -> (),

@@ -1,108 +1,132 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
 local Symbol = require(Modules.Symbol)
-local GetValue = require(script.Parent.Parent.Utilities.GetValue)
+local IsValueChanged = require(Modules.IsValueChanged)
 local IsState = require(script.Parent.Parent.Utilities.IsState)
 
 return function(callback : ((value : any) -> any) -> any?)
-	-- This shit has caused me so much pain
 	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
-	local DependencyConnections : {[any] : RBXScriptConnection} = {}
+	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
 	local IsInitialized = false
-	local AttachedSignal = Signal.new()
-	local IsRecomputing = false
-	local RecomputeAndFireChanged
+	local Seen : {[any] : boolean} = {}
 	local ActiveComputation : any
 
-	local function CleanupDependencyConnections()
-		for _, connection in DependencyConnections do
-			if connection.Connected then
-				connection:Disconnect()
-			end
+	local Node = {
+		Rank = 1,
+		Dirty = false,
+		Evaluating = false,
+		Destroyed = false,
+		Public = nil,
+		Sources = {},
+		SourceIndex = {},
+		Evaluate = function() end,
+	}
+
+	local Run
+
+	local function Ensure() : any
+		if Node.Destroyed or Node.Evaluating then
+			return CurrentValue
 		end
 
-		table.clear(DependencyConnections)
+		if not IsInitialized or Node.Dirty then
+			Graph.Drive(Run)
+		end
+
+		return CurrentValue
 	end
 
-	local function RecomputeCore()
-		if IsRecomputing then
+	Run = function()
+		if Node.Destroyed or Node.Evaluating then
 			return
 		end
 
-		IsRecomputing = true
-
-		local SeenDependencies : {[any] : boolean} = {}
+		Graph.PushActive(Node)
+		Node.Evaluating = true
+		Node.Dirty = false
+		table.clear(Seen)
 
 		local function Use(thisValue : any)
-			-- Is Use connecting to a state? If not, just get the value
+			if IsState(thisValue) then
+				Seen[thisValue] = true
 
-			if thisValue ~= nil and IsState(thisValue) then
-				SeenDependencies[thisValue] = true
-
-				if DependencyConnections[thisValue] == nil then
-					DependencyConnections[thisValue] = thisValue.Changed:Connect(function()
-						RecomputeAndFireChanged()
-					end)
+				if Node.Sources[thisValue] ~= true then
+					Graph.Subscribe(thisValue, Node)
 				end
+
+				local Pull = thisValue.__SEAM_PULL
+
+				if Pull ~= nil then
+					return Pull()
+				end
+
+				return thisValue.Value
 			end
 
-			return GetValue(thisValue)
+			return thisValue
 		end
 
-		CurrentValue = callback(Use)
+		local Previous = CurrentValue
+		local FirstRun = not IsInitialized
+		local Result = callback(Use)
+
+		Graph.PopActive(Node)
+		Node.Evaluating = false
+		CurrentValue = Result
 		IsInitialized = true
 
-		for dependency, connection in DependencyConnections do
-			if not SeenDependencies[dependency] then
-				if connection.Connected then
-					connection:Disconnect()
+		if Node.Destroyed then
+			return
+		end
+
+		local Stale = nil
+
+		for Source in Node.Sources do
+			if not Seen[Source] then
+				if Stale == nil then
+					Stale = {}
 				end
 
-				DependencyConnections[dependency] = nil
+				table.insert(Stale, Source)
 			end
 		end
 
-		IsRecomputing = false
+		if Stale ~= nil then
+			for _, Source in Stale do
+				Graph.Unsubscribe(Source, Node)
+			end
+		end
+
+		if FirstRun or not IsValueChanged(Previous, CurrentValue) then
+			return
+		end
+
+		Graph.Notify(ActiveComputation)
 	end
 
-	RecomputeAndFireChanged = function()
-		RecomputeCore()
-		Batch.Fire(ChangedSignal, "Value", CurrentValue)
-	end
-
-	local function RecomputeSilently()
-		RecomputeCore()
-	end
+	Node.Evaluate = Run
 
 	local ComputationObject = {
 		__SEAM_OBJECT = Symbol.new("ComputedInstance"),
 	}
 
 	function ComputationObject.Destroy()
-		CleanupDependencyConnections()
+		Graph.DestroyNode(Node)
 		BucketInstance:Destroy()
 	end
 
-	ActiveComputation = setmetatable({}, {
+	ActiveComputation = setmetatable({
+		__SEAM_STATE = true,
+		__SEAM_PULL = Ensure,
+	}, {
 		__index = function(_, index)
 			if index == "Value" then
-				if not IsInitialized then
-					RecomputeSilently()
-				end
-
-				return CurrentValue
-			elseif index == "Changed" then
-				if not IsInitialized then
-					RecomputeSilently()
-				end
-
-				return ChangedSignal
+				return Ensure()
 			elseif index == "AttachedToInstance" then
 				return AttachedSignal
 			end
@@ -114,11 +138,7 @@ return function(callback : ((value : any) -> any) -> any?)
 
 			BucketInstance:Add(StateManager.AttachStateToObject(object, {
 				Value = function()
-					if not IsInitialized then
-						RecomputeSilently()
-					end
-
-					return CurrentValue
+					return Ensure()
 				end,
 
 				PropertyName = index,
@@ -127,6 +147,8 @@ return function(callback : ((value : any) -> any) -> any?)
 			return ActiveComputation
 		end,
 	})
+
+	Graph.Register(ActiveComputation, Node)
 
 	return ActiveComputation
 end

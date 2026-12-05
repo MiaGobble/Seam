@@ -1,6 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
@@ -9,7 +9,6 @@ local Symbol = require(Modules.Symbol)
 
 return function(thisValue : any)
 	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
 	local AttachedSignal = Signal.new()
 	local IsLocked = false
 	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
@@ -83,15 +82,8 @@ return function(thisValue : any)
 		return NewRoot, OldCursor, NewCursor, path[#path]
 	end
 
-	--[[
-		local This = Value(...)
-		This.Value = x OR x = This.Value
-		This.Changed -> As rbxscriptsignal
-	--]]
-
 	local ValueObject = {
 		__SEAM_OBJECT = Symbol.new("Value"),
-		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
 	}
 
@@ -136,7 +128,9 @@ return function(thisValue : any)
 		ActiveValue.Value = NewRoot
 	end
 
-	ActiveValue = setmetatable({}, {
+	ActiveValue = setmetatable({
+		__SEAM_STATE = true,
+	}, {
 		__index = function(_, index)
 			if index == "Value" then
 				return thisValue
@@ -164,7 +158,7 @@ return function(thisValue : any)
 
 				thisValue = newValue
 
-				Batch.Fire(ChangedSignal, "Value", thisValue)
+				Graph.Notify(ActiveValue)
 				return
 			elseif index == "__LOCKED" then
 				if newValue == true then

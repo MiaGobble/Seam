@@ -7,7 +7,7 @@ local TweenService = game:GetService("TweenService")
 -- Imports
 local Constructors = script.Parent.Parent.Parent
 local Modules = Constructors.Parent.Modules
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local GetValue = require(Constructors.Utilities.GetValue)
 local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
@@ -48,7 +48,6 @@ return function(value : any, tweenInformation : any)
 	local UnpackedTweens = ConvertValueToUnpackedTweens(CurrentTarget)
 	local BucketInstance = Bucket.new()
 	local AttachedSignal = Signal.new()
-	local ChangedSignal = Signal.new()
 	local CurrentValue = CurrentTarget
 	local LastValue = CurrentTarget
 	local IsSleeping = false
@@ -78,7 +77,7 @@ return function(value : any, tweenInformation : any)
 		CurrentValue = ValuePacker.PackValue(PackedValues, ValueType)
 
 		if IsValueChanged(LastValue, CurrentValue) then
-			Batch.Fire(ChangedSignal, "Value")
+			Graph.Notify(ActiveValue)
 		end
 
 		LastValue = CurrentValue
@@ -90,7 +89,6 @@ return function(value : any, tweenInformation : any)
 
 	local TweenObject = {
 		__SEAM_OBJECT = Symbol.new("Tween"),
-		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
 	}
 
@@ -100,7 +98,9 @@ return function(value : any, tweenInformation : any)
 		BucketInstance = nil
 	end
 
-	ActiveValue = setmetatable({}, {
+	ActiveValue = setmetatable({
+		__SEAM_STATE = true,
+	}, {
 		__call = function(self, object, index)
 			AttachedSignal:Fire(object)
 

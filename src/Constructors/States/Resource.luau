@@ -1,6 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
@@ -8,7 +8,6 @@ local Symbol = require(Modules.Symbol)
 
 return function(callback : () -> any)
 	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
 	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
 	local CurrentStatus : string = "Idle"
@@ -17,7 +16,7 @@ return function(callback : () -> any)
 	local ActiveResource : any
 
 	local function EmitChanged()
-		Batch.Fire(ChangedSignal, "Value", CurrentValue)
+		Graph.Notify(ActiveResource)
 	end
 
 	local function Refresh()
@@ -50,7 +49,6 @@ return function(callback : () -> any)
 
 	local ResourceObject = {
 		__SEAM_OBJECT = Symbol.new("Resource"),
-		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
 		Refresh = Refresh,
 	}
@@ -60,7 +58,9 @@ return function(callback : () -> any)
 		BucketInstance = nil
 	end
 
-	ActiveResource = setmetatable({}, {
+	ActiveResource = setmetatable({
+		__SEAM_STATE = true,
+	}, {
 		__index = function(_, index)
 			if index == "Value" then
 				return CurrentValue

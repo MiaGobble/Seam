@@ -10,12 +10,15 @@ export type Batch = {
 	Begin : () -> (),
 	End : () -> (),
 	Fire : (changedSignal : any, ...any) -> (),
+	IsOpen : () -> boolean,
+	SetGraphFlush : (graphFlush : () -> ()) -> (),
 } & ((callback : (...any) -> ...any, ...any) -> ...any)
 
 -- Variables
 local ActiveDepth = 0
 local PendingSignals : {[any] : BatchedArguments} = {}
 local PendingOrder : {any} = {}
+local GraphFlush : (() -> ())? = nil
 
 local function FlushPendingSignals()
 	for _, changedSignal in PendingOrder do
@@ -45,8 +48,20 @@ function Batch.End()
 	ActiveDepth -= 1
 
 	if ActiveDepth == 0 then
+		if GraphFlush ~= nil then
+			GraphFlush()
+		end
+
 		FlushPendingSignals()
 	end
+end
+
+function Batch.IsOpen() : boolean
+	return ActiveDepth > 0
+end
+
+function Batch.SetGraphFlush(graphFlush : () -> ())
+	GraphFlush = graphFlush
 end
 
 -- Instead of direcly firing changed signals in Seam, we do it through batch.

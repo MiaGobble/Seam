@@ -6,6 +6,7 @@ type EventBinding = {
 
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Graph = require(Modules.Graph)
 local Symbol = require(Modules.Symbol)
 
 return function(attributeName : string) : EventBinding
@@ -43,11 +44,8 @@ return function(attributeName : string) : EventBinding
 		local PreviousValue = object:GetAttribute(attributeName)
 		CleanupObjectConnection(object)
 
-		if typeof(attributeValue) == "table" and attributeValue.__SEAM_OBJECT then
-			-- If we are using a state, then let's connect to it
-			-- When it changes, update the attribute
-
-			local StateConnection = attributeValue.Changed:Connect(function()
+		if typeof(attributeValue) == "table" and attributeValue.__SEAM_STATE == true then
+			local StateConnection = Graph.Listen(attributeValue, function()
 				object:SetAttribute(attributeName, attributeValue.Value)
 			end)
 

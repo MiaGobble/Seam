@@ -4,7 +4,7 @@ local EPSILON = 0.001
 -- Imports
 local Constructors = script.Parent.Parent.Parent
 local Modules = Constructors.Parent.Modules
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local GetValue = require(Constructors.Utilities.GetValue)
 local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
@@ -88,7 +88,6 @@ return function(value : any, speed : any, dampening : any)
 	local UnpackedSprings = ConvertValueToUnpackedSprings(CurrentTarget)
 	local BucketInstance = Bucket.new()
 	local AttachedSignal = Signal.new()
-	local ChangedSignal = Signal.new()
 	local CurrentValue = CurrentTarget
 	local LastValue = CurrentTarget
 	local IsSleeping = false
@@ -137,7 +136,7 @@ return function(value : any, speed : any, dampening : any)
 		CurrentValue = ValuePacker.PackValue(PackedValues, ValueType)
 
 		if IsValueChanged(LastValue, CurrentValue) then
-			Batch.Fire(ChangedSignal, "Value")
+			Graph.Notify(ActiveValue)
 		end
 
 		LastValue = CurrentValue
@@ -149,7 +148,6 @@ return function(value : any, speed : any, dampening : any)
 
 	local SpringObject = {
 		__SEAM_OBJECT = Symbol.new("Spring"),
-		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
 	}
 
@@ -159,13 +157,14 @@ return function(value : any, speed : any, dampening : any)
 		BucketInstance = nil
 	end
 
-	ActiveValue = setmetatable({}, {
+	ActiveValue = setmetatable({
+		__SEAM_STATE = true,
+	}, {
 		__call = function(self, object, index)
 			AttachedSignal:Fire(object)
 
 			BucketInstance:Add(StateManager.AttachStateToObject(object, {
 				Value = function()
-					Batch.Fire(ChangedSignal, "Value")
 					return self.Value
 				end,
 

@@ -1,6 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
@@ -10,7 +10,6 @@ local UpdateSignals = require(Modules.UpdateSignals)
 return function(callback : (number) -> any?)
 	-- This is MUCH simpler than computed, since it just force-updates every frame
 	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
 	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
 	local IsInitialized = false
@@ -27,12 +26,11 @@ return function(callback : (number) -> any?)
 	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
 		CurrentValue = WrappedCallback()
 		IsInitialized = true
-		Batch.Fire(ChangedSignal, "Value", CurrentValue)
+		Graph.Notify(ActiveComputation)
 	end))
 
 	local RenderedObject = {
 		__SEAM_OBJECT = Symbol.new("RenderedInstance"),
-		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
 	}
 
@@ -40,7 +38,9 @@ return function(callback : (number) -> any?)
 		BucketInstance:Destroy()
 	end
 
-	ActiveComputation = setmetatable({}, {
+	ActiveComputation = setmetatable({
+		__SEAM_STATE = true,
+	}, {
 		__index = function(_, index)
 			if index == "Value" then
 				if not IsInitialized then

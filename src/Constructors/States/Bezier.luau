@@ -4,6 +4,7 @@ local Modules = Constructors.Parent.Modules
 local Computed = require(script.Parent.Computed)
 local Value = require(script.Parent.Value)
 local GetValue = require(Constructors.Utilities.GetValue)
+local Graph = require(Modules.Graph)
 local ValuePacker = require(Modules.ValuePacker)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
@@ -57,10 +58,10 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 	local ActiveValue : any
 
 	local function BindInput(source : any, targetState : any)
-		if typeof(source) == "table" and source.__SEAM_OBJECT then
+		if typeof(source) == "table" and source.__SEAM_STATE == true then
 			targetState.Value = GetValue(source)
 
-			return source.Changed:Connect(function()
+			return Graph.Listen(source, function()
 				targetState.Value = GetValue(source)
 			end)
 		end
@@ -141,12 +142,12 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 		BucketInstance = nil
 	end
 
-	ActiveValue = setmetatable({}, {
+	ActiveValue = setmetatable({
+		__SEAM_STATE = true,
+	}, {
 		__index = function(_, index)
 			if index == "Value" then
 				return ComputedValue.Value
-			elseif index == "Changed" then
-				return ComputedValue.Changed
 			elseif index == "Origin" then
 				return origin
 			elseif index == "Midpoint" then
@@ -186,6 +187,10 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 			return ActiveValue
 		end,
 	})
+
+	BucketInstance:Add(Graph.Listen(ComputedValue, function()
+		Graph.Notify(ActiveValue)
+	end))
 
 	return ActiveValue
 end

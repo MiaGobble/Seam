@@ -1,8 +1,19 @@
-return function(object : any, callback : (propertyChanged : string, newValue : any) -> nil) : RBXScriptConnection
-	-- Fortunately, states also have a Changed signal, so this works out perfectly
-	-- for states as well!
+-- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Graph = require(Modules.Graph)
 
-	return (object.Changed :: RBXScriptSignal):Connect(function(propertyName : string)
-		callback(propertyName, object[propertyName])
+return function(object : any, callback : (propertyChanged : string, newValue : any) -> nil)
+	if typeof(object) == "Instance" then
+		return object.Changed:Connect(function(propertyName : string)
+			callback(propertyName, object[propertyName])
+		end)
+	end
+
+	if typeof(object) ~= "table" or object.__SEAM_STATE ~= true then
+		error("OnChanged expected an Instance or a Seam state")
+	end
+
+	return Graph.Listen(object, function()
+		callback("Value", object.Value)
 	end)
 end

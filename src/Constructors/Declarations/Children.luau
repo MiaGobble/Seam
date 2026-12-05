@@ -1,3 +1,6 @@
+local Modules = script.Parent.Parent.Parent.Modules
+local Graph = require(Modules.Graph)
+
 local function ApplyChildren(parent : Instance, children : {any} | any)
 	-- This function just goes through the table and sets the parent of
 	-- every thing in there to the determined parent.
@@ -50,7 +53,7 @@ return function(object : Instance, children : any) : {Destroy : () -> nil} | {In
 		if children.__SEAM_OBJECT and tostring(children.__SEAM_OBJECT) == "ComputedInstance" then
 			local ActiveChildren = ApplyChildren(object, children.Value)
 
-			local Connection = children.Changed:Connect(function()
+			local Connection = Graph.Listen(children, function()
 				-- When computed updates, update the children
 
 				local DifferenceSet = GetOldChildren(ActiveChildren, children.Value)
