@@ -3,6 +3,7 @@ local Modules = script.Parent.Parent.Parent.Modules
 local ConstructorMetadata = require(Modules.ConstructorMetadata)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 local Children = require(script.Parent.Children)
+local Types = require(Modules.Types)
 
 local function ApplyIndexBinding(indexBinding : any, object : Instance, property : any)
 	if typeof(indexBinding) == "table" and typeof(indexBinding.Bind) == "function" then
@@ -12,7 +13,7 @@ local function ApplyIndexBinding(indexBinding : any, object : Instance, property
 	return indexBinding(object, property)
 end
 
-return function(class : string | Instance, properties : {[any] : any})
+local function New(class : string | Instance, properties : {[any] : any})
 	local Object : any
 
 	if typeof(class) == "Instance" then
@@ -53,3 +54,5 @@ return function(class : string | Instance, properties : {[any] : any})
 
 	return Object
 end
+
+return New :: Types.NewConstructor
