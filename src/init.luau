@@ -34,7 +34,7 @@ local function Init()
 	end
 end
 
-Seam.New = require(Declarations.New) :: Types.NewConstructor
+Seam.New = require(Declarations.New)
 Seam.Batch = require(Modules.Batch)
 Seam.Children = require(Declarations.Children)
 Seam.Value = require(States.Value)
