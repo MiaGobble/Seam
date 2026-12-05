@@ -1,12 +1,13 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Utilities = script.Parent.Parent.Utilities
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
 local Symbol = require(Modules.Symbol)
 local IsValueChanged = require(Modules.IsValueChanged)
-local IsState = require(script.Parent.Parent.Utilities.IsState)
+local IsState = require(Utilities.IsState)
 
 return function(callback : ((value : any) -> any) -> any?)
 	local BucketInstance = Bucket.new()
@@ -18,37 +19,22 @@ return function(callback : ((value : any) -> any) -> any?)
 
 	local Node = {
 		Rank = 1,
-		Dirty = false,
-		Evaluating = false,
-		Destroyed = false,
+		IsDirty = false,
+		IsEvaluating = false,
+		IsDestroyed = false,
 		Public = nil,
 		Sources = {},
 		SourceIndex = {},
-		Evaluate = function() end,
 	}
 
-	local Run
-
-	local function Ensure() : any
-		if Node.Destroyed or Node.Evaluating then
-			return CurrentValue
-		end
-
-		if not IsInitialized or Node.Dirty then
-			Graph.Drive(Run)
-		end
-
-		return CurrentValue
-	end
-
-	Run = function()
-		if Node.Destroyed or Node.Evaluating then
+	local function Run()
+		if Node.IsDestroyed or Node.IsEvaluating then
 			return
 		end
 
 		Graph.PushActive(Node)
-		Node.Evaluating = true
-		Node.Dirty = false
+		Node.IsEvaluating = true
+		Node.IsDirty = false
 		table.clear(Seen)
 
 		local function Use(thisValue : any)
@@ -72,41 +58,53 @@ return function(callback : ((value : any) -> any) -> any?)
 		end
 
 		local Previous = CurrentValue
-		local FirstRun = not IsInitialized
+		local IsFirstRun = not IsInitialized
 		local Result = callback(Use)
 
 		Graph.PopActive(Node)
-		Node.Evaluating = false
+		Node.IsEvaluating = false
 		CurrentValue = Result
 		IsInitialized = true
 
-		if Node.Destroyed then
+		if Node.IsDestroyed then
 			return
 		end
 
 		local Stale = nil
 
-		for Source in Node.Sources do
-			if not Seen[Source] then
+		for source in Node.Sources do
+			if not Seen[source] then
 				if Stale == nil then
 					Stale = {}
 				end
 
-				table.insert(Stale, Source)
+				table.insert(Stale, source)
 			end
 		end
 
 		if Stale ~= nil then
-			for _, Source in Stale do
-				Graph.Unsubscribe(Source, Node)
+			for _, source in Stale do
+				Graph.Unsubscribe(source, Node)
 			end
 		end
 
-		if FirstRun or not IsValueChanged(Previous, CurrentValue) then
+		if IsFirstRun or not IsValueChanged(Previous, CurrentValue) then
 			return
 		end
 
 		Graph.Notify(ActiveComputation)
+	end
+
+	local function Ensure() : any
+		if Node.IsDestroyed or Node.IsEvaluating then
+			return CurrentValue
+		end
+
+		if not IsInitialized or Node.IsDirty then
+			Graph.Drive(Run)
+		end
+
+		return CurrentValue
 	end
 
 	Node.Evaluate = Run
