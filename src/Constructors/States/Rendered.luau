@@ -1,6 +1,7 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
+local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
@@ -8,7 +9,7 @@ local Symbol = require(Modules.Symbol)
 local UpdateSignals = require(Modules.UpdateSignals)
 
 return function(callback : (number) -> any?)
-	-- This is MUCH simpler than computed, since it just force-updates every frame
+	-- The callback runs every frame. Listeners wake only when the value changes.
 	local BucketInstance = Bucket.new()
 	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
@@ -24,8 +25,16 @@ return function(callback : (number) -> any?)
 	end
 
 	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
-		CurrentValue = WrappedCallback()
+		local Previous = CurrentValue
+		local NextValue = WrappedCallback()
+
+		CurrentValue = NextValue
 		IsInitialized = true
+
+		if not IsValueChanged(Previous, NextValue) then
+			return
+		end
+
 		Graph.Notify(ActiveComputation)
 	end))
 

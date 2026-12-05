@@ -44,11 +44,13 @@ return function(attributeName : string) : EventBinding
 		CleanupObjectConnection(object)
 
 		local AttributeConnection = object:GetAttributeChangedSignal(attributeName):Connect(function()
-			if object:GetAttribute(attributeName) ~= valueState.Value then
-				valueState.Value = object:GetAttribute(attributeName)
+			local AttributeValue = object:GetAttribute(attributeName)
+
+			if AttributeValue == valueState.Value then
+				return
 			end
 
-			valueState.Value = object:GetAttribute(attributeName)
+			valueState.Value = AttributeValue
 		end)
 
 		local DestroyingConnection = object.Destroying:Connect(function()

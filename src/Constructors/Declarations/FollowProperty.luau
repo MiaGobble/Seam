@@ -44,11 +44,13 @@ return function(propertyName : string) : EventBinding
 		CleanupObjectConnection(object)
 
 		local PropertyConnection = object:GetPropertyChangedSignal(propertyName):Connect(function()
-			if object[propertyName] ~= valueState.Value then
-				valueState.Value = object[propertyName]
+			local PropertyValue = object[propertyName]
+
+			if PropertyValue == valueState.Value then
+				return
 			end
 
-			valueState.Value = object[propertyName]
+			valueState.Value = PropertyValue
 		end)
 
 		local DestroyingConnection = object.Destroying:Connect(function()
