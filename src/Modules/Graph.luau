@@ -171,8 +171,6 @@ function Graph.PopActive(node : Node)
 	end
 end
 
-local ActiveDriver = nil
-
 -- Nested .Value reads resume here, so a deep chain does not nest.
 function Graph.Drive(evaluate : () -> ())
 	if IsDriving then
@@ -182,36 +180,19 @@ function Graph.Drive(evaluate : () -> ())
 
 	IsDriving = true
 
-	local Current = task.spawn(evaluate) --coroutine.create(evaluate)
+	local Current = coroutine.create(evaluate)
 	local Waiting : {thread} = {}
 
-	ActiveDriver = Current
-
 	while true do
-		-- local IsSuccess, Request = coroutine.resume(Current)
+		local IsSuccess, Request = coroutine.resume(Current)
 
-		-- if not IsSuccess then
-		-- 	IsDriving = false
-		-- 	ResetActive()
-		-- 	error(Request, 0)
-		-- end
+		if not IsSuccess then
+			IsDriving = false
+			ResetActive()
+			error(Request, 0)
+		end
 
-		-- if coroutine.status(Current) == "dead" then
-		-- 	local Parent = table.remove(Waiting)
-
-		-- 	if Parent == nil then
-		-- 		break
-		-- 	end
-
-		-- 	Current = Parent
-		-- else
-		-- 	table.insert(Waiting, Current)
-		-- 	Current = coroutine.create(Request)
-		-- end
-
-		local Status = coroutine.status(Current)
-
-		if Status == "dead" then
+		if coroutine.status(Current) == "dead" then
 			local Parent = table.remove(Waiting)
 
 			if Parent == nil then
@@ -219,14 +200,13 @@ function Graph.Drive(evaluate : () -> ())
 			end
 
 			Current = Parent
-		elseif Status == "suspended" then
+		else
 			table.insert(Waiting, Current)
-			Current = ActiveDriver
+			Current = coroutine.create(Request)
 		end
 	end
 
 	IsDriving = false
-	ActiveDriver = nil
 end
 
 -- Runs dirty nodes from low rank to high. Work past this span runs on the next pass.
