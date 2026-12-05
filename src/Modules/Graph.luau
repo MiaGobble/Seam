@@ -172,26 +172,37 @@ function Graph.PopActive(node : Node)
 end
 
 -- Nested .Value reads resume here, so a deep chain does not nest.
-local PULL = {}
-
 function Graph.Drive(evaluate : () -> ())
 	if IsDriving then
-		error({ [PULL] = evaluate }, 0)
+		coroutine.yield(evaluate)
+		return
 	end
-	
-	IsDriving = true
-	local Stack = { evaluate }
 
-	while #Stack > 0 do
-		local IsSuccess, Result = pcall(Stack[#Stack])
-		if IsSuccess then
-			table.remove(Stack)
-		elseif typeof(Result) == "table" and Result[PULL] ~= nil then
-			table.insert(Stack, Result[PULL])
-		else
+	IsDriving = true
+
+	local Current = coroutine.create(evaluate)
+	local Waiting : {thread} = {}
+
+	while true do
+		local IsSuccess, Request = coroutine.resume(Current)
+
+		if not IsSuccess then
 			IsDriving = false
 			ResetActive()
-			error(Result, 0)
+			error(Request, 0)
+		end
+
+		if coroutine.status(Current) == "dead" then
+			local Parent = table.remove(Waiting)
+
+			if Parent == nil then
+				break
+			end
+
+			Current = Parent
+		else
+			table.insert(Waiting, Current)
+			Current = coroutine.create(Request)
 		end
 	end
 
