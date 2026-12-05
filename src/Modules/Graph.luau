@@ -43,22 +43,24 @@
 	only when the result changed.
 ]]
 
--- Imports
-local Batch = require(script.Parent.Batch)
-
 local Graph = {}
 
+-- Types
 type Node = {
 	Rank : number,
-	Dirty : boolean,
-	Evaluating : boolean,
-	Destroyed : boolean,
+	IsDirty : boolean,
+	IsEvaluating : boolean,
+	IsDestroyed : boolean,
 	Public : any,
 	Sources : {[any] : boolean},
 	SourceIndex : {[any] : number},
 	Evaluate : () -> (),
 }
 
+-- Imports
+local Batch = require(script.Parent.Batch)
+
+-- Variables
 local Dependents : {[any] : {Node}} = {}
 local Ranks : {[any] : number} = {}
 local Queue : {[number] : {Node}} = {}
@@ -66,7 +68,9 @@ local Tail : {[number] : number} = {}
 local MinRank = math.huge
 local MaxRank = 0
 local Hold = 0
-local Flushing = false
+local IsFlushing = false
+local IsDriving = false
+local Active : {Node} = {}
 
 local function Enqueue(node : Node)
 	local Rank = node.Rank
@@ -117,7 +121,7 @@ local function Detach(source : any, node : Node)
 end
 
 local function SetRank(node : Node, rank : number, stack : {[Node] : boolean})
-	if node.Destroyed or node.Rank >= rank or stack[node] then
+	if node.IsDestroyed or node.Rank >= rank or stack[node] then
 		return
 	end
 
@@ -128,7 +132,7 @@ local function SetRank(node : Node, rank : number, stack : {[Node] : boolean})
 		Ranks[node.Public] = rank
 	end
 
-	if node.Dirty and not node.Evaluating then
+	if node.IsDirty and not node.IsEvaluating then
 		Enqueue(node)
 	end
 
@@ -137,21 +141,18 @@ local function SetRank(node : Node, rank : number, stack : {[Node] : boolean})
 	if List ~= nil then
 		local NextRank = rank + 1
 
-		for Index = 1, #List do
-			SetRank(List[Index], NextRank, stack)
+		for index = 1, #List do
+			SetRank(List[index], NextRank, stack)
 		end
 	end
 
 	stack[node] = nil
 end
 
-local Driving = false
-local Active : {Node} = {}
-
 local function ResetActive()
-	for Index = #Active, 1, -1 do
-		Active[Index].Evaluating = false
-		Active[Index] = nil
+	for index = #Active, 1, -1 do
+		Active[index].IsEvaluating = false
+		Active[index] = nil
 	end
 end
 
@@ -160,30 +161,30 @@ function Graph.PushActive(node : Node)
 end
 
 function Graph.PopActive(node : Node)
-	for Index = #Active, 1, -1 do
-		if Active[Index] == node then
-			table.remove(Active, Index)
+	for index = #Active, 1, -1 do
+		if Active[index] == node then
+			table.remove(Active, index)
 			return
 		end
 	end
 end
 
 function Graph.Drive(evaluate : () -> ())
-	if Driving then
+	if IsDriving then
 		coroutine.yield(evaluate)
 		return
 	end
 
-	Driving = true
+	IsDriving = true
 
 	local Current = coroutine.create(evaluate)
 	local Waiting : {thread} = {}
 
 	while true do
-		local Ok, Request = coroutine.resume(Current)
+		local IsSuccess, Request = coroutine.resume(Current)
 
-		if not Ok then
-			Driving = false
+		if not IsSuccess then
+			IsDriving = false
 			ResetActive()
 			error(Request, 0)
 		end
@@ -202,15 +203,15 @@ function Graph.Drive(evaluate : () -> ())
 		end
 	end
 
-	Driving = false
+	IsDriving = false
 end
 
 function Graph.Flush()
-	if Flushing then
+	if IsFlushing then
 		return
 	end
 
-	Flushing = true
+	IsFlushing = true
 
 	repeat
 		local StartRank = MinRank
@@ -223,46 +224,46 @@ function Graph.Flush()
 			break
 		end
 
-		for Rank = StartRank, EndRank do
-			local Bucket = Queue[Rank]
+		for rank = StartRank, EndRank do
+			local Bucket = Queue[rank]
 
 			if Bucket == nil then
 				continue
 			end
 
-			local TailIndex = Tail[Rank] or 0
+			local TailIndex = Tail[rank] or 0
 			local Index = 1
 
 			while Index <= TailIndex do
-				local Node = Bucket[Index]
+				local QueuedNode = Bucket[Index]
 
 				Bucket[Index] = nil
 				Index += 1
 
-				if Node ~= nil and Node.Dirty and not Node.Destroyed and Node.Rank == Rank then
-					Node.Dirty = false
-					Node.Evaluate()
+				if QueuedNode ~= nil and QueuedNode.IsDirty and not QueuedNode.IsDestroyed and QueuedNode.Rank == rank then
+					QueuedNode.IsDirty = false
+					QueuedNode.Evaluate()
 				end
 
-				TailIndex = Tail[Rank] or 0
+				TailIndex = Tail[rank] or 0
 			end
 
-			Tail[Rank] = 0
+			Tail[rank] = 0
 		end
 	until MinRank == math.huge
 
-	Flushing = false
+	IsFlushing = false
 end
 
 function Graph.MarkDirty(node : Node)
-	if node.Destroyed or node.Evaluating or node.Dirty then
+	if node.IsDestroyed or node.IsEvaluating or node.IsDirty then
 		return
 	end
 
-	node.Dirty = true
+	node.IsDirty = true
 	Enqueue(node)
 
-	if Hold > 0 or Flushing or Batch.IsOpen() then
+	if Hold > 0 or IsFlushing or Batch.IsOpen() then
 		return
 	end
 
@@ -280,17 +281,17 @@ function Graph.Notify(source : any)
 
 	local Count = #List
 
-	for Index = 1, Count do
-		local Node = List[Index]
+	for index = 1, Count do
+		local Dependent = List[index]
 
-		if Node ~= nil then
-			Graph.MarkDirty(Node)
+		if Dependent ~= nil then
+			Graph.MarkDirty(Dependent)
 		end
 	end
 
 	Hold -= 1
 
-	if Hold > 0 or Flushing or Batch.IsOpen() then
+	if Hold > 0 or IsFlushing or Batch.IsOpen() then
 		return
 	end
 
@@ -338,19 +339,18 @@ function Graph.Unsubscribe(source : any, node : Node)
 end
 
 function Graph.Listen(source : any, callback : () -> ())
-	local Listener : Node = {
+	local Listener = {
 		Rank = 1,
-		Dirty = false,
-		Evaluating = false,
-		Destroyed = false,
+		IsDirty = false,
+		IsEvaluating = false,
+		IsDestroyed = false,
 		Public = nil,
 		Sources = {},
 		SourceIndex = {},
-		Evaluate = function() end,
 	}
 
 	function Listener.Evaluate()
-		if Listener.Destroyed then
+		if Listener.IsDestroyed then
 			return
 		end
 
@@ -369,7 +369,7 @@ function Graph.Listen(source : any, callback : () -> ())
 		end
 
 		self.Connected = false
-		Listener.Destroyed = true
+		Listener.IsDestroyed = true
 		Graph.Unsubscribe(source, Listener)
 	end
 
@@ -377,16 +377,16 @@ function Graph.Listen(source : any, callback : () -> ())
 end
 
 function Graph.DestroyNode(node : Node)
-	node.Destroyed = true
+	node.IsDestroyed = true
 
 	local Stale = {}
 
-	for Source in node.Sources do
-		table.insert(Stale, Source)
+	for source in node.Sources do
+		table.insert(Stale, source)
 	end
 
-	for _, Source in Stale do
-		Detach(Source, node)
+	for _, source in Stale do
+		Detach(source, node)
 	end
 
 	local Public = node.Public
@@ -398,8 +398,8 @@ function Graph.DestroyNode(node : Node)
 	local List = Dependents[Public]
 
 	if List ~= nil then
-		for Index = 1, #List do
-			local Dependent = List[Index]
+		for index = 1, #List do
+			local Dependent = List[index]
 
 			Dependent.Sources[Public] = nil
 			Dependent.SourceIndex[Public] = nil
