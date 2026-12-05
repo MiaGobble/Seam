@@ -98,15 +98,10 @@ return function(callback : ((value : any) -> any) -> any?)
 
 		local Previous = CurrentValue
 		local IsFirstRun = not IsInitialized
-		local IsSuccess, Result = pcall(callback, Use)
+		local Result = callback(Use)
 
 		Graph.PopActive(Node)
 		Node.IsEvaluating = false
-
-		if not IsSuccess then
-			error(Result, 0)
-		end
-
 		CurrentValue = Result
 		IsInitialized = true
 
