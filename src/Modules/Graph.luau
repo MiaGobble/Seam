@@ -64,10 +64,10 @@ local Batch = require(script.Parent.Batch)
 local Dependents : {[any] : {Node}} = {}
 local Ranks : {[any] : number} = {}
 local Queue : {[number] : {Node}} = {}
-local Tail : {[number] : number} = {}
-local MinRank = math.huge
+local Tail : {[number] : number} = {} -- Next free slot in that rank's bucket
+local MinRank = math.huge -- Lowest queued rank. math.huge means the queue is empty.
 local MaxRank = 0
-local Hold = 0
+local Hold = 0 -- Open Notify calls. Flush waits until this is 0.
 local IsFlushing = false
 local IsDriving = false
 local Active : {Node} = {}
@@ -94,6 +94,7 @@ local function Enqueue(node : Node)
 	end
 end
 
+-- Swap-remove, so the node that moves keeps a valid SourceIndex.
 local function Detach(source : any, node : Node)
 	local List = Dependents[source]
 	local Index = node.SourceIndex[source]
@@ -120,6 +121,7 @@ local function Detach(source : any, node : Node)
 	end
 end
 
+-- Rank only goes up. A dirty node is requeued, and its readers rise with it.
 local function SetRank(node : Node, rank : number, stack : {[Node] : boolean})
 	if node.IsDestroyed or node.Rank >= rank or stack[node] then
 		return
@@ -169,6 +171,7 @@ function Graph.PopActive(node : Node)
 	end
 end
 
+-- Nested .Value reads resume here, so a deep chain does not nest.
 function Graph.Drive(evaluate : () -> ())
 	if IsDriving then
 		coroutine.yield(evaluate)
@@ -206,6 +209,7 @@ function Graph.Drive(evaluate : () -> ())
 	IsDriving = false
 end
 
+-- Runs dirty nodes from low rank to high. Work past this span runs on the next pass.
 function Graph.Flush()
 	if IsFlushing then
 		return
@@ -255,6 +259,7 @@ function Graph.Flush()
 	IsFlushing = false
 end
 
+-- Queues the node once. Flush waits while Notify, Flush, or a batch is open.
 function Graph.MarkDirty(node : Node)
 	if node.IsDestroyed or node.IsEvaluating or node.IsDirty then
 		return
@@ -270,6 +275,7 @@ function Graph.MarkDirty(node : Node)
 	Graph.Flush()
 end
 
+-- Marks each direct dependent, then flushes from the outermost call.
 function Graph.Notify(source : any)
 	local List = Dependents[source]
 
@@ -305,6 +311,7 @@ function Graph.Register(public : any, node : Node)
 	Ranks[public] = node.Rank
 end
 
+-- Links the read, and lifts this node to one rank above the source.
 function Graph.Subscribe(source : any, node : Node)
 	if node.Sources[source] then
 		return
@@ -338,6 +345,7 @@ function Graph.Unsubscribe(source : any, node : Node)
 	Detach(source, node)
 end
 
+-- An effect on the same queue. It has no public object, so nothing reads it.
 function Graph.Listen(source : any, callback : () -> ())
 	local Listener = {
 		Rank = 1,
@@ -376,6 +384,7 @@ function Graph.Listen(source : any, callback : () -> ())
 	return Connection
 end
 
+-- Unlinks this node from its sources and its readers. Readers stay alive.
 function Graph.DestroyNode(node : Node)
 	node.IsDestroyed = true
 
