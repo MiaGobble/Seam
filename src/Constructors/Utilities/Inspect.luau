@@ -1,25 +1,17 @@
-local Inspect = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
+local Graph = require(Modules.Graph)
 
-Inspect.__SEAM_CAN_BE_SCOPED = true
-
-function Inspect.__CALLBACK(_ : Types.ConstructorCompiled, object : any, debugName : string)
+return function(object : any, debugName : string)
 	if not debugName then
 		error("Expected DebugName, got nil")
 	end
 
-	return (object.Changed :: RBXScriptSignal):Connect(function(propertyName : string)
-		if not propertyName then
-			print(`SEAM_{debugName}.Value changed, unknown property that changed`)
-			return
-		end
+	if typeof(object) ~= "table" or object.__SEAM_STATE ~= true then
+		error("Inspect expected a Seam state")
+	end
 
-		print(`SEAM_{debugName}.Value = {object[propertyName]}`)
+	return Graph.Listen(object, function()
+		print(`SEAM_{debugName}.Value = {object.Value}`)
 	end)
 end
-
-return Compiler.CompileConstructor(Inspect) :: Types.Inspect

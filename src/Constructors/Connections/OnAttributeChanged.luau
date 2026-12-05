@@ -1,18 +1,15 @@
-local OnAttributeChanged = {}
-
 -- Types
-type EventBinding = {Destroy : () -> nil,} & typeof(setmetatable({}, {__call = function(_, object : Instance, callback : (...any?) -> nil) end,}))
+type EventBinding = {
+	Destroy : (self : EventBinding) -> (),
+	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> (),
+}
 
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Symbol = require(Modules.Symbol)
 
-OnAttributeChanged.__SEAM_CAN_BE_SCOPED = true
-
-function OnAttributeChanged.__CALLBACK(self : Types.ConstructorCompiled, attributeName : string)
-	local EventBinding : Types.ObjectDecompiled = {}
+return function(attributeName : string)
+	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k",})
 
 	EventBinding.__SEAM_INDEX = Symbol.new("OnAttributeChanged")
@@ -28,7 +25,7 @@ function OnAttributeChanged.__CALLBACK(self : Types.ConstructorCompiled, attribu
 		end
 	end
 
-	function EventBinding.__CALLBACK(self : EventBinding, object : Instance, callback : (...any?) -> nil)
+	function EventBinding.Bind(self : EventBinding, object : Instance, callback : (...any?) -> nil)
 		local ExistingConnection = ActiveConnections[object]
 
 		if ExistingConnection and ExistingConnection.Connected then
@@ -39,7 +36,5 @@ function OnAttributeChanged.__CALLBACK(self : Types.ConstructorCompiled, attribu
 		ActiveConnections[object] = Connection
 	end
 
-	return Compiler.CompileObject(EventBinding) :: EventBinding
+	return EventBinding
 end
-
-return Compiler.CompileConstructor(OnAttributeChanged) :: Types.OnAttributeChanged

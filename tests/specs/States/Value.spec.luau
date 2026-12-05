@@ -5,6 +5,7 @@ return function(context)
 	local Seam = context.Seam
 
 	local Value = Seam.Value
+	local OnChanged = Seam.OnChanged
 
 	describe("Value", function()
 		it("stores the initial value and notifies listeners when it changes", function()
@@ -13,7 +14,7 @@ return function(context)
 			local newValue = nil
 			local fires = 0
 
-			state.Changed:Connect(function(property, value)
+			OnChanged(state, function(property, value)
 				fires += 1
 				propertyName = property
 				newValue = value

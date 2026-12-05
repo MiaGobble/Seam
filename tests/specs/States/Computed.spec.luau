@@ -6,6 +6,7 @@ return function(context)
 
 	local Value = Seam.Value
 	local Computed = Seam.Computed
+	local OnChanged = Seam.OnChanged
 
 	describe("Computed", function()
 		it("computes from dependencies and updates when they change", function()
@@ -21,7 +22,7 @@ return function(context)
 			expect(area.Value).toBe(12)
 
 			local fires = 0
-			area.Changed:Connect(function()
+			OnChanged(area, function()
 				fires += 1
 			end)
 			height.Value = 5
@@ -114,6 +115,93 @@ return function(context)
 			expect(computed.Value).toBe(2)
 			computed:Destroy()
 			value:Destroy()
+		end)
+
+		it("evaluates a shared computed once when both parents change", function()
+			local source = Value(1)
+			local left = Computed(function(use)
+				return use(source) + 1
+			end)
+			local right = Computed(function(use)
+				return use(source) + 1
+			end)
+			local runs = 0
+			local total = Computed(function(use)
+				runs += 1
+				return use(left) + use(right)
+			end)
+
+			expect(total.Value).toBe(4)
+			runs = 0
+			source.Value = 2
+			expect(total.Value).toBe(6)
+			expect(runs).toBe(1)
+
+			total:Destroy()
+			right:Destroy()
+			left:Destroy()
+			source:Destroy()
+		end)
+
+		it("stops propagation when a computed value stays the same", function()
+			local source = Value(1)
+			local stable = Computed(function(use)
+				use(source)
+				return 1
+			end)
+			local runs = 0
+			local child = Computed(function(use)
+				runs += 1
+				return use(stable)
+			end)
+
+			expect(child.Value).toBe(1)
+			runs = 0
+			source.Value = 2
+			expect(child.Value).toBe(1)
+			expect(runs).toBe(0)
+
+			child:Destroy()
+			stable:Destroy()
+			source:Destroy()
+		end)
+
+		it("updates a long chain", function()
+			local root = Value(0)
+			local tail = root
+
+			for _ = 1, 1500 do
+				local previous = tail
+				tail = Computed(function(use)
+					return use(previous) + 1
+				end)
+				expect(tail.Value).toBe(previous.Value + 1)
+			end
+
+			root.Value = 1
+			expect(tail.Value).toBe(1501)
+
+			tail:Destroy()
+			root:Destroy()
+		end)
+
+		it("reads a deep chain from the tail", function()
+			local root = Value(0)
+			local tail = root
+
+			for _ = 1, 500 do
+				local previous = tail
+				tail = Computed(function(use)
+					return use(previous) + 1
+				end)
+			end
+
+			expect(tail.Value).toBe(500)
+			root.Value = 1
+			expect(tail.Value).toBe(501)
+
+			tail:Destroy()
+			root:Destroy()
 		end)
 	end)
 end

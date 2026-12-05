@@ -8,7 +8,7 @@ return function(context)
 	local StateManager = context.requirePath({ "Modules", "StateManager" })
 
 	describe("StateManager", function()
-		it("copies a state onto a Seam object when Changed fires", function()
+		it("copies a state onto a Seam object when the source changes", function()
 			local source = Value(1)
 			local target = Value(0)
 			local bucket = StateManager.AttachStateToObject(target, {
@@ -16,7 +16,7 @@ return function(context)
 					return source.Value
 				end,
 				PropertyName = "Value",
-				Changed = source.Changed,
+				Source = source,
 			})
 
 			expect(target.Value).toBe(1)

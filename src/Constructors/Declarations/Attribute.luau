@@ -1,18 +1,16 @@
-local Attribute = {}
-
 -- Types
-type EventBinding = {Destroy : () -> nil} & typeof(setmetatable({}, {__call = function(_, object : Instance, attributeValue : any) end}))
+type EventBinding = {
+	Destroy : (self : EventBinding) -> (),
+	Bind : (self : EventBinding, object : Instance, attributeValue : any) -> (() -> ())?,
+}
 
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
+local Graph = require(Modules.Graph)
 local Symbol = require(Modules.Symbol)
-local Compiler = require(Modules.Compiler)
 
-Attribute.__SEAM_CAN_BE_SCOPED = false
-
-function Attribute.__CALLBACK(self : Types.ConstructorCompiled, attributeName : string) : EventBinding
-	local EventBinding : Types.ObjectDecompiled = {}
+return function(attributeName : string) : EventBinding
+	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
 	local function CleanupObjectConnection(object : Instance)
@@ -36,21 +34,18 @@ function Attribute.__CALLBACK(self : Types.ConstructorCompiled, attributeName : 
 	EventBinding.__SEAM_INDEX = Symbol.new("Attribute")
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
-	EventBinding.Destroy = function(self : Types.ObjectCompiled)
+	EventBinding.Destroy = function(self : any)
 		for object in ActiveConnections do
 			CleanupObjectConnection(object)
 		end
 	end
 
-	EventBinding.__CALLBACK = function(self : Types.ObjectCompiled, object : Instance, attributeValue : any)
+	EventBinding.Bind = function(self : any, object : Instance, attributeValue : any)
 		local PreviousValue = object:GetAttribute(attributeName)
 		CleanupObjectConnection(object)
 
-		if typeof(attributeValue) == "table" and attributeValue.__SEAM_OBJECT then
-			-- If we are using a state, then let's connect to it
-			-- When it changes, update the attribute
-
-			local StateConnection = attributeValue.Changed:Connect(function()
+		if typeof(attributeValue) == "table" and attributeValue.__SEAM_STATE == true then
+			local StateConnection = Graph.Listen(attributeValue, function()
 				object:SetAttribute(attributeName, attributeValue.Value)
 			end)
 
@@ -79,7 +74,5 @@ function Attribute.__CALLBACK(self : Types.ConstructorCompiled, attributeName : 
 		end
 	end
 
-	return Compiler.CompileObject(EventBinding) :: EventBinding
+	return EventBinding
 end
-
-return Compiler.CompileConstructor(Attribute) :: Types.Attribute

@@ -7,6 +7,7 @@ return function(context)
 
 	local Spring = Seam.Spring
 	local Value = Seam.Value
+	local OnChanged = Seam.OnChanged
 
 	describe("Spring", function()
 		it("starts at the initial value and moves toward a new target", function()
@@ -25,7 +26,7 @@ return function(context)
 			expect(spring.Value < 10).toBe(true)
 
 			local fires = 0
-			spring.Changed:Connect(function(propertyName)
+			OnChanged(spring, function(propertyName)
 				fires += 1
 				expect(propertyName).toBe("Value")
 			end)

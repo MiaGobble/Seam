@@ -10,7 +10,6 @@ return function(context)
 	local Value = Seam.Value
 	local Attribute = Seam.Attribute
 	local Tags = Seam.Tags
-	local Component = Seam.Component
 
 	describe("New", function()
 		it("constructs an instance and assigns properties", function()
@@ -45,22 +44,6 @@ return function(context)
 			local hydrated = New(existing, { Name = "Hydrated" })
 			expect(hydrated).toBe(existing)
 			expect(hydrated.Name).toBe("Hydrated")
-		end)
-
-		it("constructs custom components", function()
-			local Widget = Component({
-				Init = function(self, _scope, properties)
-					self.Text = properties.Text
-				end,
-				Construct = function(self)
-					local folder = Instance.new("Folder")
-					folder.Name = self.Text
-					return folder
-				end,
-			})
-
-			local folder = New(Widget, { Text = "Hello" })
-			expect(folder.Name).toBe("Hello")
 		end)
 
 		it("rejects invalid classes, indexes, and property values", function()

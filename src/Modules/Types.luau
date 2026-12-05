@@ -7,11 +7,9 @@ export type BaseState<T> = {
 	Value : T,
 }
 
-type LiteralString = string | ""
-
 export type Child = Instance | BaseState<any> | {[unknown] : Child}
 export type ConstructorDecompiled = {__CALLBACK : (...any) -> any} & {[string] : any}
-export type ConstructorCompiled = typeof(setmetatable({}, {__call = function() end}))
+export type ConstructorCompiled = ((...any) -> any) | typeof(setmetatable({}, {__call = function() end}))
 export type ObjectDecompiled = {
 	__CALLBACK : ((...any) -> any)?,
 	__INDEX : ((self : any, index : string) -> any)?,
@@ -19,28 +17,12 @@ export type ObjectDecompiled = {
 } & {[string] : any}
 export type ObjectCompiled = typeof(setmetatable({}, {__call = function() end})) & {[string] : any}
 
--- Connections
-export type OnAttached = (object : any, callback : (attachedInstance : Instance) -> nil) -> RBXScriptConnection
-export type OnAttributeChanged = (attributeName : string) -> (...any) -> RBXScriptConnection
-export type OnChanged = (object : any, callback : (propertyChanged : string, newValue : any) -> nil) -> RBXScriptConnection
-export type OnEvent = (eventName : string) -> (...any) -> RBXScriptConnection
-
--- Declarations
-export type Attribute = (attributeName : string) -> (object : Instance, attributeValue : BaseState<any> | any) -> nil
-export type Children = (object : Instance, children : {Child} | Child) -> nil
-export type Tags = (object : Instance, addedTags : {string}) -> nil
-export type Lifetime = (object : Instance, cleanupTime : number) -> nil
-export type Destroyed = (object : Instance, callback : () -> nil) -> nil
-export type FollowProperty = (propertyName : string) -> (object : Instance, valueState : BaseState<any>) -> nil
-export type FollowAttribute = (attributeName : string) -> (object : Instance, valueState : BaseState<any>) -> nil
-export type Component = ({[any] : any}) -> (ScopeInstance?, {[string] : any}) -> any
-
 -- Aliases to allow usage in UDTF
 type fnIndex<T, U> = index<T, U>
 type fnKeyOf<T> = keyof<T>
 
 type Classes = InstanceTypeMap.Classes
-type ClassNames = InstanceTypeMap.ClassNames
+type ClassNames = string | InstanceTypeMap.ClassNames
 type InstanceAlias = Instance
 
 type function ResolveNewClass(class: type): (type)
@@ -65,7 +47,7 @@ type function ResolveNewClass(class: type): (type)
 end
 
 type UsedAs<T> = T | BaseState<any> | (...any) -> (...any)
-type function NewProperties(tbl: type): (type)
+type function ResolveNewProperties(class: type): (type)
 	const EXCLUDE = {
 		["ClassName"] = true,
 		["RobloxLocked"] = true,
@@ -78,7 +60,7 @@ type function NewProperties(tbl: type): (type)
 	-- Luau appears to infer an indexer for us, probably a bug, but it complains if we set the indexer ourselves.
 	const props = types.newtable()
 
-	local node = tbl
+	local node = class
 	while node do
 		for keyType, rwType in node:properties() do
 			if EXCLUDE[keyType:value()] then continue end
@@ -112,11 +94,16 @@ type function NewProperties(tbl: type): (type)
 	return props
 end
 
-export type NewConstructor = <T>(
-	-- I don't know why but the typesolver refuses to work when LiteralString comes after ClassNames
-	class: T & (LiteralString | ClassNames | Instance | ((ScopeInstance?, {[any]: any}) -> (any))),
-	properties: NewProperties<ResolveNewClass<T>>
-) -> (ResolveNewClass<T>)
+-- Works around an issue where the typesolver locks up with "Code is too complex to typecheck!"
+-- when hydrating Instances by inhibiting ClassNames.
+type function InhibitClassNames(userClass: type): (type)
+	if userClass.tag == "extern" then
+		return types.unknown
+	else
+		return ClassNames
+	end
+end
+type NewProperties<T> = ResolveNewProperties<ResolveNewClass<T>>
 
 export type SequenceKeyframe = {number | () -> nil}
 export type EventSequenceInstance = {
@@ -127,7 +114,6 @@ export type EventSequenceInstance = {
 	Looped : boolean,
 	LoopDelayTime : number,
 }
-export type EventSequence = ({SequenceKeyframe}) -> EventSequenceInstance
 
 export type StyleRule = {
 	Selector : string,
@@ -143,32 +129,22 @@ export type StyleSheetInstance = {
 
 export type StyleSheetGroup = typeof(setmetatable({}, {__call = function() end}))
 
-export type StyleSheet = ((object : Instance, activeStyleSheet : StyleSheetInstance | StyleSheetGroup | any) -> ()) & {
-	new : () -> StyleSheetInstance,
-	group : (stylesheets : {[any] : StyleSheetInstance}) -> StyleSheetGroup,
-}
 
 -- States
 export type ValueInstance<T> = {
-	Changed : RBXScriptSignal,
 	TableInsert : (self : ValueInstance<T>, insertedValue : any, path : {any}?) -> (),
 	TableRemove : (self : ValueInstance<T>, removedValueIndex : number, path : {any}?) -> (),
 	TableSet : (self : ValueInstance<T>, newTargetValue : any, path : {any}?) -> (),
 } & BaseState<T>
 
-export type ValueConstructor<T> = (value : T) -> ValueInstance<T>
-
 export type ComputedInstance<T> = {} & BaseState<T>
-export type ComputedConstructor<T> = (callback : ((value : ValueInstance<T>) -> any) -> any?) -> ComputedInstance<T>
 
 export type ResourceStatus = "Idle" | "Loading" | "Ready" | "Error"
 export type ResourceInstance<T> = {
-	Changed : RBXScriptSignal,
 	Status : ResourceStatus,
 	Error : any,
 	Refresh : (self : ResourceInstance<T>) -> (),
 } & BaseState<T>
-export type ResourceConstructor<T> = (callback : () -> T) -> ResourceInstance<T>
 
 export type BezierInstance<T> = {
 	Origin : any,
@@ -176,28 +152,23 @@ export type BezierInstance<T> = {
 	Target : any,
 	Alpha : any,
 } & BaseState<T>
-export type BezierConstructor<T> = (alpha : any, origin : any, midpoint : any, target : any) -> BezierInstance<T>
 
 export type RenderedInstance<T> = {} & BaseState<T>
-export type RenderedConstructor<T> = (callback : (number) -> any?) -> RenderedInstance<T>
 
 export type ForPairsInstance<T> = {} & BaseState<T>
-export type ForPairsConstructor<T> = (trackedValue : ValueInstance<any>, callback : ((value : ValueInstance<T>) -> any) -> any?) -> ForPairsInstance<T>
 
 export type SpringInstance<T> = {
 	Velocity : T,
 	Target : T,
 } & BaseState<T>
-export type SpringConstructor<T> = (value : BaseState<T> | any, speed : BaseState<any> | number, dampening : BaseState<any> | number) -> SpringInstance<T>
 
 export type TweenInstance<T> = {
 	Target : T,
 } & BaseState<T>
-export type TweenConstructor<T> = (value : BaseState<T> | any, tweenInformation : BaseState<T> | TweenInfo) -> TweenInstance<T>
 
 -- Memory
 export type ScopeInstance = {
-	New : <T>(self : ScopeInstance, class: T & (LiteralString | ClassNames | Instance), properties: NewProperties<ResolveNewClass<T>>, from : any?) -> ResolveNewClass<T>,
+	New : <T>(self : ScopeInstance, class: T & (InhibitClassNames<T> | "" | Instance), properties: NewProperties<T>, from : any?) -> ResolveNewClass<T>,
 	Rendered : (self : ScopeInstance, callback : (number) -> any?) -> RenderedInstance<any>,
 	Value : (self : ScopeInstance, initialValue : any) -> ValueInstance<any>,
 	Spring : (self : ScopeInstance, value : BaseState<any> | any, speed : number, dampening : number) -> SpringInstance<any>,
@@ -217,15 +188,5 @@ export type ScopeInstance = {
 	CleanInnerScopes : (self : ScopeInstance) -> (),
 	Destroy : (self : ScopeInstance) -> (),
 }
-
-export type ScopeConstructor = (scopedObjects : {[string]: (...any) -> ...any} | any) -> ScopeInstance
-
--- Utilities
-export type GetValue = (state : any?) -> any?
-export type SetValue = (state : any?, newValue : any?) -> any?
-export type LockValue = (lockedValue : ValueInstance<any>) -> nil
-export type IsState = (checkedValue : any?) -> boolean
-export type IsComponent = (checkedValue : any?) -> boolean
-export type Inspect = (object : any, debugName : string) -> RBXScriptConnection
 
 return nil

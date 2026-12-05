@@ -4,10 +4,12 @@ local StateManager = {}
 type StateInstance = {
 	Value : () -> any?,
 	PropertyName : string,
+	Source : any?,
 }
 
 -- Imports
 local Bucket = require(script.Parent.Bucket)
+local Graph = require(script.Parent.Graph)
 local IsValueChanged = require(script.Parent.IsValueChanged)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
@@ -29,7 +31,6 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	local ObjectType = GetObjectType(object)
 	local BucketInstance = Bucket.new()
 	local UpdateFunction = nil
-	local ChangedSignal = nil
 
 	if ObjectType == "Instance" then
 		-- Propogate state value to a instance
@@ -90,11 +91,8 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 		error(`Attempted to attach non-state to object:\n{CreateDeepTraceback()}`)
 	end
 
-	ChangedSignal = stateInstance.Changed
-
-	-- Prefer a changed signal when updating
-	if ChangedSignal ~= nil then
-		BucketInstance:Add(ChangedSignal:Connect(UpdateFunction))
+	if stateInstance.Source ~= nil then
+		BucketInstance:Add(Graph.Listen(stateInstance.Source, UpdateFunction))
 	else
 		BucketInstance:Add(UpdateSignals.OnFrameUpdate:Connect(UpdateFunction))
 	end

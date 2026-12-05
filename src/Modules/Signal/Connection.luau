@@ -15,10 +15,12 @@ function Connection.Disconnect(self : Connection)
 
 	self.Connected = false
 
-	if (self :: any)._Signal._HandlerListHead == self then
-		self._Signal._HandlerListHead = (self :: any)._Next
+	local SignalObject = (self :: any)._Signal
+
+	if SignalObject._HandlerListHead == self then
+		SignalObject._HandlerListHead = (self :: any)._Next
 	else
-		local Prev = self._Signal._HandlerListHead
+		local Prev = SignalObject._HandlerListHead
 
 		while Prev and Prev._Next ~= self do
 			Prev = Prev._Next
