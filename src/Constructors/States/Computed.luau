@@ -62,6 +62,7 @@ const ComputedMetatable = {
 
 		EnsureBucket(self):Add(StateManager.AttachStateToObject(object, {
 			Value = self.__SEAM_PULL,
+			Source = self,
 			PropertyName = index,
 		}))
 

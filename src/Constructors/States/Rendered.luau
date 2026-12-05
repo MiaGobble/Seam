@@ -60,6 +60,7 @@ return function(callback : (number) -> any?)
 				Value = function()
 					return self.Value
 				end,
+				Source = self,
 				PropertyName = index,
 			}))
 
