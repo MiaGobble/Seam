@@ -99,6 +99,8 @@ return function(callback : () -> any)
 					return self.Value
 				end,
 
+				Source = self,
+
 				PropertyName = index,
 			}))
 

@@ -168,6 +168,8 @@ return function(value : any, speed : any, dampening : any)
 					return self.Value
 				end,
 
+				Source = self,
+
 				PropertyName = index,
 			}))
 

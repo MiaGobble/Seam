@@ -218,6 +218,8 @@ const ValueMetatable = {
 				return StoredValue
 			end,
 
+			Source = self,
+
 			PropertyName = index,
 		}))
 	end,
