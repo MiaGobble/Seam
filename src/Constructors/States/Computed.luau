@@ -37,6 +37,21 @@ local function EnsureAttached(self)
 	return AttachedSignal
 end
 
+local function ReadState(thisValue)
+	local Pull = rawget(thisValue, "__SEAM_PULL")
+
+	if Pull ~= nil then
+		return Pull()
+	end
+
+	-- Value always has __SEAM_LOCKED. A stored nil is an absent key, so rawget returns nil.
+	if rawget(thisValue, "__SEAM_LOCKED") ~= nil then
+		return rawget(thisValue, "__SEAM_VALUE")
+	end
+
+	return thisValue.Value
+end
+
 function ComputedMethods:Destroy()
 	Graph.DestroyNode(self.__SEAM_NODE)
 
@@ -73,8 +88,13 @@ const ComputedMetatable = {
 return function(callback : ((value : any) -> any) -> any?)
 	local CurrentValue = nil
 	local IsInitialized = false
-	local Seen : {[any] : boolean} = {}
 	local ActiveComputation : any
+	local Deps = {}
+	local ReadCount = 0
+	local ReadIndex = 0
+	local IsStable = true
+	local Generation = 0
+	local SeenAt : {[any] : number} = {}
 
 	local Node = {
 		Rank = 1,
@@ -86,6 +106,59 @@ return function(callback : ((value : any) -> any) -> any?)
 		SourceIndex = {},
 	}
 
+	local function Use(thisValue : any)
+		if IsState(thisValue) then
+			local NextIndex = ReadIndex + 1
+
+			if Deps[NextIndex] ~= thisValue then
+				IsStable = false
+				Deps[NextIndex] = thisValue
+
+				if Node.Sources[thisValue] ~= true then
+					Graph.Subscribe(thisValue, Node)
+				end
+			end
+
+			ReadIndex = NextIndex
+			return ReadState(thisValue)
+		end
+
+		return thisValue
+	end
+
+	local function Reconcile(readIndex : number)
+		Generation += 1
+
+		for index = 1, readIndex do
+			SeenAt[Deps[index]] = Generation
+		end
+
+		local Stale = nil
+
+		for source in Node.Sources do
+			if SeenAt[source] ~= Generation then
+				if Stale == nil then
+					Stale = {}
+				end
+
+				table.insert(Stale, source)
+			end
+		end
+
+		if Stale ~= nil then
+			for _, source in Stale do
+				Graph.Unsubscribe(source, Node)
+				SeenAt[source] = nil
+			end
+		end
+
+		for index = readIndex + 1, ReadCount do
+			Deps[index] = nil
+		end
+
+		ReadCount = readIndex
+	end
+
 	local function Run()
 		if Node.IsDestroyed or Node.IsEvaluating then
 			return
@@ -94,27 +167,8 @@ return function(callback : ((value : any) -> any) -> any?)
 		Graph.PushActive(Node)
 		Node.IsEvaluating = true
 		Node.IsDirty = false
-		table.clear(Seen)
-
-		local function Use(thisValue : any)
-			if IsState(thisValue) then
-				Seen[thisValue] = true
-
-				if Node.Sources[thisValue] ~= true then
-					Graph.Subscribe(thisValue, Node)
-				end
-
-				local Pull = thisValue.__SEAM_PULL
-
-				if Pull ~= nil then
-					return Pull()
-				end
-
-				return thisValue.Value
-			end
-
-			return thisValue
-		end
+		ReadIndex = 0
+		IsStable = true
 
 		local Previous = CurrentValue
 		local IsFirstRun = not IsInitialized
@@ -129,22 +183,8 @@ return function(callback : ((value : any) -> any) -> any?)
 			return
 		end
 
-		local Stale = nil
-
-		for source in Node.Sources do
-			if not Seen[source] then
-				if Stale == nil then
-					Stale = {}
-				end
-
-				table.insert(Stale, source)
-			end
-		end
-
-		if Stale ~= nil then
-			for _, source in Stale do
-				Graph.Unsubscribe(source, Node)
-			end
+		if not IsStable or ReadIndex ~= ReadCount then
+			Reconcile(ReadIndex)
 		end
 
 		if IsFirstRun or not IsValueChanged(Previous, CurrentValue) then
