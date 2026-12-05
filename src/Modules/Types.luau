@@ -1,5 +1,4 @@
---!strict
-
+-- Imports
 const InstanceTypeMap = require(script.Parent.InstanceTypeMap)
 
 -- Primitives
@@ -18,92 +17,104 @@ export type ObjectDecompiled = {
 export type ObjectCompiled = typeof(setmetatable({}, {__call = function() end})) & {[string] : any}
 
 -- Aliases to allow usage in UDTF
-type fnIndex<T, U> = index<T, U>
-type fnKeyOf<T> = keyof<T>
+type IndexOf<T, U> = index<T, U>
+type KeyOf<T> = keyof<T>
 
 type Classes = InstanceTypeMap.Classes
 type ClassNames = string | InstanceTypeMap.ClassNames
 type InstanceAlias = Instance
 
-type function ResolveNewClass(class: type): (type)
-	const tag = class.tag
-	if tag == "extern" then
+type AncestorClasses = InstanceTypeMap.AncestorClasses
+
+-- The properties New accepts for each class, precomputed by generate-instance-map (see InstanceTypeMap.luau's
+-- header). Each property's type is wrapped as `T | {Value: any} | (...any) -> (...any)`.
+-- Don't reference this from a type function: it'd be serialized on every call, which is slow.
+type Properties = InstanceTypeMap.Properties
+
+-- Selects the class's entry in Properties: the class name itself, the nearest known class an Instance type
+-- inherits from when hydrating, and Instance otherwise
+type function GetNewPropertiesKey(class : type) : (type)
+	const Tag = class.tag
+	if Tag == "singleton" then
+		if pcall(IndexOf, Classes, class) then
+			return class
+		end
+	elseif Tag == "extern" then
+		local Node = class
+		while Node do
+			for _, classMap in {Classes, AncestorClasses} do
+				for key, entry in classMap:properties() do
+					if entry.read == Node then
+						return key
+					end
+				end
+			end
+
+			Node = Node:readparent()
+		end
+	end
+
+	return types.singleton("Instance")
+end
+
+type function ResolveNewClass(class : type) : (type)
+	const Tag = class.tag
+	if Tag == "intersection" then
+		-- Newer Luau (seen on 0.746/0.747, not 0.740) can run this while T is still being inferred, apparently with the
+		-- class parameter's intersection. Answering with a fallback then stops the properties table literal from being
+		-- checked against NewProperties<T>. Since Luau 0.744 a missing optional property no longer passes width subtyping,
+		-- so `New(Class, {})` fails. Erroring makes the solver retry once T is solved.
+		for _, component in class:components() do
+			if component.tag == "extern" then
+				return component
+			elseif component.tag == "singleton" then
+				const IsRegistered, ClassType = pcall(IndexOf, Classes, component)
+				if IsRegistered then
+					return ClassType
+				end
+			end
+		end
+
+		error("the class isn't resolved yet")
+	elseif Tag == "extern" then
 		return class
-	elseif tag == "singleton" then
-		const exists, classType = pcall(fnIndex, Classes, class)
-		if exists then return classType end
+	elseif Tag == "singleton" then
+		const IsRegistered, ClassType = pcall(IndexOf, Classes, class)
+		if IsRegistered then
+			return ClassType
+		end
 
 		print(`{class} isn't a registered class and can't be checked.\nAnnotate the class type to silence.`)
 		return InstanceAlias
-	elseif tag == "string" then
+	elseif Tag == "string" then
 		print(`Can't resolve class from string primitive, consider annotating the class.\nAnnotate as \`any\` to silence.`)
 		return InstanceAlias
-	elseif tag == "any" then
+	elseif Tag == "any" then
 		return InstanceAlias
 	else
-		--print(`Can't resolve class from {tag}type.`)
+		--print(`Can't resolve class from {Tag}type.`)
 		return InstanceAlias
 	end
 end
 
-type UsedAs<T> = T | BaseState<any> | (...any) -> (...any)
-type function ResolveNewProperties(class: type): (type)
-	const EXCLUDE = {
-		["ClassName"] = true,
-		["RobloxLocked"] = true,
-		["AbsolutePosition"] = true,
-		["AbsoluteRotation"] = true,
-		["AbsoluteSize"] = true,
-		["Localize"] = true,
-	}
-
-	-- Luau appears to infer an indexer for us, probably a bug, but it complains if we set the indexer ourselves.
-	const props = types.newtable()
-
-	local node = class
-	while node do
-		for keyType, rwType in node:properties() do
-			if EXCLUDE[keyType:value()] then continue end
-
-			const writeType = rwType.write
-
-			-- Filter out read-only members
-			-- LUAU FIXME: This doesn't work right now because there is no serialized distinction
-			-- between read-only and other members. Both read and write are always set.
-			if not writeType then continue end
-
-			-- Filter out methods
-			if writeType.tag == "function" then continue end
-
-			-- Account for overloads too
-			if writeType.tag == "intersection" and writeType:components()[1].tag == "function" then continue end
-
-			-- Filter out signals
-			if writeType.tag == "table" or writeType.tag == "extern" then
-				const exists = pcall(fnIndex, writeType, types.singleton("Connect"))
-				if exists then continue end
-			end
-
-			-- LUAU FIXME: subtyping doesn't work if we don't make it read-only
-			props:setreadproperty(keyType, types.optional(UsedAs(writeType)))
-		end
-
-		node = node:readparent()
-	end
-
-	return props
-end
-
--- Works around an issue where the typesolver locks up with "Code is too complex to typecheck!"
--- when hydrating Instances by inhibiting ClassNames.
-type function InhibitClassNames(userClass: type): (type)
+-- Works around an issue where the typesolver locks up with "Code is too complex to typecheck!" when hydrating Instances
+-- by inhibiting ClassNames.
+-- Known class names return themselves: checking them against the full union is slow, and the union only helps
+-- autocomplete while the name is incomplete.
+type function InhibitClassNames(userClass : type) : (type)
 	if userClass.tag == "extern" then
 		return types.unknown
+	elseif userClass.tag == "singleton" and pcall(IndexOf, Classes, userClass) then
+		return userClass
 	else
 		return ClassNames
 	end
 end
-type NewProperties<T> = ResolveNewProperties<ResolveNewClass<T>>
+
+-- A single index keeps type errors pointing at the property, with its expected type
+type NewProperties<T> = IndexOf<Properties, GetNewPropertiesKey<T>>
+
+export type NewConstructor = <T>(class : T & (InhibitClassNames<T> | "" | Instance), properties : NewProperties<T>) -> (ResolveNewClass<T>)
 
 export type SequenceKeyframe = {number | () -> nil}
 export type EventSequenceInstance = {
@@ -168,7 +179,7 @@ export type TweenInstance<T> = {
 
 -- Memory
 export type ScopeInstance = {
-	New : <T>(self : ScopeInstance, class: T & (InhibitClassNames<T> | "" | Instance), properties: NewProperties<T>, from : any?) -> ResolveNewClass<T>,
+	New : <T>(self : ScopeInstance, class : T & (InhibitClassNames<T> | "" | Instance), properties : NewProperties<T>, from : any?) -> ResolveNewClass<T>,
 	Rendered : (self : ScopeInstance, callback : (number) -> any?) -> RenderedInstance<any>,
 	Value : (self : ScopeInstance, initialValue : any) -> ValueInstance<any>,
 	Spring : (self : ScopeInstance, value : BaseState<any> | any, speed : number, dampening : number) -> SpringInstance<any>,
