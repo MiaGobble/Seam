@@ -3,31 +3,35 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local TrackedRead = require(Modules.TrackedRead)
 
+local DirtySlot = Graph.DirtySlot
+local EvaluatingSlot = Graph.EvaluatingSlot
+local DestroyedSlot = Graph.DestroyedSlot
+
 return function(callback : ((value : any) -> any) -> ())
 	local Node = Graph.CreateNode()
 	local Use, Start, Commit = TrackedRead(Node)
 
 	local function Run()
-		if Graph.IsDestroyed(Node) or Graph.IsEvaluating(Node) then
+		if Node[DestroyedSlot] or Node[EvaluatingSlot] then
 			return
 		end
 
 		Graph.PushActive(Node)
-		Graph.SetEvaluating(Node, true)
-		Graph.SetDirty(Node, false)
+		Node[EvaluatingSlot] = true
+		Node[DirtySlot] = false
 		Start()
 
 		callback(Use)
 
 		Graph.PopActive(Node)
 
-		if Graph.IsDestroyed(Node) then
-			Graph.SetEvaluating(Node, false)
+		if Node[DestroyedSlot] then
+			Node[EvaluatingSlot] = false
 			return
 		end
 
 		Commit()
-		Graph.SetEvaluating(Node, false)
+		Node[EvaluatingSlot] = false
 	end
 
 	Graph.SetEvaluate(Node, Run)

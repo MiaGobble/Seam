@@ -9,10 +9,9 @@
 
 	use() subscribes a computed. Listen subscribes an effect (OnChanged,
 	Inspect, attribute bindings, children). Both are the same queue. A
-	computed with no listener stays dirty until something reads it. A
-	computed whose readers are already dirty stays dirty until one of those
-	readers pulls it. Batch only delays the flush: while a batch is open,
-	writes queue nodes, and the outermost End runs Flush once.
+	computed with no listener stays dirty until something reads it. Batch
+	only delays the flush: while a batch is open, writes queue nodes, and
+	the outermost End runs Flush once.
 
 	This is not a signal. Signal.Fire resumes each listener with task.spawn,
 	and that resume runs immediately on the same C stack. A listener that
@@ -30,10 +29,12 @@
 	own stack, and an explicit stack of those segments keeps the parent
 	paused until the child segment returns.
 
-	A node is one array. Rank, flags, and the evaluate function sit in the
-	header. Each source follows as a (source, backIndex) pair, in the order
-	the callback reads it. backIndex is that node's slot in the source's
-	dependent list, so unsubscribe can swap-remove.
+	A node is one array. Rank and three boolean flags sit in front, then the
+	public object and the evaluate function. The public object is false when
+	the node is an effect or a listener. Each source follows as a
+	(source, backIndex) pair, in the order the callback reads it. backIndex
+	is that node's slot in the source's dependent list, so unsubscribe can
+	swap-remove.
 
 	How to use it
 
@@ -59,22 +60,26 @@ local Graph = {}
 type Node = {any}
 
 -- Constants
--- Slots 1 to 4 stay hot: rank, flags, the public object, the evaluate function.
+-- Slots 1 to 4 stay hot: rank, then the three flags as booleans.
 local RANK = 1
-local FLAGS = 2
-local PUBLIC = 3
-local EVALUATE = 4
-local NSRC = 5 -- First free source slot. Pairs occupy SourceOrigin .. NSRC - 1.
-local SRC1 = 7
-
-local DIRTY = 1
-local EVALUATING = 2
+local DIRTY = 2
+local EVALUATING = 3
 local DESTROYED = 4
+local PUBLIC = 5 -- false when this node is an effect or a listener.
+local EVALUATE = 6
+local NSRC = 7 -- First free source slot. Pairs occupy SourceOrigin .. NSRC - 1.
+local SRC1 = 8
 local SEGMENT = 128 -- Direct calls stay under this. The rest is a stack of segment coroutines.
 
--- TrackedRead walks pairs with these. They do not change after load.
+local function UnusedEvaluate()
+end
+
+-- TrackedRead and the state constructors index these. They do not change after load.
 Graph.SourceOrigin = SRC1
 Graph.NextSourceSlot = NSRC
+Graph.DirtySlot = DIRTY
+Graph.EvaluatingSlot = EVALUATING
+Graph.DestroyedSlot = DESTROYED
 
 -- Imports
 local Batch = require(script.Parent.Batch)
@@ -188,9 +193,7 @@ end
 -- Rank only goes up. A dirty node is requeued, and its readers rise with it.
 -- RankStack is one table for every call. SetRank finishes before anything else subscribes.
 local function SetRank(node : Node, rank : number)
-	local Flags = node[FLAGS]
-
-	if bit32.band(Flags, DESTROYED) ~= 0 or node[RANK] >= rank or RankStack[node] then
+	if node[DESTROYED] or node[RANK] >= rank or RankStack[node] then
 		return
 	end
 
@@ -199,15 +202,15 @@ local function SetRank(node : Node, rank : number)
 
 	local Public = node[PUBLIC]
 
-	if Public ~= nil then
+	if Public ~= false then
 		Ranks[Public] = rank
 	end
 
-	if bit32.band(Flags, DIRTY) ~= 0 and bit32.band(Flags, EVALUATING) == 0 then
+	if node[DIRTY] and not node[EVALUATING] then
 		Enqueue(node)
 	end
 
-	local List = if Public ~= nil then Dependents[Public] else nil
+	local List = if Public ~= false then Dependents[Public] else nil
 
 	if List ~= nil then
 		local NextRank = rank + 1
@@ -225,7 +228,7 @@ local function ResetActive()
 	for index = ActiveCount, 1, -1 do
 		local Node = Active[index]
 
-		Node[FLAGS] = bit32.band(Node[FLAGS], bit32.bnot(EVALUATING))
+		Node[EVALUATING] = false
 		Active[index] = nil
 	end
 
@@ -360,11 +363,11 @@ function Graph.Flush()
 
 				if
 					QueuedNode ~= nil
-					and bit32.band(QueuedNode[FLAGS], DIRTY) ~= 0
-					and bit32.band(QueuedNode[FLAGS], DESTROYED) == 0
+					and QueuedNode[DIRTY]
+					and not QueuedNode[DESTROYED]
 					and QueuedNode[RANK] == rank
 				then
-					QueuedNode[FLAGS] = bit32.band(QueuedNode[FLAGS], bit32.bnot(DIRTY))
+					QueuedNode[DIRTY] = false
 					QueuedNode[EVALUATE]()
 				end
 
@@ -378,35 +381,15 @@ function Graph.Flush()
 	IsFlushing = false
 end
 
--- A computed can wait. An effect or listener cannot: it has no public object.
+-- A computed with nobody listening can wait. One nil check. Do not walk the list.
 local function ShouldDefer(node : Node) : boolean
 	local Public = node[PUBLIC]
 
-	if Public == nil then
+	if Public == false then
 		return false
 	end
 
-	local List = Dependents[Public]
-
-	if List == nil then
-		return true
-	end
-
-	for index = 1, #List do
-		local Dependent = List[index]
-		local Flags = Dependent[FLAGS]
-
-		if bit32.band(Flags, DESTROYED) ~= 0 then
-			continue
-		end
-
-		-- A listener is still clean, or a computed has not been marked yet.
-		if Dependent[PUBLIC] == nil or bit32.band(Flags, DIRTY) == 0 then
-			return false
-		end
-	end
-
-	return true
+	return Dependents[Public] == nil
 end
 
 local function Queue(node : Node)
@@ -423,7 +406,11 @@ function Graph.CreateNode() : Node
 	local Node : Node = {}
 
 	Node[RANK] = 1
-	Node[FLAGS] = 0
+	Node[DIRTY] = false
+	Node[EVALUATING] = false
+	Node[DESTROYED] = false
+	Node[PUBLIC] = false
+	Node[EVALUATE] = UnusedEvaluate
 	Node[NSRC] = SRC1
 
 	return Node
@@ -433,44 +420,14 @@ function Graph.SetEvaluate(node : Node, evaluate : () -> ())
 	node[EVALUATE] = evaluate
 end
 
-function Graph.IsDestroyed(node : Node) : boolean
-	return bit32.band(node[FLAGS], DESTROYED) ~= 0
-end
-
-function Graph.IsEvaluating(node : Node) : boolean
-	return bit32.band(node[FLAGS], EVALUATING) ~= 0
-end
-
-function Graph.IsDirty(node : Node) : boolean
-	return bit32.band(node[FLAGS], DIRTY) ~= 0
-end
-
-function Graph.SetEvaluating(node : Node, isEvaluating : boolean)
-	if isEvaluating then
-		node[FLAGS] = bit32.bor(node[FLAGS], EVALUATING)
-	else
-		node[FLAGS] = bit32.band(node[FLAGS], bit32.bnot(EVALUATING))
-	end
-end
-
-function Graph.SetDirty(node : Node, isDirty : boolean)
-	if isDirty then
-		node[FLAGS] = bit32.bor(node[FLAGS], DIRTY)
-	else
-		node[FLAGS] = bit32.band(node[FLAGS], bit32.bnot(DIRTY))
-	end
-end
-
 -- Queues the node once. Flush waits while Notify, Flush, or a batch is open.
 @native
 function Graph.MarkDirty(node : Node)
-	local Flags = node[FLAGS]
-
-	if bit32.band(Flags, DESTROYED + EVALUATING + DIRTY) ~= 0 then
+	if node[DESTROYED] or node[EVALUATING] or node[DIRTY] then
 		return
 	end
 
-	node[FLAGS] = bit32.bor(Flags, DIRTY)
+	node[DIRTY] = true
 
 	if ShouldDefer(node) then
 		return
@@ -547,12 +504,7 @@ function Graph.Subscribe(source : any, node : Node)
 	if typeof(source) == "table" then
 		local SourceNode = rawget(source, "__SEAM_NODE")
 
-		if
-			SourceNode ~= nil
-			and bit32.band(SourceNode[FLAGS], DIRTY) ~= 0
-			and bit32.band(SourceNode[FLAGS], EVALUATING) == 0
-			and not ShouldDefer(SourceNode)
-		then
+		if SourceNode ~= nil and SourceNode[DIRTY] and not SourceNode[EVALUATING] and not ShouldDefer(SourceNode) then
 			Queue(SourceNode)
 		end
 	end
@@ -567,17 +519,15 @@ function Graph.Listen(source : any, callback : () -> ())
 	local Listener = Graph.CreateNode()
 
 	local function Evaluate()
-		local Flags = Listener[FLAGS]
-
-		if bit32.band(Flags, DESTROYED) ~= 0 or bit32.band(Flags, EVALUATING) ~= 0 then
+		if Listener[DESTROYED] or Listener[EVALUATING] then
 			return
 		end
 
 		-- A write inside the callback notifies this node. MarkDirty skips a node
 		-- that is evaluating, so the flush does not run the same listener again.
-		Listener[FLAGS] = bit32.bor(Flags, EVALUATING)
+		Listener[EVALUATING] = true
 		callback()
-		Listener[FLAGS] = bit32.band(Listener[FLAGS], bit32.bnot(EVALUATING))
+		Listener[EVALUATING] = false
 	end
 
 	Graph.SetEvaluate(Listener, Evaluate)
@@ -593,7 +543,7 @@ function Graph.Listen(source : any, callback : () -> ())
 		end
 
 		self.Connected = false
-		Listener[FLAGS] = bit32.bor(Listener[FLAGS], DESTROYED)
+		Listener[DESTROYED] = true
 		Graph.Unsubscribe(source, Listener)
 	end
 
@@ -602,7 +552,7 @@ end
 
 -- Unlinks this node from its sources and its readers. Readers stay alive.
 function Graph.DestroyNode(node : Node)
-	node[FLAGS] = bit32.bor(node[FLAGS], DESTROYED)
+	node[DESTROYED] = true
 
 	local Stale = {}
 	local StaleCount = 0
@@ -619,7 +569,7 @@ function Graph.DestroyNode(node : Node)
 
 	local Public = node[PUBLIC]
 
-	if Public == nil then
+	if Public == false then
 		return
 	end
 

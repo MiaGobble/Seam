@@ -8,6 +8,10 @@ local Symbol = require(Modules.Symbol)
 local IsValueChanged = require(Modules.IsValueChanged)
 local TrackedRead = require(Modules.TrackedRead)
 
+local DirtySlot = Graph.DirtySlot
+local EvaluatingSlot = Graph.EvaluatingSlot
+local DestroyedSlot = Graph.DestroyedSlot
+
 -- Constants
 const COMPUTED_SYMBOL = Symbol.new("ComputedInstance")
 
@@ -78,13 +82,13 @@ return function(callback : ((value : any) -> any) -> any?)
 	local Use, Start, Commit = TrackedRead(Node)
 
 	local function Run()
-		if Graph.IsDestroyed(Node) or Graph.IsEvaluating(Node) then
+		if Node[DestroyedSlot] or Node[EvaluatingSlot] then
 			return
 		end
 
 		Graph.PushActive(Node)
-		Graph.SetEvaluating(Node, true)
-		Graph.SetDirty(Node, false)
+		Node[EvaluatingSlot] = true
+		Node[DirtySlot] = false
 		Start()
 
 		local Previous = CurrentValue
@@ -95,15 +99,15 @@ return function(callback : ((value : any) -> any) -> any?)
 		CurrentValue = Result
 		IsInitialized = true
 
-		if Graph.IsDestroyed(Node) then
-			Graph.SetEvaluating(Node, false)
+		if Node[DestroyedSlot] then
+			Node[EvaluatingSlot] = false
 			return
 		end
 
 		-- Stay evaluating through Commit. Subscribe can flush, and this run
 		-- already read the values it is linking.
 		Commit()
-		Graph.SetEvaluating(Node, false)
+		Node[EvaluatingSlot] = false
 
 		if IsFirstRun or not IsValueChanged(Previous, CurrentValue) then
 			return
@@ -113,11 +117,11 @@ return function(callback : ((value : any) -> any) -> any?)
 	end
 
 	local function Ensure() : any
-		if Graph.IsDestroyed(Node) or Graph.IsEvaluating(Node) then
+		if Node[DestroyedSlot] or Node[EvaluatingSlot] then
 			return CurrentValue
 		end
 
-		if not IsInitialized or Graph.IsDirty(Node) then
+		if not IsInitialized or Node[DirtySlot] then
 			Graph.Drive(Run)
 		end
 
