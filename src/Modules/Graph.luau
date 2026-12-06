@@ -86,6 +86,8 @@ local Hold = 0 -- Open Notify calls. Flush waits until this is 0.
 local IsFlushing = false
 local IsDriving = false
 local Active : {Node} = {}
+local ActiveCount = 0
+local RankStack : {[Node] : boolean} = {}
 
 local function Enqueue(node : Node)
 	local Rank = node[RANK]
@@ -177,14 +179,15 @@ local function Detach(source : any, node : Node)
 end
 
 -- Rank only goes up. A dirty node is requeued, and its readers rise with it.
-local function SetRank(node : Node, rank : number, stack : {[Node] : boolean})
+-- RankStack is one table for every call. SetRank finishes before anything else subscribes.
+local function SetRank(node : Node, rank : number)
 	local Flags = node[FLAGS]
 
-	if bit32.band(Flags, DESTROYED) ~= 0 or node[RANK] >= rank or stack[node] then
+	if bit32.band(Flags, DESTROYED) ~= 0 or node[RANK] >= rank or RankStack[node] then
 		return
 	end
 
-	stack[node] = true
+	RankStack[node] = true
 	node[RANK] = rank
 
 	local Public = node[PUBLIC]
@@ -203,32 +206,34 @@ local function SetRank(node : Node, rank : number, stack : {[Node] : boolean})
 		local NextRank = rank + 1
 
 		for index = 1, #List do
-			SetRank(List[index], NextRank, stack)
+			SetRank(List[index], NextRank)
 		end
 	end
 
-	stack[node] = nil
+	RankStack[node] = nil
 end
 
+-- Drive clears this if a pull throws. Push and pop are the same node, so the top is enough.
 local function ResetActive()
-	for index = #Active, 1, -1 do
+	for index = ActiveCount, 1, -1 do
 		local Node = Active[index]
 
 		Node[FLAGS] = bit32.band(Node[FLAGS], bit32.bnot(EVALUATING))
 		Active[index] = nil
 	end
+
+	ActiveCount = 0
 end
 
 function Graph.PushActive(node : Node)
-	table.insert(Active, node)
+	ActiveCount += 1
+	Active[ActiveCount] = node
 end
 
 function Graph.PopActive(node : Node)
-	for index = #Active, 1, -1 do
-		if Active[index] == node then
-			table.remove(Active, index)
-			return
-		end
+	if ActiveCount > 0 and Active[ActiveCount] == node then
+		Active[ActiveCount] = nil
+		ActiveCount -= 1
 	end
 end
 
@@ -485,7 +490,7 @@ function Graph.Subscribe(source : any, node : Node)
 	local SourceRank = Ranks[source] or 0
 
 	if node[RANK] < SourceRank + 1 then
-		SetRank(node, SourceRank + 1, {})
+		SetRank(node, SourceRank + 1)
 	end
 
 	-- A listener subscribed after the write still needs the pending value.
