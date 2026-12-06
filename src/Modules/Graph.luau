@@ -8,9 +8,11 @@
 	flush. If its value is unchanged, its own dependents stay asleep.
 
 	use() subscribes a computed. Listen subscribes an effect (OnChanged,
-	Inspect, attribute bindings, children). Both are the same queue. Batch
-	only delays the flush: while a batch is open, writes queue nodes, and the
-	outermost End runs Flush once.
+	Inspect, attribute bindings, children). Both are the same queue. A
+	computed with no listener stays dirty until something reads it. A
+	computed whose readers are already dirty stays dirty until one of those
+	readers pulls it. Batch only delays the flush: while a batch is open,
+	writes queue nodes, and the outermost End runs Flush once.
 
 	This is not a signal. Signal.Fire resumes each listener with task.spawn,
 	and that resume runs immediately on the same C stack. A listener that
@@ -259,13 +261,35 @@ function Graph.Flush()
 	IsFlushing = false
 end
 
--- Queues the node once. Flush waits while Notify, Flush, or a batch is open.
-function Graph.MarkDirty(node : Node)
-	if node.IsDestroyed or node.IsEvaluating or node.IsDirty then
-		return
+-- A computed can wait. An effect or listener cannot: it has no public object.
+local function ShouldDefer(node : Node) : boolean
+	if node.Public == nil then
+		return false
 	end
 
-	node.IsDirty = true
+	local List = Dependents[node.Public]
+
+	if List == nil then
+		return true
+	end
+
+	for index = 1, #List do
+		local Dependent = List[index]
+
+		if Dependent.IsDestroyed then
+			continue
+		end
+
+		-- A listener is still clean, or a computed has not been marked yet.
+		if Dependent.Public == nil or not Dependent.IsDirty then
+			return false
+		end
+	end
+
+	return true
+end
+
+local function Queue(node : Node)
 	Enqueue(node)
 
 	if Hold > 0 or IsFlushing or Batch.IsOpen() then
@@ -273,6 +297,21 @@ function Graph.MarkDirty(node : Node)
 	end
 
 	Graph.Flush()
+end
+
+-- Queues the node once. Flush waits while Notify, Flush, or a batch is open.
+function Graph.MarkDirty(node : Node)
+	if node.IsDestroyed or node.IsEvaluating or node.IsDirty then
+		return
+	end
+
+	node.IsDirty = true
+
+	if ShouldDefer(node) then
+		return
+	end
+
+	Queue(node)
 end
 
 -- Marks each direct dependent, then flushes from the outermost call.
@@ -334,6 +373,15 @@ function Graph.Subscribe(source : any, node : Node)
 
 	if node.Rank < SourceRank + 1 then
 		SetRank(node, SourceRank + 1, {})
+	end
+
+	-- A listener subscribed after the write still needs the pending value.
+	if typeof(source) == "table" then
+		local SourceNode = rawget(source, "__SEAM_NODE")
+
+		if SourceNode ~= nil and SourceNode.IsDirty and not SourceNode.IsEvaluating and not ShouldDefer(SourceNode) then
+			Queue(SourceNode)
+		end
 	end
 end
 

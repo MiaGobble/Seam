@@ -143,6 +143,45 @@ return function(context)
 			source:Destroy()
 		end)
 
+		it("does not recompute an unread computed until it is read", function()
+			local source = Value(1)
+			local runs = 0
+			local doubled = Computed(function(use)
+				runs += 1
+				return use(source) * 2
+			end)
+
+			expect(doubled.Value).toBe(2)
+			runs = 0
+			source.Value = 3
+			expect(runs).toBe(0)
+			expect(doubled.Value).toBe(6)
+			expect(runs).toBe(1)
+
+			doubled:Destroy()
+			source:Destroy()
+		end)
+
+		it("notifies a listener without a later read", function()
+			local source = Value(1)
+			local doubled = Computed(function(use)
+				return use(source) * 2
+			end)
+
+			expect(doubled.Value).toBe(2)
+
+			local fires = 0
+			OnChanged(doubled, function()
+				fires += 1
+			end)
+			source.Value = 3
+			expect(fires).toBe(1)
+			expect(doubled.Value).toBe(6)
+
+			doubled:Destroy()
+			source:Destroy()
+		end)
+
 		it("stops propagation when a computed value stays the same", function()
 			local source = Value(1)
 			local stable = Computed(function(use)
