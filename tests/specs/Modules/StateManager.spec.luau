@@ -130,6 +130,28 @@ return function(context)
 			context.task.wait()
 		end)
 
+		it("keeps a binding while the instance is unparented and drops it once destroyed", function()
+			local parent = Instance.new("Folder")
+			local folder = Instance.new("Folder")
+			local name = Value("Panel")
+			name(folder, "Name")
+
+			folder.Parent = parent
+			context.fireEvent(folder, "AncestryChanged")
+			folder.Parent = nil
+			context.fireEvent(folder, "AncestryChanged")
+			context.task.wait()
+
+			name.Value = "Drawer"
+			expect(folder.Name).toBe("Drawer")
+
+			-- A binding that outlived the instance would throw here by writing to it.
+			context.destroyInstance(folder)
+			name.Value = "Ignored"
+
+			name:Destroy()
+		end)
+
 		it("warns and skips a value whose type does not match the property", function()
 			local folder = Instance.new("Folder")
 			folder.Name = "Folder"

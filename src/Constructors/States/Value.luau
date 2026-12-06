@@ -197,16 +197,7 @@ const ValueMetatable = {
 			return
 		end
 
-		local CurrentValue = self.__SEAM_VALUE
-
-		if typeof(CurrentValue) == "table" and CurrentValue ~= nil then
-			object[index] = table.clone(CurrentValue)
-		else
-			object[index] = CurrentValue
-		end
-
-		EnsureAttached(self):Fire(object)
-
+		-- The binding writes the current value as it attaches, so there is no separate first write here.
 		EnsureBucket(self):Add(StateManager.AttachStateToObject(object, {
 			Value = function()
 				local StoredValue = self.__SEAM_VALUE
@@ -222,6 +213,8 @@ const ValueMetatable = {
 
 			PropertyName = index,
 		}))
+
+		EnsureAttached(self):Fire(object)
 	end,
 }
 
