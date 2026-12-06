@@ -1,20 +1,12 @@
-local EventSequence = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Symbol = require(Modules.Symbol)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 
-EventSequence.__SEAM_OBJECT = Symbol.new("EventSequence")
-EventSequence.__SEAM_CAN_BE_SCOPED = true
-
-function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyframes : {Types.SequenceKeyframe}) : Types.EventSequenceInstance
+return function(sequenceKeyframes : {{Time : number, Callback : () -> (), Label : string?}}) : any
 	local CurrentTime = 0
 	local PlayedIndexes = {}
-	local EventSequenceInstance : Types.EventSequenceInstance = {} :: Types.EventSequenceInstance
+	local EventSequenceInstance = {}
 	local PlayingBucket = nil
 	local CurrentlyPaused = false
 
@@ -113,5 +105,3 @@ function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyfram
 
 	return EventSequenceInstance
 end
-
-return Compiler.CompileConstructor(EventSequence) :: Types.EventSequence

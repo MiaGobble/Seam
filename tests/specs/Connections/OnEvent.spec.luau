@@ -13,10 +13,10 @@ return function(context)
 			local hits = {}
 			local binding = OnEvent("MouseButton1Click")
 
-			binding(button, function(input)
+			binding:Bind(button, function(input)
 				table.insert(hits, input)
 			end)
-			local connection = binding(button, function(input)
+			local connection = binding:Bind(button, function(input)
 				table.insert(hits, `second:{input}`)
 			end)
 
@@ -27,7 +27,7 @@ return function(context)
 			context.fireEvent(button, "MouseButton1Click", "again")
 			expect(hits).toEqual({ "second:click" })
 
-			binding(button, function()
+			binding:Bind(button, function()
 				table.insert(hits, "third")
 			end)
 			binding:Destroy()

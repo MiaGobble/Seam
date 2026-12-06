@@ -1,149 +1,146 @@
-local Computed = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
 local Symbol = require(Modules.Symbol)
-local GetValue = require(script.Parent.Parent.Utilities.GetValue)
-local IsState = require(script.Parent.Parent.Utilities.IsState)
+local IsValueChanged = require(Modules.IsValueChanged)
+local TrackedRead = require(Modules.TrackedRead)
 
-Computed.__SEAM_INDEX = Symbol.new("Computed")
-Computed.__SEAM_CAN_BE_SCOPED = true
+-- Constants
+const COMPUTED_SYMBOL = Symbol.new("ComputedInstance")
 
-function Computed.__CALLBACK(_ : Types.ConstructorCompiled, callback : ((value : Types.ValueInstance<any>) -> any) -> any?)
-	-- This shit has caused me so much pain
-	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
-	local DependencyConnections : {[any] : RBXScriptConnection} = {}
-	local CurrentValue = nil
-	local IsInitialized = false
-	local AttachedSignal = Signal.new()
-	local IsRecomputing = false
-	local RecomputeAndFireChanged
-	local ActiveComputation : Types.ObjectCompiled
+-- Variables
+const ComputedMethods = {}
 
-	local function CleanupDependencyConnections()
-		for _, connection in DependencyConnections do
-			if connection.Connected then
-				connection:Disconnect()
-			end
-		end
+local function EnsureBucket(self)
+	local BucketInstance = self.__SEAM_BUCKET
 
-		table.clear(DependencyConnections)
+	if BucketInstance == nil then
+		BucketInstance = Bucket.new()
+		rawset(self, "__SEAM_BUCKET", BucketInstance)
 	end
 
-	local function RecomputeCore()
-		if IsRecomputing then
-			return
-		end
+	return BucketInstance
+end
 
-		IsRecomputing = true
+local function EnsureAttached(self)
+	local AttachedSignal = self.__SEAM_ATTACHED
 
-		local SeenDependencies : {[any] : boolean} = {}
-
-		local function Use(thisValue : Types.ValueInstance<any>)
-			-- Is Use connecting to a state? If not, just get the value
-
-			if thisValue ~= nil and IsState(thisValue) then
-				SeenDependencies[thisValue] = true
-
-				if DependencyConnections[thisValue] == nil then
-					DependencyConnections[thisValue] = thisValue.Changed:Connect(function()
-						RecomputeAndFireChanged()
-					end)
-				end
-			end
-
-			return GetValue(thisValue)
-		end
-
-		CurrentValue = callback(Use)
-		IsInitialized = true
-
-		for dependency, connection in DependencyConnections do
-			if not SeenDependencies[dependency] then
-				if connection.Connected then
-					connection:Disconnect()
-				end
-
-				DependencyConnections[dependency] = nil
-			end
-		end
-
-		IsRecomputing = false
+	if AttachedSignal == nil then
+		AttachedSignal = Signal.new()
+		rawset(self, "__SEAM_ATTACHED", AttachedSignal)
 	end
 
-	RecomputeAndFireChanged = function()
-		RecomputeCore()
-		Batch.Fire(ChangedSignal, "Value", CurrentValue)
-	end
+	return AttachedSignal
+end
 
-	local function RecomputeSilently()
-		RecomputeCore()
-	end
+function ComputedMethods:Destroy()
+	Graph.DestroyNode(self.__SEAM_NODE)
 
-	local ComputationObject : Types.ObjectDecompiled = {
-		__SEAM_OBJECT = Symbol.new("ComputedInstance"),
-	}
+	local BucketInstance = self.__SEAM_BUCKET
 
-	function ComputationObject.Destroy()
-		CleanupDependencyConnections()
+	if BucketInstance ~= nil then
 		BucketInstance:Destroy()
 	end
+end
 
-	function ComputationObject.__CALLBACK(_ : Types.ObjectCompiled, object : Instance, index : string)
-		AttachedSignal:Fire(object)
+const ComputedMetatable = {
+	__index = function(self, index)
+		if index == "Value" then
+			return self.__SEAM_PULL()
+		elseif index == "AttachedToInstance" then
+			return EnsureAttached(self)
+		end
 
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				-- We don't want to re-calculate the computed when the states haven't changed,
-				-- so let's just force-calculate only when it's first checked
+		return ComputedMethods[index]
+	end,
 
-				if not IsInitialized then
-					RecomputeSilently()
-				end
+	__call = function(self, object : Instance, index : string)
+		EnsureAttached(self):Fire(object)
 
-				return CurrentValue
-			end,
-
+		EnsureBucket(self):Add(StateManager.AttachStateToObject(object, {
+			Value = self.__SEAM_PULL,
+			Source = self,
 			PropertyName = index,
 		}))
 
-		return ActiveComputation
-	end
+		return self
+	end,
+}
 
-	function ComputationObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			-- Same as above, let's not re-calculate
+return function(callback : ((value : any) -> any) -> any?)
+	local CurrentValue = nil
+	local IsInitialized = false
+	local ActiveComputation : any
 
-			if not IsInitialized then
-				RecomputeSilently()
-			end
+	local Node = {
+		Rank = 1,
+		IsDirty = false,
+		IsEvaluating = false,
+		IsDestroyed = false,
+		Public = nil,
+		Sources = {},
+		SourceIndex = {},
+	}
 
-			return CurrentValue
-		elseif index == "Changed" then
-			-- We need to connect the Use() functions here to track changes
+	local Use, Start, Commit = TrackedRead(Node)
 
-			if not IsInitialized then
-				RecomputeSilently()
-			end
-
-			return ChangedSignal
-		elseif index == "AttachedToInstance" then
-			return AttachedSignal
+	local function Run()
+		if Node.IsDestroyed or Node.IsEvaluating then
+			return
 		end
 
-		return nil
+		Graph.PushActive(Node)
+		Node.IsEvaluating = true
+		Node.IsDirty = false
+		Start()
+
+		local Previous = CurrentValue
+		local IsFirstRun = not IsInitialized
+		local Result = callback(Use)
+
+		Graph.PopActive(Node)
+		Node.IsEvaluating = false
+		CurrentValue = Result
+		IsInitialized = true
+
+		if Node.IsDestroyed then
+			return
+		end
+
+		Commit()
+
+		if IsFirstRun or not IsValueChanged(Previous, CurrentValue) then
+			return
+		end
+
+		Graph.Notify(ActiveComputation)
 	end
 
-	ActiveComputation = Compiler.CompileObject(ComputationObject)
+	local function Ensure() : any
+		if Node.IsDestroyed or Node.IsEvaluating then
+			return CurrentValue
+		end
 
-	return ActiveComputation :: Types.ComputedInstance<any>
+		if not IsInitialized or Node.IsDirty then
+			Graph.Drive(Run)
+		end
+
+		return CurrentValue
+	end
+
+	Node.Evaluate = Run
+
+	ActiveComputation = setmetatable({
+		__SEAM_STATE = true,
+		__SEAM_PULL = Ensure,
+		__SEAM_NODE = Node,
+		__SEAM_OBJECT = COMPUTED_SYMBOL,
+	}, ComputedMetatable)
+
+	Graph.Register(ActiveComputation, Node)
+
+	return ActiveComputation
 end
-
-return Compiler.CompileConstructor(Computed) :: Types.ComputedConstructor<any>

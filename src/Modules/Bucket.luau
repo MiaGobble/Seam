@@ -161,7 +161,7 @@ function Bucket.Destroy(self : Bucket)
 		self.CleanupQueue[object] = nil
 	end
 
-	table.clear(self)
+	table.clear(self :: any)
 end
 
 return Bucket

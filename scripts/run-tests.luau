@@ -41,7 +41,6 @@ local function loadSpecs(directory: string)
 					end,
 					expect = expect,
 					Seam = package.Seam,
-					Compiler = package.requirePath({ "Modules", "Compiler" }),
 					requirePath = package.requirePath,
 					Instance = roblox.Instance,
 					roblox = roblox,

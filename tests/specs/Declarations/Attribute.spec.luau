@@ -13,7 +13,7 @@ return function(context)
 			local folder = Instance.new("Folder")
 			folder:SetAttribute("Role", "old")
 
-			local restore = Attribute("Role")(folder, "admin")
+			local restore = Attribute("Role"):Bind(folder, "admin")
 			expect(folder:GetAttribute("Role")).toBe("admin")
 
 			restore()
@@ -24,7 +24,7 @@ return function(context)
 			local folder = Instance.new("Folder")
 			local role = Value("admin")
 			local binding = Attribute("Role")
-			local restore = binding(folder, role)
+			local restore = binding:Bind(folder, role)
 
 			expect(folder:GetAttribute("Role")).toBe("admin")
 			role.Value = "mod"
@@ -34,7 +34,7 @@ return function(context)
 			role.Value = "guest"
 			expect(folder:GetAttribute("Role")).toBeNil()
 
-			binding(folder, role)
+			binding:Bind(folder, role)
 			context.destroyInstance(folder)
 			role.Value = "again"
 			role:Destroy()

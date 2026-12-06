@@ -1,18 +1,15 @@
-local FollowProperty = {}
-
 -- Types
-type EventBinding = {Destroy : () -> nil} & typeof(setmetatable({}, {__call = function(_, object : Instance, valueState : any) end}))
+type EventBinding = {
+	Destroy : (self : EventBinding) -> (),
+	Bind : (self : EventBinding, object : Instance, valueState : any) -> (() -> ())?,
+}
 
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Symbol = require(Modules.Symbol)
 
-FollowProperty.__SEAM_CAN_BE_SCOPED = false
-
-function FollowProperty.__CALLBACK(_ : Types.ConstructorCompiled, propertyName : string) : EventBinding
-	local EventBinding : Types.ObjectDecompiled = {}
+return function(propertyName : string) : EventBinding
+	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
 	local function CleanupObjectConnection(object : Instance)
@@ -42,16 +39,18 @@ function FollowProperty.__CALLBACK(_ : Types.ConstructorCompiled, propertyName :
 		end
 	end
 
-	function EventBinding.__CALLBACK(_ : EventBinding, object : Instance, valueState : Types.BaseState<any>)
+	function EventBinding.Bind(_ : EventBinding, object : Instance, valueState : any)
 		-- Literally just a simple connection and value update
 		CleanupObjectConnection(object)
 
 		local PropertyConnection = object:GetPropertyChangedSignal(propertyName):Connect(function()
-			if object[propertyName] ~= valueState.Value then
-				valueState.Value = object[propertyName]
+			local PropertyValue = object[propertyName]
+
+			if PropertyValue == valueState.Value then
+				return
 			end
 
-			valueState.Value = object[propertyName]
+			valueState.Value = PropertyValue
 		end)
 
 		local DestroyingConnection = object.Destroying:Connect(function()
@@ -68,7 +67,5 @@ function FollowProperty.__CALLBACK(_ : Types.ConstructorCompiled, propertyName :
 		end
 	end
 
-	return Compiler.CompileObject(EventBinding) :: EventBinding
+	return EventBinding
 end
-
-return Compiler.CompileConstructor(FollowProperty) :: Types.FollowProperty

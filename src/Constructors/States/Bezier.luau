@@ -1,20 +1,14 @@
-local Bezier = {}
-
 -- Imports
 local Constructors = script.Parent.Parent
 local Modules = Constructors.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Computed = require(script.Parent.Computed)
 local Value = require(script.Parent.Value)
 local GetValue = require(Constructors.Utilities.GetValue)
+local Graph = require(Modules.Graph)
 local ValuePacker = require(Modules.ValuePacker)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
 local Symbol = require(Modules.Symbol)
-
-Bezier.__SEAM_OBJECT = Symbol.new("Bezier")
-Bezier.__SEAM_CAN_BE_SCOPED = true
 
 local function ClampAlpha(alphaValue : number) : number
 	return math.clamp(alphaValue, 0, 1)
@@ -53,7 +47,7 @@ local function GetBezierValue(alphaValue : number, originValue : any, midpointVa
 	return ValuePacker.PackValue(UnpackedBezier, valueType)
 end
 
-function Bezier.__CALLBACK(_ : Types.ConstructorCompiled, alpha : any, origin : any, midpoint : any, target : any) : Types.BezierInstance<any>
+return function(alpha : any, origin : any, midpoint : any, target : any)
 	local BucketInstance = Bucket.new()
 	local AttachedSignal = Signal.new()
 	local AlphaValue = Value(GetValue(alpha))
@@ -61,13 +55,13 @@ function Bezier.__CALLBACK(_ : Types.ConstructorCompiled, alpha : any, origin : 
 	local MidpointValue = Value(GetValue(midpoint))
 	local TargetValue = Value(GetValue(target))
 	local ValueType = typeof(OriginValue.Value)
-	local ActiveValue : Types.ObjectCompiled
+	local ActiveValue : any
 
 	local function BindInput(source : any, targetState : any)
-		if typeof(source) == "table" and source.__SEAM_OBJECT then
+		if typeof(source) == "table" and source.__SEAM_STATE == true then
 			targetState.Value = GetValue(source)
 
-			return source.Changed:Connect(function()
+			return Graph.Listen(source, function()
 				targetState.Value = GetValue(source)
 			end)
 		end
@@ -131,7 +125,7 @@ function Bezier.__CALLBACK(_ : Types.ConstructorCompiled, alpha : any, origin : 
 		BoundInputConnections[key] = BindInput(source, targetState)
 	end
 
-	local BezierObject : Types.ObjectDecompiled = {
+	local BezierObject = {
 		__SEAM_OBJECT = Symbol.new("Bezier"),
 		AttachedToInstance = AttachedSignal,
 	}
@@ -148,55 +142,55 @@ function Bezier.__CALLBACK(_ : Types.ConstructorCompiled, alpha : any, origin : 
 		BucketInstance = nil
 	end
 
-	function BezierObject.__CALLBACK(_ : Types.ObjectCompiled, object : any, index : string)
-		ComputedValue(object, index)
-		return ActiveValue
-	end
+	ActiveValue = setmetatable({
+		__SEAM_STATE = true,
+	}, {
+		__index = function(_, index)
+			if index == "Value" then
+				return ComputedValue.Value
+			elseif index == "Origin" then
+				return origin
+			elseif index == "Midpoint" then
+				return midpoint
+			elseif index == "Target" then
+				return target
+			elseif index == "Alpha" then
+				return alpha
+			end
 
-	function BezierObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			return ComputedValue.Value
-		elseif index == "Changed" then
-			return ComputedValue.Changed
-		elseif index == "Origin" then
-			return origin
-		elseif index == "Midpoint" then
-			return midpoint
-		elseif index == "Target" then
-			return target
-		elseif index == "Alpha" then
-			return alpha
-		end
+			return BezierObject[index]
+		end,
+		__newindex = function(_, index, newValue)
+			if index == "Origin" then
+				origin = newValue
+				RebindInput("Origin", newValue, OriginValue)
+			elseif index == "Midpoint" then
+				midpoint = newValue
+				RebindInput("Midpoint", newValue, MidpointValue)
+			elseif index == "Target" then
+				target = newValue
+				RebindInput("Target", newValue, TargetValue)
+			elseif index == "Alpha" then
+				alpha = newValue
+				RebindInput("Alpha", newValue, AlphaValue)
+			elseif index == "Value" then
+				origin = newValue
+				midpoint = newValue
+				target = newValue
+				RebindInput("Origin", newValue, OriginValue)
+				RebindInput("Midpoint", newValue, MidpointValue)
+				RebindInput("Target", newValue, TargetValue)
+			end
+		end,
+		__call = function(_, object, index)
+			ComputedValue(object, index)
+			return ActiveValue
+		end,
+	})
 
-		return nil
-	end
+	BucketInstance:Add(Graph.Listen(ComputedValue, function()
+		Graph.Notify(ActiveValue)
+	end))
 
-	function BezierObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
-		if index == "Origin" then
-			origin = newValue
-			RebindInput("Origin", newValue, OriginValue)
-		elseif index == "Midpoint" then
-			midpoint = newValue
-			RebindInput("Midpoint", newValue, MidpointValue)
-		elseif index == "Target" then
-			target = newValue
-			RebindInput("Target", newValue, TargetValue)
-		elseif index == "Alpha" then
-			alpha = newValue
-			RebindInput("Alpha", newValue, AlphaValue)
-		elseif index == "Value" then
-			origin = newValue
-			midpoint = newValue
-			target = newValue
-			RebindInput("Origin", newValue, OriginValue)
-			RebindInput("Midpoint", newValue, MidpointValue)
-			RebindInput("Target", newValue, TargetValue)
-		end
-	end
-
-	ActiveValue = Compiler.CompileObject(BezierObject)
-
-	return ActiveValue :: Types.BezierInstance<any>
+	return ActiveValue
 end
-
-return Compiler.CompileConstructor(Bezier) :: Types.BezierConstructor<any>
