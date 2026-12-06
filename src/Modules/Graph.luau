@@ -89,6 +89,8 @@ local Active : {Node} = {}
 local ActiveCount = 0
 local RankStack : {[Node] : boolean} = {}
 
+-- Native. None of these yield. Drive stays interpreted because a nested pull yields.
+@native
 local function Enqueue(node : Node)
 	local Rank = node[RANK]
 	local NextTail = (Tail[Rank] or 0) + 1
@@ -276,6 +278,7 @@ function Graph.Drive(evaluate : () -> ())
 end
 
 -- Runs dirty nodes from low rank to high. Work past this span runs on the next pass.
+@native
 function Graph.Flush()
 	if IsFlushing then
 		return
@@ -414,6 +417,7 @@ function Graph.SetDirty(node : Node, isDirty : boolean)
 end
 
 -- Queues the node once. Flush waits while Notify, Flush, or a batch is open.
+@native
 function Graph.MarkDirty(node : Node)
 	local Flags = node[FLAGS]
 
@@ -431,6 +435,7 @@ function Graph.MarkDirty(node : Node)
 end
 
 -- Marks each direct dependent, then flushes from the outermost call.
+@native
 function Graph.Notify(source : any)
 	local List = Dependents[source]
 
