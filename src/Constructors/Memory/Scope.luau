@@ -9,6 +9,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 	-- Scopes have been a headache to get working, since I'm a dumdum
 
 	local IsDestroyed = false
+	local Wrappers : {[string] : (...any) -> ...any} = {}
 
 	if not scopedObjects then
 		scopedObjects = {}
@@ -26,11 +27,15 @@ local function CreateScope(scopedObjects : {[string] : any})
 			return
 		end
 
-		local MergedScopedObjects = if newScopedObjects ~= nil then newScopedObjects else {}
+		local MergedScopedObjects = self.ScopedObjects
 
-		-- Take the current scoped objects and copy them to the new table
-		for index, object in self.ScopedObjects do
-			MergedScopedObjects[index] = object
+		-- CreateScope clones what it receives, so only a caller-provided table needs merging here
+		if newScopedObjects ~= nil then
+			MergedScopedObjects = newScopedObjects
+
+			for index, object in self.ScopedObjects do
+				MergedScopedObjects[index] = object
+			end
 		end
 
 		local NewScope = CreateScope(MergedScopedObjects)
@@ -108,6 +113,13 @@ local function CreateScope(scopedObjects : {[string] : any})
 			return
 		end
 
+		-- Every scope:Value(...) call indexes the scope, so each wrapper is built once and reused
+		local CachedWrapper = Wrappers[key]
+
+		if CachedWrapper ~= nil then
+			return CachedWrapper
+		end
+
 		local Object = scopedObjects[key]
 
 		if Object == nil then
@@ -124,7 +136,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 			error("Object is not a valid scopable Seam object")
 		end
 
-		return function(_, ...)
+		local function Wrapper(_, ...)
 			if not self.Bucket then -- If the bucket instance doesn't exist, the scope is likely destroyed
 				warn(`Attempted to use something in scope ({key}) but scope is already destroyed: {CreateDeepTraceback()}`)
 				return
@@ -171,6 +183,10 @@ local function CreateScope(scopedObjects : {[string] : any})
 			-- Unpack the tuple and return it ALLLLLLLL
 			return unpack(Tuple)
 		end
+
+		Wrappers[key] = Wrapper
+
+		return Wrapper
 		end,
 	})
 
