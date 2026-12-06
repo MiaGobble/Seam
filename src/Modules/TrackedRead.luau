@@ -4,6 +4,10 @@ local Utilities = script.Parent.Parent.Constructors.Utilities
 local Graph = require(Modules.Graph)
 local IsState = require(Utilities.IsState)
 
+-- Constants
+local SourceOrigin = Graph.SourceOrigin
+local NextSourceSlot = Graph.NextSourceSlot
+
 local function ReadState(thisValue)
 	local Pull = rawget(thisValue, "__SEAM_PULL")
 
@@ -20,75 +24,157 @@ local function ReadState(thisValue)
 end
 
 return function(node)
-	local Deps = {}
-	local ReadCount = 0
-	local ReadIndex = 0
+	local ReadSlot = SourceOrigin
 	local IsStable = true
-	local Generation = 0
-	local SeenAt : {[any] : number} = {}
+	local DivergeSlot = SourceOrigin
+	local PendingBase = SourceOrigin
+	local PendingCount = 0
+
+	local function ReadEarlier(source, limitSlot : number) : boolean
+		for slot = SourceOrigin, limitSlot - 2, 2 do
+			if node[slot] == source then
+				return true
+			end
+		end
+
+		return false
+	end
+
+	local function AlreadyPending(source) : boolean
+		for index = 0, PendingCount - 1 do
+			if node[PendingBase + index] == source then
+				return true
+			end
+		end
+
+		return false
+	end
 
 	local function Use(thisValue : any)
 		if IsState(thisValue) then
-			local NextIndex = ReadIndex + 1
-
-			if Deps[NextIndex] ~= thisValue then
-				IsStable = false
-				Deps[NextIndex] = thisValue
-
-				if node.Sources[thisValue] ~= true then
-					Graph.Subscribe(thisValue, node)
+			if IsStable then
+				if node[ReadSlot] == thisValue then
+					ReadSlot += 2
+					return ReadState(thisValue)
 				end
+
+				-- A second read of a source already seen this run does not move the cursor.
+				if ReadEarlier(thisValue, ReadSlot) then
+					return ReadState(thisValue)
+				end
+
+				IsStable = false
+				DivergeSlot = ReadSlot
+				PendingBase = node[NextSourceSlot]
+				PendingCount = 0
+			elseif ReadEarlier(thisValue, DivergeSlot) or AlreadyPending(thisValue) then
+				return ReadState(thisValue)
 			end
 
-			ReadIndex = NextIndex
+			node[PendingBase + PendingCount] = thisValue
+			PendingCount += 1
 			return ReadState(thisValue)
 		end
 
 		return thisValue
 	end
 
-	local function Reconcile(readIndex : number)
-		Generation += 1
+	-- The matching prefix stays linked. The pending reads are the new tail.
+	-- Anything still linked and not in that list is dropped, then pairs are
+	-- rewritten in read order so the next run can compare by slot.
+	local function Reconcile()
+		local Desired = {}
+		local DesiredCount = 0
 
-		for index = 1, readIndex do
-			SeenAt[Deps[index]] = Generation
+		for slot = SourceOrigin, DivergeSlot - 2, 2 do
+			DesiredCount += 1
+			Desired[DesiredCount] = node[slot]
 		end
 
-		local Stale = nil
+		for index = 0, PendingCount - 1 do
+			local Source = node[PendingBase + index]
 
-		for source in node.Sources do
-			if SeenAt[source] ~= Generation then
-				if Stale == nil then
-					Stale = {}
+			node[PendingBase + index] = nil
+
+			local Seen = false
+
+			for cursor = 1, DesiredCount do
+				if Desired[cursor] == Source then
+					Seen = true
+					break
 				end
+			end
 
-				table.insert(Stale, source)
+			if not Seen then
+				DesiredCount += 1
+				Desired[DesiredCount] = Source
 			end
 		end
 
-		if Stale ~= nil then
-			for _, source in Stale do
-				Graph.Unsubscribe(source, node)
-				SeenAt[source] = nil
+		local Slot = SourceOrigin
+
+		while Slot < node[NextSourceSlot] do
+			local Source = node[Slot]
+			local Keep = false
+
+			for cursor = 1, DesiredCount do
+				if Desired[cursor] == Source then
+					Keep = true
+					break
+				end
+			end
+
+			if Keep then
+				Slot += 2
+			else
+				Graph.Unsubscribe(Source, node)
 			end
 		end
 
-		for index = readIndex + 1, ReadCount do
-			Deps[index] = nil
-		end
+		for cursor = 1, DesiredCount do
+			local Source = Desired[cursor]
+			local Found = nil
+			local Limit = node[NextSourceSlot]
 
-		ReadCount = readIndex
+			for candidate = SourceOrigin, Limit - 1, 2 do
+				if node[candidate] == Source then
+					Found = candidate
+					break
+				end
+			end
+
+			if Found == nil then
+				Graph.Subscribe(Source, node)
+				Found = node[NextSourceSlot] - 2
+			end
+
+			local Target = SourceOrigin + (cursor - 1) * 2
+
+			if Found ~= Target then
+				node[Found], node[Target] = node[Target], node[Found]
+				node[Found + 1], node[Target + 1] = node[Target + 1], node[Found + 1]
+			end
+		end
 	end
 
 	local function Start()
-		ReadIndex = 0
+		ReadSlot = SourceOrigin
 		IsStable = true
+		PendingCount = 0
 	end
 
 	local function Commit()
-		if not IsStable or ReadIndex ~= ReadCount then
-			Reconcile(ReadIndex)
+		if IsStable and ReadSlot == node[NextSourceSlot] then
+			return
 		end
+
+		if IsStable then
+			DivergeSlot = ReadSlot
+			PendingBase = node[NextSourceSlot]
+			PendingCount = 0
+		end
+
+		Reconcile()
 	end
 
 	return Use, Start, Commit

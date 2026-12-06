@@ -4,41 +4,33 @@ local Graph = require(Modules.Graph)
 local TrackedRead = require(Modules.TrackedRead)
 
 return function(callback : ((value : any) -> any) -> ())
-	local Node = {
-		Rank = 1,
-		IsDirty = false,
-		IsEvaluating = false,
-		IsDestroyed = false,
-		Public = nil,
-		Sources = {},
-		SourceIndex = {},
-	}
-
+	local Node = Graph.CreateNode()
 	local Use, Start, Commit = TrackedRead(Node)
 
 	local function Run()
-		if Node.IsDestroyed or Node.IsEvaluating then
+		if Graph.IsDestroyed(Node) or Graph.IsEvaluating(Node) then
 			return
 		end
 
 		Graph.PushActive(Node)
-		Node.IsEvaluating = true
-		Node.IsDirty = false
+		Graph.SetEvaluating(Node, true)
+		Graph.SetDirty(Node, false)
 		Start()
 
 		callback(Use)
 
 		Graph.PopActive(Node)
-		Node.IsEvaluating = false
 
-		if Node.IsDestroyed then
+		if Graph.IsDestroyed(Node) then
+			Graph.SetEvaluating(Node, false)
 			return
 		end
 
 		Commit()
+		Graph.SetEvaluating(Node, false)
 	end
 
-	Node.Evaluate = Run
+	Graph.SetEvaluate(Node, Run)
 
 	local EffectObject = {
 		Destroy = function()

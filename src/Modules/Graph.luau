@@ -27,6 +27,11 @@
 	previous .Value, and so on. Drive turns that pull into coroutines and
 	resumes them from this loop, so a 500-layer read stays flat.
 
+	A node is one array. Rank, flags, and the evaluate function sit in the
+	header. Each source follows as a (source, backIndex) pair, in the order
+	the callback reads it. backIndex is that node's slot in the source's
+	dependent list, so unsubscribe can swap-remove.
+
 	How to use it
 
 	A state that stores a value calls Graph.Notify(publicObject) after a
@@ -39,25 +44,33 @@
 	OnChanged, Inspect, attributes, and children use Listen.
 
 	A computed is a node, not a Listen callback, because it has its own
-	dependents. Register(publicObject, node) publishes it. use() calls
-	Subscribe(dependency, node) for each state it reads. Reading .Value
-	before the node has run calls Drive(evaluate). After evaluate, Notify
-	only when the result changed.
+	dependents. CreateNode() allocates the array. Register(publicObject, node)
+	publishes it. use() calls Subscribe(dependency, node) for each state it
+	reads. Reading .Value before the node has run calls Drive(evaluate).
+	After evaluate, Notify only when the result changed.
 ]]
 
 local Graph = {}
 
 -- Types
-type Node = {
-	Rank : number,
-	IsDirty : boolean,
-	IsEvaluating : boolean,
-	IsDestroyed : boolean,
-	Public : any,
-	Sources : {[any] : boolean},
-	SourceIndex : {[any] : number},
-	Evaluate : () -> (),
-}
+type Node = {any}
+
+-- Constants
+-- Slots 1 to 4 stay hot: rank, flags, the public object, the evaluate function.
+local RANK = 1
+local FLAGS = 2
+local PUBLIC = 3
+local EVALUATE = 4
+local NSRC = 5 -- First free source slot. Pairs occupy SourceOrigin .. NSRC - 1.
+local SRC1 = 7
+
+local DIRTY = 1
+local EVALUATING = 2
+local DESTROYED = 4
+
+-- TrackedRead walks pairs with these. They do not change after load.
+Graph.SourceOrigin = SRC1
+Graph.NextSourceSlot = NSRC
 
 -- Imports
 local Batch = require(script.Parent.Batch)
@@ -75,7 +88,7 @@ local IsDriving = false
 local Active : {Node} = {}
 
 local function Enqueue(node : Node)
-	local Rank = node.Rank
+	local Rank = node[RANK]
 	local NextTail = (Tail[Rank] or 0) + 1
 	local Bucket = Queue[Rank]
 
@@ -96,51 +109,95 @@ local function Enqueue(node : Node)
 	end
 end
 
--- Swap-remove, so the node that moves keeps a valid SourceIndex.
-local function Detach(source : any, node : Node)
-	local List = Dependents[source]
-	local Index = node.SourceIndex[source]
+local function FindSource(node : Node, source : any) : number?
+	local Limit = node[NSRC]
 
-	node.SourceIndex[source] = nil
-	node.Sources[source] = nil
+	for slot = SRC1, Limit - 1, 2 do
+		if node[slot] == source then
+			return slot
+		end
+	end
 
-	if List == nil or Index == nil then
+	return nil
+end
+
+-- Drops the pair only. The source's dependent list is left alone.
+local function ForgetPair(node : Node, source : any)
+	local Slot = FindSource(node, source)
+
+	if Slot == nil then
 		return
 	end
 
-	local LastIndex = #List
-	local Last = List[LastIndex]
+	local LastSlot = node[NSRC] - 2
 
-	if Index ~= LastIndex and Last ~= nil then
-		List[Index] = Last
-		Last.SourceIndex[source] = Index
+	if Slot ~= LastSlot then
+		node[Slot] = node[LastSlot]
+		node[Slot + 1] = node[LastSlot + 1]
 	end
 
-	List[LastIndex] = nil
+	node[LastSlot] = nil
+	node[LastSlot + 1] = nil
+	node[NSRC] = LastSlot
+end
 
-	if LastIndex == 1 then
-		Dependents[source] = nil
+-- Swap-remove, so the node that moves keeps a valid back index.
+local function Detach(source : any, node : Node)
+	local Slot = FindSource(node, source)
+
+	if Slot == nil then
+		return
 	end
+
+	local Back = node[Slot + 1]
+	local List = Dependents[source]
+
+	if List ~= nil and Back ~= nil then
+		local LastIndex = #List
+		local Last = List[LastIndex]
+
+		if Back ~= LastIndex and Last ~= nil then
+			List[Back] = Last
+
+			local LastSlot = FindSource(Last, source)
+
+			if LastSlot ~= nil then
+				Last[LastSlot + 1] = Back
+			end
+		end
+
+		List[LastIndex] = nil
+
+		if LastIndex == 1 then
+			Dependents[source] = nil
+		end
+	end
+
+	ForgetPair(node, source)
 end
 
 -- Rank only goes up. A dirty node is requeued, and its readers rise with it.
 local function SetRank(node : Node, rank : number, stack : {[Node] : boolean})
-	if node.IsDestroyed or node.Rank >= rank or stack[node] then
+	local Flags = node[FLAGS]
+
+	if bit32.band(Flags, DESTROYED) ~= 0 or node[RANK] >= rank or stack[node] then
 		return
 	end
 
 	stack[node] = true
-	node.Rank = rank
+	node[RANK] = rank
 
-	if node.Public ~= nil then
-		Ranks[node.Public] = rank
+	local Public = node[PUBLIC]
+
+	if Public ~= nil then
+		Ranks[Public] = rank
 	end
 
-	if node.IsDirty and not node.IsEvaluating then
+	if bit32.band(Flags, DIRTY) ~= 0 and bit32.band(Flags, EVALUATING) == 0 then
 		Enqueue(node)
 	end
 
-	local List = if node.Public ~= nil then Dependents[node.Public] else nil
+	local List = if Public ~= nil then Dependents[Public] else nil
 
 	if List ~= nil then
 		local NextRank = rank + 1
@@ -155,7 +212,9 @@ end
 
 local function ResetActive()
 	for index = #Active, 1, -1 do
-		Active[index].IsEvaluating = false
+		local Node = Active[index]
+
+		Node[FLAGS] = bit32.band(Node[FLAGS], bit32.bnot(EVALUATING))
 		Active[index] = nil
 	end
 end
@@ -246,9 +305,14 @@ function Graph.Flush()
 				Bucket[Index] = nil
 				Index += 1
 
-				if QueuedNode ~= nil and QueuedNode.IsDirty and not QueuedNode.IsDestroyed and QueuedNode.Rank == rank then
-					QueuedNode.IsDirty = false
-					QueuedNode.Evaluate()
+				if
+					QueuedNode ~= nil
+					and bit32.band(QueuedNode[FLAGS], DIRTY) ~= 0
+					and bit32.band(QueuedNode[FLAGS], DESTROYED) == 0
+					and QueuedNode[RANK] == rank
+				then
+					QueuedNode[FLAGS] = bit32.band(QueuedNode[FLAGS], bit32.bnot(DIRTY))
+					QueuedNode[EVALUATE]()
 				end
 
 				TailIndex = Tail[rank] or 0
@@ -263,11 +327,13 @@ end
 
 -- A computed can wait. An effect or listener cannot: it has no public object.
 local function ShouldDefer(node : Node) : boolean
-	if node.Public == nil then
+	local Public = node[PUBLIC]
+
+	if Public == nil then
 		return false
 	end
 
-	local List = Dependents[node.Public]
+	local List = Dependents[Public]
 
 	if List == nil then
 		return true
@@ -275,13 +341,14 @@ local function ShouldDefer(node : Node) : boolean
 
 	for index = 1, #List do
 		local Dependent = List[index]
+		local Flags = Dependent[FLAGS]
 
-		if Dependent.IsDestroyed then
+		if bit32.band(Flags, DESTROYED) ~= 0 then
 			continue
 		end
 
 		-- A listener is still clean, or a computed has not been marked yet.
-		if Dependent.Public == nil or not Dependent.IsDirty then
+		if Dependent[PUBLIC] == nil or bit32.band(Flags, DIRTY) == 0 then
 			return false
 		end
 	end
@@ -299,13 +366,57 @@ local function Queue(node : Node)
 	Graph.Flush()
 end
 
+function Graph.CreateNode() : Node
+	local Node : Node = {}
+
+	Node[RANK] = 1
+	Node[FLAGS] = 0
+	Node[NSRC] = SRC1
+
+	return Node
+end
+
+function Graph.SetEvaluate(node : Node, evaluate : () -> ())
+	node[EVALUATE] = evaluate
+end
+
+function Graph.IsDestroyed(node : Node) : boolean
+	return bit32.band(node[FLAGS], DESTROYED) ~= 0
+end
+
+function Graph.IsEvaluating(node : Node) : boolean
+	return bit32.band(node[FLAGS], EVALUATING) ~= 0
+end
+
+function Graph.IsDirty(node : Node) : boolean
+	return bit32.band(node[FLAGS], DIRTY) ~= 0
+end
+
+function Graph.SetEvaluating(node : Node, isEvaluating : boolean)
+	if isEvaluating then
+		node[FLAGS] = bit32.bor(node[FLAGS], EVALUATING)
+	else
+		node[FLAGS] = bit32.band(node[FLAGS], bit32.bnot(EVALUATING))
+	end
+end
+
+function Graph.SetDirty(node : Node, isDirty : boolean)
+	if isDirty then
+		node[FLAGS] = bit32.bor(node[FLAGS], DIRTY)
+	else
+		node[FLAGS] = bit32.band(node[FLAGS], bit32.bnot(DIRTY))
+	end
+end
+
 -- Queues the node once. Flush waits while Notify, Flush, or a batch is open.
 function Graph.MarkDirty(node : Node)
-	if node.IsDestroyed or node.IsEvaluating or node.IsDirty then
+	local Flags = node[FLAGS]
+
+	if bit32.band(Flags, DESTROYED + EVALUATING + DIRTY) ~= 0 then
 		return
 	end
 
-	node.IsDirty = true
+	node[FLAGS] = bit32.bor(Flags, DIRTY)
 
 	if ShouldDefer(node) then
 		return
@@ -346,13 +457,13 @@ function Graph.Notify(source : any)
 end
 
 function Graph.Register(public : any, node : Node)
-	node.Public = public
-	Ranks[public] = node.Rank
+	node[PUBLIC] = public
+	Ranks[public] = node[RANK]
 end
 
 -- Links the read, and lifts this node to one rank above the source.
 function Graph.Subscribe(source : any, node : Node)
-	if node.Sources[source] then
+	if FindSource(node, source) ~= nil then
 		return
 	end
 
@@ -364,14 +475,16 @@ function Graph.Subscribe(source : any, node : Node)
 	end
 
 	local Index = #List + 1
+	local Slot = node[NSRC]
 
 	List[Index] = node
-	node.Sources[source] = true
-	node.SourceIndex[source] = Index
+	node[Slot] = source
+	node[Slot + 1] = Index
+	node[NSRC] = Slot + 2
 
 	local SourceRank = Ranks[source] or 0
 
-	if node.Rank < SourceRank + 1 then
+	if node[RANK] < SourceRank + 1 then
 		SetRank(node, SourceRank + 1, {})
 	end
 
@@ -379,44 +492,40 @@ function Graph.Subscribe(source : any, node : Node)
 	if typeof(source) == "table" then
 		local SourceNode = rawget(source, "__SEAM_NODE")
 
-		if SourceNode ~= nil and SourceNode.IsDirty and not SourceNode.IsEvaluating and not ShouldDefer(SourceNode) then
+		if
+			SourceNode ~= nil
+			and bit32.band(SourceNode[FLAGS], DIRTY) ~= 0
+			and bit32.band(SourceNode[FLAGS], EVALUATING) == 0
+			and not ShouldDefer(SourceNode)
+		then
 			Queue(SourceNode)
 		end
 	end
 end
 
 function Graph.Unsubscribe(source : any, node : Node)
-	if node.Sources[source] ~= true then
-		return
-	end
-
 	Detach(source, node)
 end
 
 -- An effect on the same queue. It has no public object, so nothing reads it.
 function Graph.Listen(source : any, callback : () -> ())
-	local Listener = {
-		Rank = 1,
-		IsDirty = false,
-		IsEvaluating = false,
-		IsDestroyed = false,
-		Public = nil,
-		Sources = {},
-		SourceIndex = {},
-	}
+	local Listener = Graph.CreateNode()
 
-	function Listener.Evaluate()
-		if Listener.IsDestroyed or Listener.IsEvaluating then
+	local function Evaluate()
+		local Flags = Listener[FLAGS]
+
+		if bit32.band(Flags, DESTROYED) ~= 0 or bit32.band(Flags, EVALUATING) ~= 0 then
 			return
 		end
 
 		-- A write inside the callback notifies this node. MarkDirty skips a node
 		-- that is evaluating, so the flush does not run the same listener again.
-		Listener.IsEvaluating = true
+		Listener[FLAGS] = bit32.bor(Flags, EVALUATING)
 		callback()
-		Listener.IsEvaluating = false
+		Listener[FLAGS] = bit32.band(Listener[FLAGS], bit32.bnot(EVALUATING))
 	end
 
+	Graph.SetEvaluate(Listener, Evaluate)
 	Graph.Subscribe(source, Listener)
 
 	local Connection = {
@@ -429,7 +538,7 @@ function Graph.Listen(source : any, callback : () -> ())
 		end
 
 		self.Connected = false
-		Listener.IsDestroyed = true
+		Listener[FLAGS] = bit32.bor(Listener[FLAGS], DESTROYED)
 		Graph.Unsubscribe(source, Listener)
 	end
 
@@ -438,19 +547,22 @@ end
 
 -- Unlinks this node from its sources and its readers. Readers stay alive.
 function Graph.DestroyNode(node : Node)
-	node.IsDestroyed = true
+	node[FLAGS] = bit32.bor(node[FLAGS], DESTROYED)
 
 	local Stale = {}
+	local StaleCount = 0
+	local Limit = node[NSRC]
 
-	for source in node.Sources do
-		table.insert(Stale, source)
+	for slot = SRC1, Limit - 1, 2 do
+		StaleCount += 1
+		Stale[StaleCount] = node[slot]
 	end
 
-	for _, source in Stale do
-		Detach(source, node)
+	for index = 1, StaleCount do
+		Detach(Stale[index], node)
 	end
 
-	local Public = node.Public
+	local Public = node[PUBLIC]
 
 	if Public == nil then
 		return
@@ -460,10 +572,7 @@ function Graph.DestroyNode(node : Node)
 
 	if List ~= nil then
 		for index = 1, #List do
-			local Dependent = List[index]
-
-			Dependent.Sources[Public] = nil
-			Dependent.SourceIndex[Public] = nil
+			ForgetPair(List[index], Public)
 		end
 	end
 

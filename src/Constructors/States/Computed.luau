@@ -74,27 +74,17 @@ return function(callback : ((value : any) -> any) -> any?)
 	local CurrentValue = nil
 	local IsInitialized = false
 	local ActiveComputation : any
-
-	local Node = {
-		Rank = 1,
-		IsDirty = false,
-		IsEvaluating = false,
-		IsDestroyed = false,
-		Public = nil,
-		Sources = {},
-		SourceIndex = {},
-	}
-
+	local Node = Graph.CreateNode()
 	local Use, Start, Commit = TrackedRead(Node)
 
 	local function Run()
-		if Node.IsDestroyed or Node.IsEvaluating then
+		if Graph.IsDestroyed(Node) or Graph.IsEvaluating(Node) then
 			return
 		end
 
 		Graph.PushActive(Node)
-		Node.IsEvaluating = true
-		Node.IsDirty = false
+		Graph.SetEvaluating(Node, true)
+		Graph.SetDirty(Node, false)
 		Start()
 
 		local Previous = CurrentValue
@@ -102,15 +92,18 @@ return function(callback : ((value : any) -> any) -> any?)
 		local Result = callback(Use)
 
 		Graph.PopActive(Node)
-		Node.IsEvaluating = false
 		CurrentValue = Result
 		IsInitialized = true
 
-		if Node.IsDestroyed then
+		if Graph.IsDestroyed(Node) then
+			Graph.SetEvaluating(Node, false)
 			return
 		end
 
+		-- Stay evaluating through Commit. Subscribe can flush, and this run
+		-- already read the values it is linking.
 		Commit()
+		Graph.SetEvaluating(Node, false)
 
 		if IsFirstRun or not IsValueChanged(Previous, CurrentValue) then
 			return
@@ -120,18 +113,18 @@ return function(callback : ((value : any) -> any) -> any?)
 	end
 
 	local function Ensure() : any
-		if Node.IsDestroyed or Node.IsEvaluating then
+		if Graph.IsDestroyed(Node) or Graph.IsEvaluating(Node) then
 			return CurrentValue
 		end
 
-		if not IsInitialized or Node.IsDirty then
+		if not IsInitialized or Graph.IsDirty(Node) then
 			Graph.Drive(Run)
 		end
 
 		return CurrentValue
 	end
 
-	Node.Evaluate = Run
+	Graph.SetEvaluate(Node, Run)
 
 	ActiveComputation = setmetatable({
 		__SEAM_STATE = true,
