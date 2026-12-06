@@ -1,14 +1,3 @@
---[[
-	One frame connection drives every moving Spring and Tween.
-
-	Each animated state used to hold its own PreRender connection, so fifty
-	moving states meant fifty engine-to-Luau calls and fifty graph flushes a
-	frame. Here the steps run back to back inside one batch, so the frame
-	flushes the graph once. A step returns true once it has settled, which
-	removes it until the state wakes it again. The connection only exists
-	while something is moving.
-]]
-
 local AnimationScheduler = {}
 
 -- Types
