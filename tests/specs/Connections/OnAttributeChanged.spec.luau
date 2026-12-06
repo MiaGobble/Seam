@@ -12,7 +12,7 @@ return function(context)
 			local folder = Instance.new("Folder")
 			local seen = {}
 			local binding = OnAttributeChanged("Role")
-			binding(folder, function()
+			binding:Bind(folder, function()
 				table.insert(seen, folder:GetAttribute("Role"))
 			end)
 
@@ -29,10 +29,10 @@ return function(context)
 			local seen = {}
 			local binding = OnAttributeChanged("Role")
 
-			binding(folder, function()
+			binding:Bind(folder, function()
 				table.insert(seen, "first")
 			end)
-			binding(folder, function()
+			binding:Bind(folder, function()
 				table.insert(seen, "second")
 			end)
 

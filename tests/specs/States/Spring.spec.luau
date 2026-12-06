@@ -7,6 +7,7 @@ return function(context)
 
 	local Spring = Seam.Spring
 	local Value = Seam.Value
+	local OnChanged = Seam.OnChanged
 
 	describe("Spring", function()
 		it("starts at the initial value and moves toward a new target", function()
@@ -25,7 +26,7 @@ return function(context)
 			expect(spring.Value < 10).toBe(true)
 
 			local fires = 0
-			spring.Changed:Connect(function(propertyName)
+			OnChanged(spring, function(propertyName)
 				fires += 1
 				expect(propertyName).toBe("Value")
 			end)
@@ -82,6 +83,37 @@ return function(context)
 
 			spring:Destroy()
 			goal:Destroy()
+		end)
+
+		it("sleeps until its target moves", function()
+			local reads = 0
+			local speed = setmetatable({ __SEAM_STATE = true }, {
+				__index = function(_, key)
+					if key == "Value" then
+						reads += 1
+						return 10
+					end
+
+					return nil
+				end,
+			})
+			local spring = Spring(0, speed, 1)
+
+			context.step(0)
+			spring.Target = 0
+			context.step(0)
+			expect(reads).toBe(0)
+
+			spring.Target = 10
+			context.advance(5)
+			context.step(0)
+			expect(spring.Value).toBeCloseTo(10)
+
+			local settledReads = reads
+			context.step(0)
+			expect(reads).toBe(settledReads)
+
+			spring:Destroy()
 		end)
 	end)
 end

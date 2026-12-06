@@ -7,6 +7,7 @@ return function(context)
 
 	local Tween = Seam.Tween
 	local Value = Seam.Value
+	local OnChanged = Seam.OnChanged
 
 	local function linear(time)
 		return {
@@ -28,7 +29,7 @@ return function(context)
 			expect(tween.Value).toBeCloseTo(2.5)
 
 			local fires = 0
-			tween.Changed:Connect(function()
+			OnChanged(tween, function()
 				fires += 1
 			end)
 
@@ -74,6 +75,59 @@ return function(context)
 
 			tween:Destroy()
 			goal:Destroy()
+		end)
+
+		it("sleeps until its target changes and ignores a target it already has", function()
+			local reads = 0
+			local info = setmetatable({}, {
+				__index = function(_, key)
+					if key == "Time" then
+						reads += 1
+						return 1
+					elseif key == "EasingStyle" then
+						return Enum.EasingStyle.Linear
+					elseif key == "EasingDirection" then
+						return Enum.EasingDirection.Out
+					end
+
+					return nil
+				end,
+			})
+			local goal = Value(0)
+			local tween = Tween(goal, info)
+
+			context.step(0)
+			tween.Target = 0
+			context.step(0)
+			expect(reads).toBe(0)
+
+			goal.Value = 10
+			context.advance(1)
+			context.step(0)
+			expect(tween.Value).toBeCloseTo(10)
+
+			local settledReads = reads
+			context.step(0)
+			expect(reads).toBe(settledReads)
+
+			tween:Destroy()
+			goal:Destroy()
+		end)
+
+		it("snaps at once when the duration is zero", function()
+			local tween = Tween(0, linear(0))
+			tween.Target = 5
+			expect(tween.Value).toBe(5)
+			tween:Destroy()
+		end)
+
+		it("snaps values that cannot be interpolated", function()
+			local tween = Tween("Closed", linear(1))
+			tween.Target = "Open"
+			expect(tween.Value).toBe("Open")
+			context.step(0)
+			expect(tween.Value).toBe("Open")
+			tween:Destroy()
 		end)
 	end)
 end

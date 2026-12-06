@@ -5,6 +5,7 @@ return function(context)
 	local Seam = context.Seam
 
 	local Resource = Seam.Resource
+	local OnChanged = Seam.OnChanged
 
 	describe("Resource", function()
 		it("resolves a synchronous loader as Ready", function()
@@ -20,7 +21,7 @@ return function(context)
 			expect(loads).toBe(1)
 
 			local fires = 0
-			resource.Changed:Connect(function()
+			OnChanged(resource, function()
 				fires += 1
 			end)
 			resource:Refresh()

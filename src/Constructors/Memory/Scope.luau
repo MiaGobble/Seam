@@ -1,24 +1,15 @@
-local Scope = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Bucket = require(Modules.Bucket)
 local Symbol = require(Modules.Symbol)
+local ConstructorMetadata = require(Modules.ConstructorMetadata)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 
--- Variables
-local ScopeCompiled : Types.ScopeConstructor
-
-Scope.__SEAM_OBJECT = Symbol.new("Scope")
-Scope.__SEAM_CAN_BE_SCOPED = true
-
-function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[string] : any})
+local function CreateScope(scopedObjects : {[string] : any})
 	-- Scopes have been a headache to get working, since I'm a dumdum
 
 	local IsDestroyed = false
-	local ScopeInstance : Types.ObjectCompiled
+	local Wrappers : {[string] : (...any) -> ...any} = {}
 
 	if not scopedObjects then
 		scopedObjects = {}
@@ -26,34 +17,35 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 
 	scopedObjects = table.clone(scopedObjects)
 
-	local ScopeObject : Types.ObjectDecompiled = {
+	local ScopeInstance = {
 		__SEAM_OBJECT = Symbol.new("Scope"),
 	}
 
-	function ScopeObject.InnerScope(self : Types.ObjectCompiled, newScopedObjects : {[string] : any}?)
+	function ScopeInstance.InnerScope(self : any, newScopedObjects : {[string] : any}?)
 		if IsDestroyed then
 			warn(`Attempted to create inner scope but scope is already destroyed: {CreateDeepTraceback()}`)
 			return
 		end
 
-		-- Default to a blank table
-		if newScopedObjects == nil then
-			newScopedObjects = {}
+		local MergedScopedObjects = self.ScopedObjects
+
+		-- CreateScope clones what it receives, so only a caller-provided table needs merging here
+		if newScopedObjects ~= nil then
+			MergedScopedObjects = newScopedObjects
+
+			for index, object in self.ScopedObjects do
+				MergedScopedObjects[index] = object
+			end
 		end
 
-		-- Take the current scoped objects and copy them to the new table
-		for index, object in self.ScopedObjects do
-			newScopedObjects[index] = object
-		end
-
-		local NewScope = ScopeCompiled(newScopedObjects) -- Make a new scope
+		local NewScope = CreateScope(MergedScopedObjects)
 		NewScope.ParentScope = self
 		self.Bucket:Add(NewScope) -- Add the new sub-scope to the parent bucket
 
 		return NewScope
 	end
 
-	function ScopeObject.AddObject<T>(self : Types.ObjectCompiled, object : T)
+	function ScopeInstance.AddObject<T>(self : any, object : T)
 		if IsDestroyed then
 			warn(`Attempted to add object to scope but scope is already destroyed: {CreateDeepTraceback()}`)
 			return
@@ -62,7 +54,7 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 		return self.Bucket:Add(object)
 	end
 
-	function ScopeObject.RemoveObject(self : Types.ObjectCompiled, object : any)
+	function ScopeInstance.RemoveObject(self : any, object : any)
 		if IsDestroyed then
 			warn(`Attempted to remove object from scope but scope is already destroyed: {CreateDeepTraceback()}`)
 			return
@@ -71,7 +63,7 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 		self.Bucket:Remove(object)
 	end
 
-	function ScopeObject.CleanInnerScopes(self : Types.ObjectCompiled)
+	function ScopeInstance.CleanInnerScopes(self : any)
 		if IsDestroyed then
 			warn(`Attempted to clean inner scopes but scope is already destroyed: {CreateDeepTraceback()}`)
 			return
@@ -85,7 +77,7 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 		end
 	end
 
-	function ScopeObject.Destroy(self : Types.ObjectCompiled)
+	function ScopeInstance.Destroy(self : any)
 		if IsDestroyed then
 			warn(`Attempted to destroy scope but scope is already destroyed: {CreateDeepTraceback()}`)
 			return
@@ -109,7 +101,8 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 		end
 	end
 
-	function ScopeObject.__INDEX(self : Types.ObjectCompiled, key : string)
+	setmetatable(ScopeInstance, {
+		__index = function(self : any, key : string)
 		if IsDestroyed then
 			warn(`Attempted to index a scope with {key} but scope is already destroyed: {CreateDeepTraceback()}`)
 			return
@@ -120,6 +113,13 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 			return
 		end
 
+		-- Every scope:Value(...) call indexes the scope, so each wrapper is built once and reused
+		local CachedWrapper = Wrappers[key]
+
+		if CachedWrapper ~= nil then
+			return CachedWrapper
+		end
+
 		local Object = scopedObjects[key]
 
 		if Object == nil then
@@ -127,18 +127,16 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 			return nil
 		end
 
-		if typeof(Object) ~= "function" and (typeof(Object) ~= "table" or not Object.__SEAM_CAN_BE_SCOPED) then
-			if Object.__SEAM_OBJECT or Object.__SEAM_INDEX then
-				-- If something from seam has __SEAM_CAN_BE_SCOPED (meaning it can't be scoped) as false,
-				-- then we should error what specifically the user tried to use
-				error(`{tostring(Object.__SEAM_OBJECT or Object.__SEAM_INDEX)} is not a valid scopable Seam object`)
-			else
-				-- Idk just error
+		local CanBeScoped = ConstructorMetadata.GetCanBeScoped(Object)
+		if typeof(Object) == "function" then
+			if CanBeScoped ~= nil and CanBeScoped ~= true then
 				error("Object is not a valid scopable Seam object")
 			end
+		elseif typeof(Object) ~= "table" or CanBeScoped ~= true then
+			error("Object is not a valid scopable Seam object")
 		end
 
-		return function(_, ...)
+		local function Wrapper(_, ...)
 			if not self.Bucket then -- If the bucket instance doesn't exist, the scope is likely destroyed
 				warn(`Attempted to use something in scope ({key}) but scope is already destroyed: {CreateDeepTraceback()}`)
 				return
@@ -149,10 +147,19 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 			local Tuple = nil
 
 			if typeof(Object) == "function" then
-				-- If it's a non-Seam function, let's pass the scope as the first parameter,
-				-- then pass in everything else
-				Tuple = {Object(self, ...)}
-			elseif Object.__SEAM_OBJECT and tostring(Object.__SEAM_OBJECT) == "New" then
+				if key == "New" then
+					local Args = {...}
+					table.insert(Args, self)
+					Tuple = {Object(unpack(Args))}
+				elseif CanBeScoped ~= nil then
+					-- Seam constructors are plain functions.
+					Tuple = {Object(...)}
+				else
+					-- If it's a non-Seam function, let's pass the scope as the first parameter,
+					-- then pass in everything else
+					Tuple = {Object(self, ...)}
+				end
+			elseif key == "New" then
 				-- For New specifically, we want to actually put scope at the end. In the
 				-- future, if seam requires scopes, this will change
 				local Args = {...}
@@ -176,9 +183,13 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 			-- Unpack the tuple and return it ALLLLLLLL
 			return unpack(Tuple)
 		end
-	end
 
-	ScopeInstance = Compiler.CompileObject(ScopeObject)
+		Wrappers[key] = Wrapper
+
+		return Wrapper
+		end,
+	})
+
 	ScopeInstance.ScopedObjects = scopedObjects
 	ScopeInstance.Bucket = Bucket.new()
 	ScopeInstance.ParentScope = nil
@@ -186,6 +197,4 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 	return ScopeInstance
 end
 
-ScopeCompiled = Compiler.CompileConstructor(Scope) :: Types.ScopeConstructor
-
-return ScopeCompiled
+return CreateScope

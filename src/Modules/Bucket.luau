@@ -16,9 +16,18 @@ local TABLE_CLEANUP_METHODS = {
 	"Cancel",
 }
 
-local CLEANUP_METHOD_NAMES = {
-	["Instance"] = "Destroy",
-	["RBXScriptConnection"] = "Disconnect",
+local function DestroyInstance(instance : Instance)
+	instance:Destroy()
+end
+
+local function DisconnectConnection(connection : RBXScriptConnection)
+	connection:Disconnect()
+end
+
+-- Shared callbacks, so adding an instance does not read its Destroy method through the engine.
+local ENGINE_CLEANUP_CALLBACKS = {
+	["Instance"] = DestroyInstance,
+	["RBXScriptConnection"] = DisconnectConnection,
 }
 
 local function GetMatchingCleanupCallback(object : any, cleanupMethodName : string?) : ((() -> (nil)) | ((any) -> (nil)))
@@ -33,8 +42,10 @@ local function GetMatchingCleanupCallback(object : any, cleanupMethodName : stri
 		end
 	end
 
-	if CLEANUP_METHOD_NAMES[ThisType] then
-		return object[CLEANUP_METHOD_NAMES[ThisType]] :: (any) -> nil
+	local EngineCleanup = ENGINE_CLEANUP_CALLBACKS[ThisType]
+
+	if EngineCleanup then
+		return EngineCleanup :: (any) -> nil
 	end
 
 	if ThisType == "table" then
@@ -157,11 +168,21 @@ function Bucket.Destroy(self : Bucket)
 	self.IsCleaning = true
 
 	for object : any, cleanupCallback : (any) -> nil in self.CleanupQueue do
-		task.spawn(cleanupCallback, object)
+		-- Engine cleanups never yield, so they run in place instead of costing a thread each.
+		if cleanupCallback == DestroyInstance or cleanupCallback == DisconnectConnection then
+			local IsSuccess, ErrorMessage = pcall(cleanupCallback, object)
+
+			if not IsSuccess then
+				task.spawn(error, ErrorMessage, 0)
+			end
+		else
+			task.spawn(cleanupCallback, object)
+		end
+
 		self.CleanupQueue[object] = nil
 	end
 
-	table.clear(self)
+	table.clear(self :: any)
 end
 
 return Bucket

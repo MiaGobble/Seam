@@ -1,149 +1,194 @@
-local Value = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
 local IsValueChanged = require(Modules.IsValueChanged)
 local Symbol = require(Modules.Symbol)
 
-Value.__SEAM_INDEX = Symbol.new("Value")
-Value.__SEAM_CAN_BE_SCOPED = true
+-- Constants
+const VALUE_SYMBOL = Symbol.new("Value")
 
-function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
-	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
-	local AttachedSignal = Signal.new()
-	local IsLocked = false
-	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
-	local ActiveValue : Types.ObjectCompiled
+-- Variables
+const ValueMethods = {}
 
-	if ValueType == "table" then
-		-- Seam values clone tables before using them
-		thisValue = table.clone(thisValue)
+local function CloneTableToPath(root : any, path : {any}?)
+	if typeof(root) ~= "table" then
+		error("TableInsert, TableRemove, and TableSet can only be used when Value is a table")
 	end
 
-	local function CloneTableToPath(path : {any}?)
-		if typeof(thisValue) ~= "table" then
-			error("TableInsert, TableRemove, and TableSet can only be used when Value is a table")
-		end
+	local SafePath = if path ~= nil then path else {}
 
-		local SafePath = if path ~= nil then path else {}
-
-		if typeof(SafePath) ~= "table" then
-			error("Path must be a table of keys")
-		end
-
-		local OldRoot = thisValue
-		local NewRoot = table.clone(OldRoot)
-		local OldCursor = OldRoot
-		local NewCursor = NewRoot
-
-		for _, thisKey in SafePath do
-			local OldNext = OldCursor[thisKey]
-
-			if typeof(OldNext) ~= "table" then
-				error("Path points to a non-table value")
-			end
-
-			local NewNext = table.clone(OldNext)
-			NewCursor[thisKey] = NewNext
-			OldCursor = OldNext
-			NewCursor = NewNext
-		end
-
-		return NewRoot, NewCursor
+	if typeof(SafePath) ~= "table" then
+		error("Path must be a table of keys")
 	end
 
-	local function CloneTableToParentPath(path : {any})
-		if typeof(thisValue) ~= "table" then
-			error("TableSet with a path can only be used when Value is a table")
+	local OldRoot = root
+	local NewRoot = table.clone(OldRoot)
+	local OldCursor = OldRoot
+	local NewCursor = NewRoot
+
+	for _, key in SafePath do
+		local OldNext = OldCursor[key]
+
+		if typeof(OldNext) ~= "table" then
+			error("Path points to a non-table value")
 		end
 
-		if #path == 0 then
-			error("Path must contain at least one key")
-		end
-
-		local OldRoot = thisValue
-		local NewRoot = table.clone(OldRoot)
-		local OldCursor = OldRoot
-		local NewCursor = NewRoot
-
-		for thisIndex = 1, #path - 1 do
-			local ThisKey = path[thisIndex]
-			local OldNext = OldCursor[ThisKey]
-
-			if typeof(OldNext) ~= "table" then
-				error("Path points to a non-table value")
-			end
-
-			local NewNext = table.clone(OldNext)
-			NewCursor[ThisKey] = NewNext
-			OldCursor = OldNext
-			NewCursor = NewNext
-		end
-
-		return NewRoot, OldCursor, NewCursor, path[#path]
+		local NewNext = table.clone(OldNext)
+		NewCursor[key] = NewNext
+		OldCursor = OldNext
+		NewCursor = NewNext
 	end
 
-	--[[
-		local This = Value(...)
-		This.Value = x OR x = This.Value
-		This.Changed -> As rbxscriptsignal
-	--]]
+	return NewRoot, NewCursor
+end
 
-	local ValueObject : Types.ObjectDecompiled = {
-		__SEAM_OBJECT = Symbol.new("Value"),
-		Changed = ChangedSignal,
-		AttachedToInstance = AttachedSignal,
-	}
+local function CloneTableToParentPath(root : any, path : {any})
+	if typeof(root) ~= "table" then
+		error("TableSet with a path can only be used when Value is a table")
+	end
 
-	function ValueObject.Destroy()
+	if #path == 0 then
+		error("Path must contain at least one key")
+	end
+
+	local OldRoot = root
+	local NewRoot = table.clone(OldRoot)
+	local OldCursor = OldRoot
+	local NewCursor = NewRoot
+
+	for index = 1, #path - 1 do
+		local Key = path[index]
+		local OldNext = OldCursor[Key]
+
+		if typeof(OldNext) ~= "table" then
+			error("Path points to a non-table value")
+		end
+
+		local NewNext = table.clone(OldNext)
+		NewCursor[Key] = NewNext
+		OldCursor = OldNext
+		NewCursor = NewNext
+	end
+
+	return NewRoot, OldCursor, NewCursor, path[#path]
+end
+
+local function EnsureBucket(self)
+	local BucketInstance = self.__SEAM_BUCKET
+
+	if BucketInstance == nil then
+		BucketInstance = Bucket.new()
+		rawset(self, "__SEAM_BUCKET", BucketInstance)
+	end
+
+	return BucketInstance
+end
+
+local function EnsureAttached(self)
+	local AttachedSignal = self.__SEAM_ATTACHED
+
+	if AttachedSignal == nil then
+		AttachedSignal = Signal.new()
+		rawset(self, "__SEAM_ATTACHED", AttachedSignal)
+	end
+
+	return AttachedSignal
+end
+
+function ValueMethods:Destroy()
+	local BucketInstance = self.__SEAM_BUCKET
+
+	if BucketInstance ~= nil then
 		BucketInstance:Destroy()
 	end
+end
 
-	function ValueObject.TableInsert(_ : Types.ObjectCompiled, insertedValue : any, path : {any}?)
-		local NewRoot, TargetTable = CloneTableToPath(path)
+function ValueMethods:TableInsert(insertedValue : any, path : {any}?)
+	local NewRoot, TargetTable = CloneTableToPath(self.__SEAM_VALUE, path)
 
-		table.insert(TargetTable, insertedValue)
+	table.insert(TargetTable, insertedValue)
+	self.Value = NewRoot
+end
 
-		ActiveValue.Value = NewRoot
+function ValueMethods:TableRemove(removedValueIndex : number, path : {any}?)
+	if typeof(removedValueIndex) ~= "number" then
+		error("RemovedValueIndex must be a number")
 	end
 
-	function ValueObject.TableRemove(_ : Types.ObjectCompiled, removedValueIndex : number, path : {any}?)
-		if typeof(removedValueIndex) ~= "number" then
-			error("RemovedValueIndex must be a number")
-		end
+	local NewRoot, TargetTable = CloneTableToPath(self.__SEAM_VALUE, path)
 
-		local NewRoot, TargetTable = CloneTableToPath(path)
+	table.remove(TargetTable, removedValueIndex)
+	self.Value = NewRoot
+end
 
-		table.remove(TargetTable, removedValueIndex)
+function ValueMethods:TableSet(newTargetValue : any, path : {any}?)
+	local SafePath = if path ~= nil then path else {}
 
-		ActiveValue.Value = NewRoot
+	if typeof(SafePath) ~= "table" then
+		error("Path must be a table of keys")
 	end
 
-	function ValueObject.TableSet(_ : Types.ObjectCompiled, newTargetValue : any, path : {any}?)
-		local SafePath = if path ~= nil then path else {}
+	if #SafePath == 0 then
+		self.Value = newTargetValue
+		return
+	end
 
-		if typeof(SafePath) ~= "table" then
-			error("Path must be a table of keys")
+	local NewRoot, _, NewParent, LastKey = CloneTableToParentPath(self.__SEAM_VALUE, SafePath)
+	NewParent[LastKey] = newTargetValue
+	self.Value = NewRoot
+end
+
+const ValueMetatable = {
+	__index = function(self, index)
+		if index == "Value" then
+			return self.__SEAM_VALUE
+		elseif index == "AttachedToInstance" then
+			return EnsureAttached(self)
 		end
 
-		if #SafePath == 0 then
-			ActiveValue.Value = newTargetValue
+		return ValueMethods[index]
+	end,
+
+	__newindex = function(self, index, newValue)
+		if index == "Value" then
+			if self.__SEAM_LOCKED then
+				error("Attempt to modify value when locked.")
+			end
+
+			local ValueType = self.__SEAM_TYPE
+
+			if ValueType ~= nil then
+				if newValue ~= nil and typeof(newValue) ~= ValueType then
+					error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
+				end
+			elseif newValue ~= nil then
+				rawset(self, "__SEAM_TYPE", typeof(newValue))
+			end
+
+			if not IsValueChanged(self.__SEAM_VALUE, newValue) then
+				return
+			end
+
+			rawset(self, "__SEAM_VALUE", newValue)
+			Graph.Notify(self)
 			return
+		elseif index == "__LOCKED" then
+			if newValue == true then
+				self.__SEAM_LOCKED = true
+				self:Destroy()
+				return
+			end
+
+			error("Can not unlock values.")
+		else
+			error("Ran into an unexpected error")
 		end
+	end,
 
-		local NewRoot, _, NewParent, LastKey = CloneTableToParentPath(SafePath)
-		NewParent[LastKey] = newTargetValue
-		ActiveValue.Value = NewRoot
-	end
-
-	function ValueObject.__CALLBACK(_ : Types.ObjectCompiled, object : any, index : string)
+	__call = function(self, object, index)
 		if not object then
 			return
 		end
@@ -152,74 +197,46 @@ function Value.__CALLBACK(_ : Types.ConstructorCompiled, thisValue : any)
 			return
 		end
 
-		if typeof(thisValue) == "table" and thisValue ~= nil then
-			object[index] = table.clone(thisValue)
-		else
-			object[index] = thisValue
-		end
-
-		AttachedSignal:Fire(object)
-
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
+		-- The binding writes the current value as it attaches, so there is no separate first write here.
+		EnsureBucket(self):Add(StateManager.AttachStateToObject(object, {
 			Value = function()
-				if typeof(thisValue) == "table" and thisValue ~= nil then
-					return table.clone(thisValue)
-				else
-					return thisValue
+				local StoredValue = self.__SEAM_VALUE
+
+				if typeof(StoredValue) == "table" and StoredValue ~= nil then
+					return table.clone(StoredValue)
 				end
+
+				return StoredValue
 			end,
+
+			Source = self,
 
 			PropertyName = index,
 		}))
+
+		EnsureAttached(self):Fire(object)
+	end,
+}
+
+return function(thisValue : any)
+	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
+
+	if ValueType == "table" then
+		-- Seam values clone tables before using them
+		thisValue = table.clone(thisValue)
 	end
 
-	function ValueObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			return thisValue
-		end
+	local ActiveValue = setmetatable({
+		__SEAM_STATE = true,
+		__SEAM_LOCKED = false,
+		__SEAM_OBJECT = VALUE_SYMBOL,
+	}, ValueMetatable)
 
-		return nil
+	rawset(ActiveValue, "__SEAM_VALUE", thisValue)
+
+	if ValueType ~= nil then
+		rawset(ActiveValue, "__SEAM_TYPE", ValueType)
 	end
 
-	function ValueObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
-		if index == "Value" then
-			if IsLocked then
-				error("Attempt to modify value when locked.")
-			end
-
-			if ValueType ~= nil then
-				if newValue ~= nil and typeof(newValue) ~= ValueType then
-					error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
-				end
-			elseif newValue ~= nil then
-				ValueType = typeof(newValue)
-			end
-
-			if not IsValueChanged(thisValue, newValue) then
-				return
-			end
-
-			thisValue = newValue
-
-			-- Make sure to fire the changed signal for other states
-			Batch.Fire(ChangedSignal, "Value", thisValue)
-			return
-		elseif index == "__LOCKED" then
-			if newValue == true then
-				IsLocked = true
-				ActiveValue:Destroy()
-				return
-			else
-				error("Can not unlock values.")
-			end
-		else
-			error("Ran into an unexpected error")
-		end
-	end
-
-	ActiveValue = Compiler.CompileObject(ValueObject)
-
-	return ActiveValue :: Types.ValueInstance<any>
+	return ActiveValue
 end
-
-return Compiler.CompileConstructor(Value) :: Types.ValueConstructor<any>

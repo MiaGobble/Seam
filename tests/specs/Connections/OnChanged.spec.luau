@@ -25,6 +25,25 @@ return function(context)
 			state:Destroy()
 		end)
 
+		it("does not run again when the callback writes the same state", function()
+			local state = Value(0)
+			local runs = 0
+			local connection = OnChanged(state, function()
+				runs += 1
+
+				if state.Value < 3 then
+					state.Value += 1
+				end
+			end)
+
+			state.Value = 1
+			expect(runs).toBe(1)
+			expect(state.Value).toBe(2)
+
+			connection:Disconnect()
+			state:Destroy()
+		end)
+
 		it("reports instance property changes", function()
 			local folder = Instance.new("Folder")
 			local seen = nil

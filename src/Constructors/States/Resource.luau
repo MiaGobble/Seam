@@ -1,30 +1,22 @@
-local Resource = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local Signal = require(Modules.Signal)
 local Symbol = require(Modules.Symbol)
 
-Resource.__SEAM_OBJECT = Symbol.new("Resource")
-Resource.__SEAM_CAN_BE_SCOPED = true
-
-function Resource.__CALLBACK(_ : Types.ConstructorCompiled, callback : () -> any) : Types.ResourceInstance<any>
+return function(callback : () -> any)
 	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
 	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
-	local CurrentStatus : Types.ResourceStatus = "Idle"
+	local CurrentStatus : string = "Idle"
 	local CurrentError = nil
 	local RequestId = 0
-	local ActiveResource : Types.ObjectCompiled
+	local ActiveResource : any
 
 	local function EmitChanged()
-		Batch.Fire(ChangedSignal, "Value", CurrentValue)
+		Graph.Notify(ActiveResource)
 	end
 
 	local function Refresh()
@@ -55,9 +47,8 @@ function Resource.__CALLBACK(_ : Types.ConstructorCompiled, callback : () -> any
 		end)
 	end
 
-	local ResourceObject : Types.ObjectDecompiled = {
+	local ResourceObject = {
 		__SEAM_OBJECT = Symbol.new("Resource"),
-		Changed = ChangedSignal,
 		AttachedToInstance = AttachedSignal,
 		Refresh = Refresh,
 	}
@@ -67,57 +58,57 @@ function Resource.__CALLBACK(_ : Types.ConstructorCompiled, callback : () -> any
 		BucketInstance = nil
 	end
 
-	function ResourceObject.__CALLBACK(self : Types.ObjectCompiled, object : Instance, index : string)
-		AttachedSignal:Fire(object)
+	ActiveResource = setmetatable({
+		__SEAM_STATE = true,
+	}, {
+		__index = function(_, index)
+			if index == "Value" then
+				return CurrentValue
+			elseif index == "Status" then
+				return CurrentStatus
+			elseif index == "Error" then
+				return CurrentError
+			end
 
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				return self.Value
-			end,
+			return ResourceObject[index]
+		end,
+		__newindex = function(_, index, newValue)
+			if index == "Value" then
+				CurrentValue = newValue
+				CurrentStatus = "Ready"
+				CurrentError = nil
+				EmitChanged()
+				return
+			elseif index == "Status" then
+				CurrentStatus = newValue
+				EmitChanged()
+				return
+			elseif index == "Error" then
+				CurrentError = newValue
+				EmitChanged()
+				return
+			end
 
-			PropertyName = index,
-		}))
+			error("Ran into an unexpected error")
+		end,
+		__call = function(self, object : Instance, index : string)
+			AttachedSignal:Fire(object)
 
-		return ActiveResource
-	end
+			BucketInstance:Add(StateManager.AttachStateToObject(object, {
+				Value = function()
+					return self.Value
+				end,
 
-	function ResourceObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			return CurrentValue
-		elseif index == "Status" then
-			return CurrentStatus
-		elseif index == "Error" then
-			return CurrentError
-		end
+				Source = self,
 
-		return nil
-	end
+				PropertyName = index,
+			}))
 
-	function ResourceObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
-		if index == "Value" then
-			CurrentValue = newValue
-			CurrentStatus = "Ready"
-			CurrentError = nil
-			EmitChanged()
-			return
-		elseif index == "Status" then
-			CurrentStatus = newValue
-			EmitChanged()
-			return
-		elseif index == "Error" then
-			CurrentError = newValue
-			EmitChanged()
-			return
-		end
-
-		error("Ran into an unexpected error")
-	end
-
-	ActiveResource = Compiler.CompileObject(ResourceObject)
+			return ActiveResource
+		end,
+	})
 
 	Refresh()
 
-	return ActiveResource :: Types.ResourceInstance<any>
+	return ActiveResource
 end
-
-return Compiler.CompileConstructor(Resource) :: Types.ResourceConstructor<any>

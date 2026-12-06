@@ -4,13 +4,76 @@ local StateManager = {}
 type StateInstance = {
 	Value : () -> any?,
 	PropertyName : string,
+	Source : any?,
 }
 
 -- Imports
 local Bucket = require(script.Parent.Bucket)
+local Graph = require(script.Parent.Graph)
 local IsValueChanged = require(script.Parent.IsValueChanged)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
+
+-- One live binding per source, object, and property. A second attach replaces it.
+local BindingsBySource = setmetatable({}, { __mode = "k" })
+
+local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
+	local SourceBindings = BindingsBySource[source]
+
+	if SourceBindings == nil then
+		SourceBindings = setmetatable({}, { __mode = "k" })
+		BindingsBySource[source] = SourceBindings
+	end
+
+	local PropertyBindings = SourceBindings[object]
+
+	if PropertyBindings == nil then
+		PropertyBindings = {}
+		SourceBindings[object] = PropertyBindings
+	end
+
+	local Previous = PropertyBindings[propertyName]
+
+	if Previous ~= nil then
+		PropertyBindings[propertyName] = nil
+		Previous:Destroy()
+	end
+
+	PropertyBindings[propertyName] = bucket
+
+	function bucket.Destroy(self)
+		if PropertyBindings[propertyName] == self then
+			PropertyBindings[propertyName] = nil
+		end
+
+		Bucket.Destroy(self)
+	end
+end
+
+-- Every binding on an instance shares one Destroying connection. A connection per binding on
+-- AncestryChanged fired for every bound property under a subtree each time an ancestor moved.
+local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, { __mode = "k" }) :: any
+
+local function TrackInstanceBinding(object : Instance, bucket : any)
+	local Bindings = BindingsByInstance[object]
+
+	if Bindings == nil then
+		-- Weak, so a binding destroyed earlier drops out without a cleanup of its own.
+		local NewBindings = setmetatable({}, { __mode = "k" })
+		Bindings = NewBindings
+		BindingsByInstance[object] = NewBindings
+
+		object.Destroying:Once(function()
+			BindingsByInstance[object] = nil
+
+			for binding in NewBindings do
+				binding:Destroy()
+			end
+		end)
+	end
+
+	Bindings[bucket] = true
+end
 
 local function GetObjectType(object : any) : string
 	if typeof(object) == "Instance" then
@@ -29,7 +92,6 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	local ObjectType = GetObjectType(object)
 	local BucketInstance = Bucket.new()
 	local UpdateFunction = nil
-	local ChangedSignal = nil
 
 	if ObjectType == "Instance" then
 		-- Propogate state value to a instance
@@ -40,33 +102,30 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 			local NewValue = stateInstance.Value
 
 			if typeof(NewValue) == "function" then
-				NewValue = NewValue()
+				local Source = stateInstance.Source
+
+				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
 			end
 
 			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
 				return
 			end
 
-			if typeof(object[stateInstance.PropertyName]) ~= typeof(NewValue) then
-				warn(`{object:GetFullName()} expected type {typeof(object[stateInstance.PropertyName])} for attached state value, got a value of type {typeof(NewValue)}{"\n"}{CreateDeepTraceback()}`)
-				return
+			-- Reading the property crosses into the engine, so the type is only checked when it differs from the last write.
+			if LastValue == nil or typeof(LastValue) ~= typeof(NewValue) then
+				local CurrentType = typeof(object[stateInstance.PropertyName])
+
+				if CurrentType ~= typeof(NewValue) then
+					warn(`{object:GetFullName()} expected type {CurrentType} for attached state value, got a value of type {typeof(NewValue)}{"\n"}{CreateDeepTraceback()}`)
+					return
+				end
 			end
 
 			object[stateInstance.PropertyName] = NewValue
 			LastValue = NewValue
 		end
 
-		task.defer(function()
-			if BucketInstance.CleanupQueue == nil or BucketInstance.IsCleaning then
-				return
-			end
-
-			BucketInstance:Add(object.AncestryChanged:Connect(function()
-				if not object:IsDescendantOf(game) then
-					BucketInstance:Destroy()
-				end
-			end))
-		end)
+		TrackInstanceBinding(object, BucketInstance)
 	elseif ObjectType == "SeamObject" then
 		-- Propogate state value to a Seam state
 
@@ -76,7 +135,9 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 			local NewValue = stateInstance.Value
 
 			if typeof(NewValue) == "function" then
-				NewValue = NewValue()
+				local Source = stateInstance.Source
+
+				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
 			end
 
 			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
@@ -90,17 +151,19 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 		error(`Attempted to attach non-state to object:\n{CreateDeepTraceback()}`)
 	end
 
-	ChangedSignal = stateInstance.Changed
-
-	-- Prefer a changed signal when updating
-	if ChangedSignal ~= nil then
-		BucketInstance:Add(ChangedSignal:Connect(UpdateFunction))
+	if stateInstance.Source ~= nil then
+		RememberBinding(stateInstance.Source, object, stateInstance.PropertyName, BucketInstance)
+		BucketInstance:Add(Graph.Listen(stateInstance.Source, UpdateFunction))
 	else
 		BucketInstance:Add(UpdateSignals.OnFrameUpdate:Connect(UpdateFunction))
 	end
 
-	-- Immediately apply current state to object
-	task.spawn(UpdateFunction)
+	-- Applied in place rather than in a new thread; a failure is still reported without stopping the caller.
+	local IsSuccess, ErrorMessage = pcall(UpdateFunction)
+
+	if not IsSuccess then
+		task.spawn(error, ErrorMessage, 0)
+	end
 
 	return BucketInstance
 end

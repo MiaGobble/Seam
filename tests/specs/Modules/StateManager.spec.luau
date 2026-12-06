@@ -4,11 +4,12 @@ return function(context)
 	local expect = context.expect
 	local Instance = context.Instance
 	local Value = context.Seam.Value
+	local Computed = context.Seam.Computed
 
 	local StateManager = context.requirePath({ "Modules", "StateManager" })
 
 	describe("StateManager", function()
-		it("copies a state onto a Seam object when Changed fires", function()
+		it("copies a state onto a Seam object when the source changes", function()
 			local source = Value(1)
 			local target = Value(0)
 			local bucket = StateManager.AttachStateToObject(target, {
@@ -16,7 +17,7 @@ return function(context)
 					return source.Value
 				end,
 				PropertyName = "Value",
-				Changed = source.Changed,
+				Source = source,
 			})
 
 			expect(target.Value).toBe(1)
@@ -61,6 +62,94 @@ return function(context)
 
 			context.task.wait()
 			context.task.wait()
+		end)
+
+		it("replaces a previous binding of the same source, object, and property", function()
+			local folder = Instance.new("Folder")
+			local source = Value("Panel")
+			local reads = 0
+			local first = StateManager.AttachStateToObject(folder, {
+				Value = function()
+					reads += 1
+					return source.Value
+				end,
+				PropertyName = "Name",
+				Source = source,
+			})
+			local readsAfterFirst = reads
+
+			StateManager.AttachStateToObject(folder, {
+				Value = function()
+					reads += 1
+					return source.Value
+				end,
+				PropertyName = "Name",
+				Source = source,
+			})
+
+			local readsAfterSecond = reads
+			expect(readsAfterSecond > readsAfterFirst).toBe(true)
+
+			source.Value = "Drawer"
+			expect(reads - readsAfterSecond).toBe(1)
+			expect(folder.Name).toBe("Drawer")
+
+			first:Destroy()
+			source:Destroy()
+		end)
+
+		it("updates an instance bound to a Value as soon as it changes, without a heartbeat", function()
+			local folder = Instance.new("Folder")
+			local name = Value("Panel")
+			name(folder, "Name")
+
+			expect(folder.Name).toBe("Panel")
+			name.Value = "Drawer"
+			expect(folder.Name).toBe("Drawer")
+
+			name:Destroy()
+			context.task.wait()
+			context.task.wait()
+		end)
+
+		it("updates an instance bound to a Computed as soon as it changes, without a heartbeat", function()
+			local folder = Instance.new("Folder")
+			local source = Value("Panel")
+			local label = Computed(function(use)
+				return `{use(source)}Label`
+			end)
+			label(folder, "Name")
+
+			expect(folder.Name).toBe("PanelLabel")
+			source.Value = "Drawer"
+			expect(folder.Name).toBe("DrawerLabel")
+
+			label:Destroy()
+			source:Destroy()
+			context.task.wait()
+			context.task.wait()
+		end)
+
+		it("keeps a binding while the instance is unparented and drops it once destroyed", function()
+			local parent = Instance.new("Folder")
+			local folder = Instance.new("Folder")
+			local name = Value("Panel")
+			name(folder, "Name")
+
+			folder.Parent = parent
+			context.fireEvent(folder, "AncestryChanged")
+			folder.Parent = nil
+			context.fireEvent(folder, "AncestryChanged")
+			context.task.wait()
+
+			name.Value = "Drawer"
+			expect(folder.Name).toBe("Drawer")
+
+			-- A binding that outlived the instance would throw here by writing to it.
+			context.destroyInstance(folder)
+			name.Value = "Ignored"
+
+			name:Destroy()
 		end)
 
 		it("warns and skips a value whose type does not match the property", function()

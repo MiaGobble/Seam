@@ -73,7 +73,7 @@ function Signal.Connect<T...>(self : Signal<T...>, fn)
 	}, Connection) :: any
 
 	if (self :: any)._HandlerListHead then
-		ThisConnection._Next = self._HandlerListHead;
+		ThisConnection._Next = (self :: any)._HandlerListHead;
 		(self :: any)._HandlerListHead = ThisConnection
 	else
 		(self :: any)._HandlerListHead = ThisConnection

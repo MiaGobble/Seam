@@ -1,18 +1,15 @@
-local FollowAttribute = {}
-
 -- Types
-type EventBinding = {Destroy : () -> nil} & typeof(setmetatable({}, {__call = function(_, object : Instance, valueState : any) end}))
+type EventBinding = {
+	Destroy : (self : EventBinding) -> (),
+	Bind : (self : EventBinding, object : Instance, valueState : any) -> (() -> ())?,
+}
 
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Symbol = require(Modules.Symbol)
 
-FollowAttribute.__SEAM_CAN_BE_SCOPED = false
-
-function FollowAttribute.__CALLBACK(_ : Types.ConstructorCompiled, attributeName : string) : EventBinding
-	local EventBinding : Types.ObjectDecompiled = {}
+return function(attributeName : string) : EventBinding
+	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
 	local function CleanupObjectConnection(object : Instance)
@@ -42,16 +39,18 @@ function FollowAttribute.__CALLBACK(_ : Types.ConstructorCompiled, attributeName
 		end
 	end
 
-	function EventBinding.__CALLBACK(_ : EventBinding, object : Instance, valueState : Types.BaseState<any>)
+	function EventBinding.Bind(_ : EventBinding, object : Instance, valueState : any)
 		-- Literally just a simple connection and value update
 		CleanupObjectConnection(object)
 
 		local AttributeConnection = object:GetAttributeChangedSignal(attributeName):Connect(function()
-			if object:GetAttribute(attributeName) ~= valueState.Value then
-				valueState.Value = object:GetAttribute(attributeName)
+			local AttributeValue = object:GetAttribute(attributeName)
+
+			if AttributeValue == valueState.Value then
+				return
 			end
 
-			valueState.Value = object:GetAttribute(attributeName)
+			valueState.Value = AttributeValue
 		end)
 
 		local DestroyingConnection = object.Destroying:Connect(function()
@@ -68,7 +67,5 @@ function FollowAttribute.__CALLBACK(_ : Types.ConstructorCompiled, attributeName
 		end
 	end
 
-	return Compiler.CompileObject(EventBinding) :: EventBinding
+	return EventBinding
 end
-
-return Compiler.CompileConstructor(FollowAttribute) :: Types.FollowAttribute
