@@ -143,6 +143,24 @@ return function(context)
 			source:Destroy()
 		end)
 
+		it("tracks a source once when the callback reads it twice", function()
+			local source = Value(1)
+			local runs = 0
+			local summed = Computed(function(use)
+				runs += 1
+				return use(source) + use(source)
+			end)
+
+			expect(summed.Value).toBe(2)
+			runs = 0
+			source.Value = 2
+			expect(summed.Value).toBe(4)
+			expect(runs).toBe(1)
+
+			summed:Destroy()
+			source:Destroy()
+		end)
+
 		it("does not recompute an unread computed until it is read", function()
 			local source = Value(1)
 			local runs = 0
