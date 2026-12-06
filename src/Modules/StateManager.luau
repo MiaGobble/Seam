@@ -77,7 +77,9 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 			local NewValue = stateInstance.Value
 
 			if typeof(NewValue) == "function" then
-				NewValue = NewValue()
+				local Source = stateInstance.Source
+
+				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
 			end
 
 			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
@@ -113,7 +115,9 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 			local NewValue = stateInstance.Value
 
 			if typeof(NewValue) == "function" then
-				NewValue = NewValue()
+				local Source = stateInstance.Source
+
+				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
 			end
 
 			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then

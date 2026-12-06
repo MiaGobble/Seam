@@ -30,11 +30,12 @@
 	paused until the child segment returns.
 
 	A node is one array. Rank and three boolean flags sit in front, then the
-	public object and the evaluate function. The public object is false when
-	the node is an effect or a listener. Each source follows as a
-	(source, backIndex) pair, in the order the callback reads it. backIndex
-	is that node's slot in the source's dependent list, so unsubscribe can
-	swap-remove.
+	public object, the evaluate function, the callback, and the read cursor.
+	The public object is false when the node is an effect or a listener.
+	Each source follows as a (source, backIndex) pair, in the order the
+	callback reads it. backIndex is that node's slot in the source's
+	dependent list, so unsubscribe can swap-remove. One evaluate function
+	is shared. A computed does not allocate a closure to run.
 
 	How to use it
 
@@ -68,7 +69,14 @@ local DESTROYED = 4
 local PUBLIC = 5 -- false when this node is an effect or a listener.
 local EVALUATE = 6
 local NSRC = 7 -- First free source slot. Pairs occupy SourceOrigin .. NSRC - 1.
-local SRC1 = 8
+local CALLBACK = 8
+local INITIALIZED = 9
+local READ = 10
+local DIVERGE = 11
+local PENDING_BASE = 12
+local PENDING_COUNT = 13
+local STABLE = 14
+local SRC1 = 15
 local SEGMENT = 128 -- Direct calls stay under this. The rest is a stack of segment coroutines.
 
 local function UnusedEvaluate()
@@ -77,9 +85,17 @@ end
 -- TrackedRead and the state constructors index these. They do not change after load.
 Graph.SourceOrigin = SRC1
 Graph.NextSourceSlot = NSRC
+Graph.PublicSlot = PUBLIC
 Graph.DirtySlot = DIRTY
 Graph.EvaluatingSlot = EVALUATING
 Graph.DestroyedSlot = DESTROYED
+Graph.CallbackSlot = CALLBACK
+Graph.InitializedSlot = INITIALIZED
+Graph.ReadSlot = READ
+Graph.DivergeSlot = DIVERGE
+Graph.PendingBaseSlot = PENDING_BASE
+Graph.PendingCountSlot = PENDING_COUNT
+Graph.StableSlot = STABLE
 
 -- Imports
 local Batch = require(script.Parent.Batch)
@@ -368,7 +384,7 @@ function Graph.Flush()
 					and QueuedNode[RANK] == rank
 				then
 					QueuedNode[DIRTY] = false
-					QueuedNode[EVALUATE]()
+					QueuedNode[EVALUATE](QueuedNode)
 				end
 
 				TailIndex = Tail[rank] or 0
@@ -412,6 +428,13 @@ function Graph.CreateNode() : Node
 	Node[PUBLIC] = false
 	Node[EVALUATE] = UnusedEvaluate
 	Node[NSRC] = SRC1
+	Node[CALLBACK] = false
+	Node[INITIALIZED] = false
+	Node[READ] = SRC1
+	Node[DIVERGE] = SRC1
+	Node[PENDING_BASE] = SRC1
+	Node[PENDING_COUNT] = 0
+	Node[STABLE] = true
 
 	return Node
 end
@@ -514,40 +537,48 @@ function Graph.Unsubscribe(source : any, node : Node)
 	Detach(source, node)
 end
 
+local ConnectionMetatable = {
+	__index = {
+		Disconnect = function(self)
+			if not self.Connected then
+				return
+			end
+
+			self.Connected = false
+
+			local Node = self.__NODE
+
+			Node[DESTROYED] = true
+			Graph.Unsubscribe(self.__SOURCE, Node)
+		end,
+	},
+}
+
+local function EvaluateListener(node : Node)
+	if node[DESTROYED] or node[EVALUATING] then
+		return
+	end
+
+	-- A write inside the callback notifies this node. MarkDirty skips a node
+	-- that is evaluating, so the flush does not run the same listener again.
+	node[EVALUATING] = true
+	node[CALLBACK]()
+	node[EVALUATING] = false
+end
+
 -- An effect on the same queue. It has no public object, so nothing reads it.
 function Graph.Listen(source : any, callback : () -> ())
 	local Listener = Graph.CreateNode()
 
-	local function Evaluate()
-		if Listener[DESTROYED] or Listener[EVALUATING] then
-			return
-		end
-
-		-- A write inside the callback notifies this node. MarkDirty skips a node
-		-- that is evaluating, so the flush does not run the same listener again.
-		Listener[EVALUATING] = true
-		callback()
-		Listener[EVALUATING] = false
-	end
-
-	Graph.SetEvaluate(Listener, Evaluate)
+	Listener[CALLBACK] = callback
+	Graph.SetEvaluate(Listener, EvaluateListener)
 	Graph.Subscribe(source, Listener)
 
-	local Connection = {
+	return setmetatable({
 		Connected = true,
-	}
-
-	function Connection:Disconnect()
-		if not self.Connected then
-			return
-		end
-
-		self.Connected = false
-		Listener[DESTROYED] = true
-		Graph.Unsubscribe(source, Listener)
-	end
-
-	return Connection
+		__SOURCE = source,
+		__NODE = Listener,
+	}, ConnectionMetatable)
 end
 
 -- Unlinks this node from its sources and its readers. Readers stay alive.

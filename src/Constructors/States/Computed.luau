@@ -11,6 +11,9 @@ local TrackedRead = require(Modules.TrackedRead)
 local DirtySlot = Graph.DirtySlot
 local EvaluatingSlot = Graph.EvaluatingSlot
 local DestroyedSlot = Graph.DestroyedSlot
+local CallbackSlot = Graph.CallbackSlot
+local InitializedSlot = Graph.InitializedSlot
+local PublicSlot = Graph.PublicSlot
 
 -- Constants
 const COMPUTED_SYMBOL = Symbol.new("ComputedInstance")
@@ -53,7 +56,7 @@ end
 const ComputedMetatable = {
 	__index = function(self, index)
 		if index == "Value" then
-			return self.__SEAM_PULL()
+			return self.__SEAM_PULL(self)
 		elseif index == "AttachedToInstance" then
 			return EnsureAttached(self)
 		end
@@ -74,69 +77,78 @@ const ComputedMetatable = {
 	end,
 }
 
+local DriveNode = nil
+
+local function Run(node)
+	if node[DestroyedSlot] or node[EvaluatingSlot] then
+		return
+	end
+
+	local Public = node[PublicSlot]
+
+	Graph.PushActive(node)
+	node[EvaluatingSlot] = true
+	node[DirtySlot] = false
+	TrackedRead.Start(node)
+
+	local Previous = rawget(Public, "__SEAM_VALUE")
+	local IsFirstRun = not node[InitializedSlot]
+	local Result = TrackedRead.Call(node, node[CallbackSlot])
+
+	Graph.PopActive(node)
+	rawset(Public, "__SEAM_VALUE", Result)
+	node[InitializedSlot] = true
+
+	if node[DestroyedSlot] then
+		node[EvaluatingSlot] = false
+		return
+	end
+
+	-- Stay evaluating through Commit. Subscribe can flush, and this run
+	-- already read the values it is linking.
+	TrackedRead.Commit(node)
+	node[EvaluatingSlot] = false
+
+	if IsFirstRun or not IsValueChanged(Previous, Result) then
+		return
+	end
+
+	Graph.Notify(Public)
+end
+
+local function RunDriven()
+	Run(DriveNode)
+end
+
+local function Ensure(public) : any
+	local Node = rawget(public, "__SEAM_NODE")
+
+	if Node[DestroyedSlot] or Node[EvaluatingSlot] then
+		return rawget(public, "__SEAM_VALUE")
+	end
+
+	if not Node[InitializedSlot] or Node[DirtySlot] then
+		local Previous = DriveNode
+
+		DriveNode = Node
+		Graph.Drive(RunDriven)
+		DriveNode = Previous
+	end
+
+	return rawget(public, "__SEAM_VALUE")
+end
+
 return function(callback : ((value : any) -> any) -> any?)
-	local CurrentValue = nil
-	local IsInitialized = false
-	local ActiveComputation : any
 	local Node = Graph.CreateNode()
-	local Use, Start, Commit = TrackedRead(Node)
-
-	local function Run()
-		if Node[DestroyedSlot] or Node[EvaluatingSlot] then
-			return
-		end
-
-		Graph.PushActive(Node)
-		Node[EvaluatingSlot] = true
-		Node[DirtySlot] = false
-		Start()
-
-		local Previous = CurrentValue
-		local IsFirstRun = not IsInitialized
-		local Result = callback(Use)
-
-		Graph.PopActive(Node)
-		CurrentValue = Result
-		IsInitialized = true
-
-		if Node[DestroyedSlot] then
-			Node[EvaluatingSlot] = false
-			return
-		end
-
-		-- Stay evaluating through Commit. Subscribe can flush, and this run
-		-- already read the values it is linking.
-		Commit()
-		Node[EvaluatingSlot] = false
-
-		if IsFirstRun or not IsValueChanged(Previous, CurrentValue) then
-			return
-		end
-
-		Graph.Notify(ActiveComputation)
-	end
-
-	local function Ensure() : any
-		if Node[DestroyedSlot] or Node[EvaluatingSlot] then
-			return CurrentValue
-		end
-
-		if not IsInitialized or Node[DirtySlot] then
-			Graph.Drive(Run)
-		end
-
-		return CurrentValue
-	end
-
-	Graph.SetEvaluate(Node, Run)
-
-	ActiveComputation = setmetatable({
+	local ActiveComputation = setmetatable({
 		__SEAM_STATE = true,
 		__SEAM_PULL = Ensure,
 		__SEAM_NODE = Node,
 		__SEAM_OBJECT = COMPUTED_SYMBOL,
 	}, ComputedMetatable)
 
+	Node[CallbackSlot] = callback
+	Graph.SetEvaluate(Node, Run)
 	Graph.Register(ActiveComputation, Node)
 
 	return ActiveComputation

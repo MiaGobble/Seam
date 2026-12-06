@@ -7,12 +7,22 @@ local IsState = require(Utilities.IsState)
 -- Constants
 local SourceOrigin = Graph.SourceOrigin
 local NextSourceSlot = Graph.NextSourceSlot
+local ReadSlot = Graph.ReadSlot
+local DivergeSlot = Graph.DivergeSlot
+local PendingBaseSlot = Graph.PendingBaseSlot
+local PendingCountSlot = Graph.PendingCountSlot
+local StableSlot = Graph.StableSlot
+
+-- Variables
+local ActiveNode = nil
+
+local TrackedRead = {}
 
 local function ReadState(thisValue)
 	local Pull = rawget(thisValue, "__SEAM_PULL")
 
 	if Pull ~= nil then
-		return Pull()
+		return Pull(thisValue)
 	end
 
 	-- Value always has __SEAM_LOCKED. A stored nil is an absent key, so rawget returns nil.
@@ -23,159 +33,176 @@ local function ReadState(thisValue)
 	return thisValue.Value
 end
 
-return function(node)
-	local ReadSlot = SourceOrigin
-	local IsStable = true
-	local DivergeSlot = SourceOrigin
-	local PendingBase = SourceOrigin
-	local PendingCount = 0
-
-	local function ReadEarlier(source, limitSlot : number) : boolean
-		for slot = SourceOrigin, limitSlot - 2, 2 do
-			if node[slot] == source then
-				return true
-			end
+local function ReadEarlier(node, source, limitSlot : number) : boolean
+	for slot = SourceOrigin, limitSlot - 2, 2 do
+		if node[slot] == source then
+			return true
 		end
-
-		return false
 	end
 
-	local function AlreadyPending(source) : boolean
-		for index = 0, PendingCount - 1 do
-			if node[PendingBase + index] == source then
-				return true
-			end
-		end
+	return false
+end
 
-		return false
+local function AlreadyPending(node, source, count : number) : boolean
+	local Base = node[PendingBaseSlot]
+
+	for index = 0, count - 1 do
+		if node[Base + index] == source then
+			return true
+		end
 	end
 
-	local function Use(thisValue : any)
-		if IsState(thisValue) then
-			if IsStable then
-				if node[ReadSlot] == thisValue then
-					ReadSlot += 2
-					return ReadState(thisValue)
-				end
+	return false
+end
 
-				-- A second read of a source already seen this run does not move the cursor.
-				if ReadEarlier(thisValue, ReadSlot) then
-					return ReadState(thisValue)
-				end
+function TrackedRead.Use(thisValue : any)
+	if IsState(thisValue) then
+		local Node = ActiveNode
 
-				IsStable = false
-				DivergeSlot = ReadSlot
-				PendingBase = node[NextSourceSlot]
-				PendingCount = 0
-			elseif ReadEarlier(thisValue, DivergeSlot) or AlreadyPending(thisValue) then
+		if Node[StableSlot] then
+			local Cursor = Node[ReadSlot]
+
+			if Node[Cursor] == thisValue then
+				Node[ReadSlot] = Cursor + 2
 				return ReadState(thisValue)
 			end
 
-			node[PendingBase + PendingCount] = thisValue
-			PendingCount += 1
+			-- A second read of a source already seen this run does not move the cursor.
+			if ReadEarlier(Node, thisValue, Cursor) then
+				return ReadState(thisValue)
+			end
+
+			Node[StableSlot] = false
+			Node[DivergeSlot] = Cursor
+			Node[PendingBaseSlot] = Node[NextSourceSlot]
+			Node[PendingCountSlot] = 0
+		elseif
+			ReadEarlier(Node, thisValue, Node[DivergeSlot])
+			or AlreadyPending(Node, thisValue, Node[PendingCountSlot])
+		then
 			return ReadState(thisValue)
 		end
 
-		return thisValue
+		local Count = Node[PendingCountSlot]
+
+		Node[Node[PendingBaseSlot] + Count] = thisValue
+		Node[PendingCountSlot] = Count + 1
+		return ReadState(thisValue)
 	end
 
-	-- The matching prefix stays linked. The pending reads are the new tail.
-	-- Anything still linked and not in that list is dropped, then pairs are
-	-- rewritten in read order so the next run can compare by slot.
-	local function Reconcile()
-		local Desired = {}
-		local DesiredCount = 0
+	return thisValue
+end
 
-		for slot = SourceOrigin, DivergeSlot - 2, 2 do
-			DesiredCount += 1
-			Desired[DesiredCount] = node[slot]
-		end
+-- The matching prefix stays linked. The pending reads are the new tail.
+-- Anything still linked and not in that list is dropped, then pairs are
+-- rewritten in read order so the next run can compare by slot.
+local function Reconcile(node)
+	local Desired = {}
+	local DesiredCount = 0
 
-		for index = 0, PendingCount - 1 do
-			local Source = node[PendingBase + index]
+	for slot = SourceOrigin, node[DivergeSlot] - 2, 2 do
+		DesiredCount += 1
+		Desired[DesiredCount] = node[slot]
+	end
 
-			node[PendingBase + index] = nil
+	local PendingCount = node[PendingCountSlot]
+	local PendingBase = node[PendingBaseSlot]
 
-			local Seen = false
+	for index = 0, PendingCount - 1 do
+		local Source = node[PendingBase + index]
 
-			for cursor = 1, DesiredCount do
-				if Desired[cursor] == Source then
-					Seen = true
-					break
-				end
-			end
+		node[PendingBase + index] = nil
 
-			if not Seen then
-				DesiredCount += 1
-				Desired[DesiredCount] = Source
-			end
-		end
-
-		local Slot = SourceOrigin
-
-		while Slot < node[NextSourceSlot] do
-			local Source = node[Slot]
-			local Keep = false
-
-			for cursor = 1, DesiredCount do
-				if Desired[cursor] == Source then
-					Keep = true
-					break
-				end
-			end
-
-			if Keep then
-				Slot += 2
-			else
-				Graph.Unsubscribe(Source, node)
-			end
-		end
+		local Seen = false
 
 		for cursor = 1, DesiredCount do
-			local Source = Desired[cursor]
-			local Found = nil
-			local Limit = node[NextSourceSlot]
-
-			for candidate = SourceOrigin, Limit - 1, 2 do
-				if node[candidate] == Source then
-					Found = candidate
-					break
-				end
+			if Desired[cursor] == Source then
+				Seen = true
+				break
 			end
+		end
 
-			if Found == nil then
-				Graph.Subscribe(Source, node)
-				Found = node[NextSourceSlot] - 2
-			end
-
-			local Target = SourceOrigin + (cursor - 1) * 2
-
-			if Found ~= Target then
-				node[Found], node[Target] = node[Target], node[Found]
-				node[Found + 1], node[Target + 1] = node[Target + 1], node[Found + 1]
-			end
+		if not Seen then
+			DesiredCount += 1
+			Desired[DesiredCount] = Source
 		end
 	end
 
-	local function Start()
-		ReadSlot = SourceOrigin
-		IsStable = true
-		PendingCount = 0
-	end
+	local Slot = SourceOrigin
 
-	local function Commit()
-		if IsStable and ReadSlot == node[NextSourceSlot] then
-			return
+	while Slot < node[NextSourceSlot] do
+		local Source = node[Slot]
+		local Keep = false
+
+		for cursor = 1, DesiredCount do
+			if Desired[cursor] == Source then
+				Keep = true
+				break
+			end
 		end
 
-		if IsStable then
-			DivergeSlot = ReadSlot
-			PendingBase = node[NextSourceSlot]
-			PendingCount = 0
+		if Keep then
+			Slot += 2
+		else
+			Graph.Unsubscribe(Source, node)
 		end
-
-		Reconcile()
 	end
 
-	return Use, Start, Commit
+	for cursor = 1, DesiredCount do
+		local Source = Desired[cursor]
+		local Found = nil
+		local Limit = node[NextSourceSlot]
+
+		for candidate = SourceOrigin, Limit - 1, 2 do
+			if node[candidate] == Source then
+				Found = candidate
+				break
+			end
+		end
+
+		if Found == nil then
+			Graph.Subscribe(Source, node)
+			Found = node[NextSourceSlot] - 2
+		end
+
+		local Target = SourceOrigin + (cursor - 1) * 2
+
+		if Found ~= Target then
+			node[Found], node[Target] = node[Target], node[Found]
+			node[Found + 1], node[Target + 1] = node[Target + 1], node[Found + 1]
+		end
+	end
 end
+
+function TrackedRead.Start(node)
+	node[ReadSlot] = SourceOrigin
+	node[StableSlot] = true
+	node[PendingCountSlot] = 0
+end
+
+function TrackedRead.Call(node, callback)
+	local Previous = ActiveNode
+
+	ActiveNode = node
+
+	local Result = callback(TrackedRead.Use)
+
+	ActiveNode = Previous
+	return Result
+end
+
+function TrackedRead.Commit(node)
+	if node[StableSlot] and node[ReadSlot] == node[NextSourceSlot] then
+		return
+	end
+
+	if node[StableSlot] then
+		node[DivergeSlot] = node[ReadSlot]
+		node[PendingBaseSlot] = node[NextSourceSlot]
+		node[PendingCountSlot] = 0
+	end
+
+	Reconcile(node)
+end
+
+return TrackedRead
