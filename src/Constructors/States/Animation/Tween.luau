@@ -52,9 +52,27 @@ return function(value : any, tweenInformation : any)
 	local LastValue = CurrentTarget
 	local IsSleeping = false
 	local ActiveValue : any
+	local FrameConnection = nil
 
-	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
-		if IsSleeping then
+	-- PreRender is connected only while the tween is moving.
+	local function DisconnectFrame()
+		local Connection = FrameConnection
+
+		if Connection == nil then
+			return
+		end
+
+		FrameConnection = nil
+
+		if BucketInstance ~= nil then
+			BucketInstance:Remove(Connection)
+		end
+
+		Connection:Disconnect()
+	end
+
+	local function Step()
+		if IsSleeping or BucketInstance == nil or UnpackedTweens == nil then
 			return
 		end
 
@@ -76,16 +94,34 @@ return function(value : any, tweenInformation : any)
 
 		CurrentValue = ValuePacker.PackValue(PackedValues, ValueType)
 
+		if IsSettled then
+			IsSleeping = true
+		end
+
 		if IsValueChanged(LastValue, CurrentValue) then
 			Graph.Notify(ActiveValue)
 		end
 
 		LastValue = CurrentValue
 
-		if IsSettled then
-			IsSleeping = true
+		if IsSleeping then
+			DisconnectFrame()
 		end
-	end))
+	end
+
+	local function ConnectFrame()
+		if FrameConnection ~= nil or BucketInstance == nil then
+			return
+		end
+
+		FrameConnection = UpdateSignals.OnFramePreUpdate:Connect(Step)
+		BucketInstance:Add(FrameConnection)
+	end
+
+	local function Wake()
+		IsSleeping = false
+		ConnectFrame()
+	end
 
 	local TweenObject = {
 		__SEAM_OBJECT = Symbol.new("Tween"),
@@ -116,48 +152,52 @@ return function(value : any, tweenInformation : any)
 
 			return ActiveValue
 		end,
+		
 		__index = function(_, index)
-		if index == "Value" then
-			return CurrentValue
-		elseif index == "TweenInfo" then
-			return tweenInformation
-		end
+			if index == "Value" then
+				return CurrentValue
+			elseif index == "TweenInfo" then
+				return tweenInformation
+			end
 
-		return TweenObject[index]
+			return TweenObject[index]
 		end,
+
 		__newindex = function(_, index, newValue)
-		if index == "Target" then
-			IsSleeping = false
-			CurrentTarget = GetValue(newValue)
-			local CurrentTweenInformation = GetValue(tweenInformation)
+			if index == "Target" then
+				Wake()
+				CurrentTarget = GetValue(newValue)
+				local CurrentTweenInformation = GetValue(tweenInformation)
 
-			local UnpackedTargetValue = ValuePacker.UnpackValue(CurrentTarget, ValueType)
+				local UnpackedTargetValue = ValuePacker.UnpackValue(CurrentTarget, ValueType)
 
-			for thisIndex, thisTween in UnpackedTweens do
-				local CurrentPosition = GetTweenPosition(thisTween, CurrentTweenInformation)
-				thisTween.Position0 = CurrentPosition
-				thisTween.Position1 = UnpackedTargetValue[thisIndex]
-				thisTween.Tick0 = os.clock()
+				for thisIndex, thisTween in UnpackedTweens do
+					local CurrentPosition = GetTweenPosition(thisTween, CurrentTweenInformation)
+					thisTween.Position0 = CurrentPosition
+					thisTween.Position1 = UnpackedTargetValue[thisIndex]
+					thisTween.Tick0 = os.clock()
+				end
+			elseif index == "Value" then
+				Wake()
+				local UnpackedValue = ValuePacker.UnpackValue(newValue, ValueType)
+
+				for thisIndex, thisTween in UnpackedTweens do
+					thisTween.Position0 = UnpackedValue[thisIndex]
+					thisTween.Position1 = UnpackedValue[thisIndex]
+					thisTween.Tick0 = os.clock()
+				end
+			elseif index == "TweenInfo" then
+				Wake()
+				tweenInformation = newValue
 			end
-		elseif index == "Value" then
-			IsSleeping = false
-			local UnpackedValue = ValuePacker.UnpackValue(newValue, ValueType)
-
-			for thisIndex, thisTween in UnpackedTweens do
-				thisTween.Position0 = UnpackedValue[thisIndex]
-				thisTween.Position1 = UnpackedValue[thisIndex]
-				thisTween.Tick0 = os.clock()
-			end
-		elseif index == "TweenInfo" then
-			IsSleeping = false
-			tweenInformation = newValue
-		end
 		end,
 	})
 
 	if typeof(value) == "table" and value.__SEAM_OBJECT then
 		value(ActiveValue, "Target")
 	end
+
+	ConnectFrame()
 
 	return ActiveValue
 end
