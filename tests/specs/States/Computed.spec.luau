@@ -242,6 +242,31 @@ return function(context)
 			root:Destroy()
 		end)
 
+		it("runs each computed once when a cold chain crosses a segment", function()
+			local root = Value(0)
+			local tail = root
+			local runs = {}
+
+			for index = 1, 130 do
+				local previous = tail
+				local step = index
+
+				tail = Computed(function(use)
+					runs[step] = (runs[step] or 0) + 1
+					return use(previous) + 1
+				end)
+			end
+
+			expect(tail.Value).toBe(130)
+
+			for index = 1, 130 do
+				expect(runs[index]).toBe(1)
+			end
+
+			tail:Destroy()
+			root:Destroy()
+		end)
+
 		it("reads a deep chain from the tail", function()
 			local root = Value(0)
 			local tail = root

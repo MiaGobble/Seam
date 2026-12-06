@@ -24,8 +24,11 @@
 
 	The first read of a chain that has never evaluated is the one place a
 	call would still nest: reading .Value runs that computed, which reads the
-	previous .Value, and so on. Drive turns that pull into coroutines and
-	resumes them from this loop, so a 500-layer read stays flat.
+	previous .Value, and so on. Drive calls the next computed directly, so
+	the parent continues after that call returns. After 128 layers the rest
+	of the chain runs in segments. Each segment is one coroutine with its
+	own stack, and an explicit stack of those segments keeps the parent
+	paused until the child segment returns.
 
 	A node is one array. Rank, flags, and the evaluate function sit in the
 	header. Each source follows as a (source, backIndex) pair, in the order
@@ -67,6 +70,7 @@ local SRC1 = 7
 local DIRTY = 1
 local EVALUATING = 2
 local DESTROYED = 4
+local SEGMENT = 128 -- Direct calls stay under this. The rest is a stack of segment coroutines.
 
 -- TrackedRead walks pairs with these. They do not change after load.
 Graph.SourceOrigin = SRC1
@@ -85,6 +89,7 @@ local MaxRank = 0
 local Hold = 0 -- Open Notify calls. Flush waits until this is 0.
 local IsFlushing = false
 local IsDriving = false
+local Depth = 0
 local Active : {Node} = {}
 local ActiveCount = 0
 local RankStack : {[Node] : boolean} = {}
@@ -239,8 +244,8 @@ function Graph.PopActive(node : Node)
 	end
 end
 
--- Nested .Value reads resume here, so a deep chain does not nest.
-function Graph.Drive(evaluate : () -> ())
+-- The active segment is full. Run this pull as the next coroutine, then continue the parent.
+local function DriveSegment(evaluate : () -> ())
 	if IsDriving then
 		coroutine.yield(evaluate)
 		return
@@ -248,33 +253,73 @@ function Graph.Drive(evaluate : () -> ())
 
 	IsDriving = true
 
+	local ParentDepth = Depth
+
+	Depth = 0
+
 	local Current = coroutine.create(evaluate)
 	local Waiting : {thread} = {}
+	local SavedDepth : {number} = {}
+	local WaitingCount = 0
 
 	while true do
 		local IsSuccess, Request = coroutine.resume(Current)
 
 		if not IsSuccess then
 			IsDriving = false
-			ResetActive()
+			Depth = ParentDepth
 			error(Request, 0)
 		end
 
 		if coroutine.status(Current) == "dead" then
-			local Parent = table.remove(Waiting)
-
-			if Parent == nil then
+			if WaitingCount == 0 then
 				break
 			end
 
-			Current = Parent
+			Depth = SavedDepth[WaitingCount]
+			Current = Waiting[WaitingCount]
+			Waiting[WaitingCount] = nil
+			SavedDepth[WaitingCount] = nil
+			WaitingCount -= 1
 		else
-			table.insert(Waiting, Current)
+			WaitingCount += 1
+			Waiting[WaitingCount] = Current
+			SavedDepth[WaitingCount] = Depth
+			Depth = 0
 			Current = coroutine.create(Request)
 		end
 	end
 
 	IsDriving = false
+	Depth = ParentDepth
+end
+
+local function DriveInner(evaluate : () -> ())
+	if Depth >= SEGMENT then
+		DriveSegment(evaluate)
+		return
+	end
+
+	Depth += 1
+	evaluate()
+	Depth -= 1
+end
+
+-- Not native: a full segment yields, and a yield cannot cross a native frame.
+function Graph.Drive(evaluate : () -> ())
+	if Depth > 0 or IsDriving then
+		DriveInner(evaluate)
+		return
+	end
+
+	local IsSuccess, Request = pcall(DriveInner, evaluate)
+
+	if not IsSuccess then
+		Depth = 0
+		IsDriving = false
+		ResetActive()
+		error(Request, 0)
+	end
 end
 
 -- Runs dirty nodes from low rank to high. Work past this span runs on the next pass.
