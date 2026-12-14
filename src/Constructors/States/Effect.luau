@@ -15,7 +15,7 @@ end
 return function(callback : ((value : any) -> any) -> ())
 	local ActiveEffect = Graph.InitNode({
 		Destroy = Graph.DestroyNode,
-	}, Update, callback, false)
+	}, Update, callback)
 
 	Update(ActiveEffect)
 

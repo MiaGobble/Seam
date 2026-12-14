@@ -36,19 +36,17 @@ export type Node = {
 	IsDirty : boolean,
 	IsEvaluating : boolean,
 	IsDestroyed : boolean,
-	IsLazy : boolean, -- Waits to be read instead of running while nothing reads it
 	Update : (Node) -> (), -- Called by Flush and Pull when the node is dirty
 	Callback : any,
+	Get : ((Node) -> any)?, -- A node that can be read waits for a read while nothing listens to it
 
-	-- Links (see Edges)
-	Sources : {any}, -- (source, index in that source's Dependents) pairs, in read order
+	-- Links (see Edges). The array part holds (source, index in that source's Dependents) pairs, in read order
 	Dependents : {Node}?, -- The nodes that read this one. nil when there are none
+	[number] : any,
 
 	-- Read tracking (see Tracking)
 	ReadIndex : number,
 	IsReadStable : boolean,
-	DivergeIndex : number,
-	NewReads : {any}?,
 }
 
 -- Imports
@@ -86,18 +84,15 @@ local function DisconnectListener(node : any)
 end
 
 -- Adds the graph fields to a new state table and returns it.
-function Graph.InitNode(node : any, update : (any) -> (), callback : any, isLazy : boolean) : Node
+function Graph.InitNode(node : any, update : (any) -> (), callback : any) : Node
 	node.Rank = 1
 	node.IsDirty = false
 	node.IsEvaluating = false
 	node.IsDestroyed = false
-	node.IsLazy = isLazy
 	node.Update = update
 	node.Callback = callback
-	node.Sources = {}
 	node.ReadIndex = 1
 	node.IsReadStable = true
-	node.DivergeIndex = 1
 
 	return node
 end
@@ -109,7 +104,7 @@ function Graph.Listen(source : any, callback : () -> ())
 		Connected = true,
 		Source = source,
 		Disconnect = DisconnectListener,
-	}, UpdateListener, callback, false)
+	}, UpdateListener, callback)
 
 	Edges.Subscribe(source, Listener)
 
@@ -120,11 +115,9 @@ end
 function Graph.DestroyNode(node : any)
 	node.IsDestroyed = true
 
-	local Sources = node.Sources
-
 	-- Each Unsubscribe removes the last pair.
-	for index = #Sources - 1, 1, -2 do
-		Edges.Unsubscribe(Sources[index], node)
+	for index = #node - 1, 1, -2 do
+		Edges.Unsubscribe(node[index], node)
 	end
 
 	local Dependents = node.Dependents

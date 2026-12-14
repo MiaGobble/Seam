@@ -56,5 +56,5 @@ return function(callback : ((value : any) -> any) -> any?)
 		Get = Get,
 		Bind = StateManager.Bind,
 		Destroy = Destroy,
-	}, Update, callback, true)
+	}, Update, callback)
 end

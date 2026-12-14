@@ -7,8 +7,8 @@
 	rank up, so a node always runs after every source it reads, and each
 	node runs at most once per pass.
 
-	A lazy node (a computed) with no readers is marked dirty but not queued.
-	It recomputes when something reads it.
+	A node that can be read (it has Get, like a computed) and has no readers
+	is marked dirty but not queued. It recomputes when something reads it.
 
 	Flush waits while a Notify, a Flush, or a Batch is still open. The
 	outermost one flushes.
@@ -34,9 +34,9 @@ local function CanFlushNow() : boolean
 	return OpenNotifyCount == 0 and not IsFlushing and not Batch.IsOpen()
 end
 
--- A computed with no readers can wait until something reads it.
+-- A computed with no readers can wait until something reads it. Effects and listeners have no Get, so they always run.
 local function ShouldDefer(node : Node) : boolean
-	return node.IsLazy and node.Dependents == nil
+	return node.Dependents == nil and node.Get ~= nil
 end
 
 -- None of the native functions yield. Pull stays interpreted because a deep read yields.
