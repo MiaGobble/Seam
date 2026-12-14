@@ -27,16 +27,16 @@ return function(context)
 			local restore = binding:Bind(folder, role)
 
 			expect(folder:GetAttribute("Role")).toBe("admin")
-			role.Value = "mod"
+			role:Set("mod")
 			expect(folder:GetAttribute("Role")).toBe("mod")
 
 			restore()
-			role.Value = "guest"
+			role:Set("guest")
 			expect(folder:GetAttribute("Role")).toBeNil()
 
 			binding:Bind(folder, role)
 			context.destroyInstance(folder)
-			role.Value = "again"
+			role:Set("again")
 			role:Destroy()
 		end)
 	end)

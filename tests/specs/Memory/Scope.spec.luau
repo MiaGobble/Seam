@@ -31,9 +31,9 @@ return function(context)
 			end)
 			scope:Track()
 
-			expect(doubled.Value).toBe(3)
-			amount.Value = 5
-			expect(doubled.Value).toBe(6)
+			expect(doubled:Get()).toBe(3)
+			amount:Set(5)
+			expect(doubled:Get()).toBe(6)
 
 			scope:Destroy()
 			expect(destroyed).toBe(1)

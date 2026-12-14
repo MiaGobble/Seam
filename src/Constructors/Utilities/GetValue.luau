@@ -9,7 +9,7 @@ return function(state : any?) : any?
 
 	-- Is it a state? Return the value of that state.
 	if IsState(state) then
-		return state.Value
+		return state:Get()
 	end
 
 	-- Just normal userdata? That's cool too.

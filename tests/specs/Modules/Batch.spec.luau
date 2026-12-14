@@ -17,14 +17,14 @@ return function(context)
 			end)
 
 			local first, second = Batch(function(amount)
-				state.Value = 2
-				state.Value = amount
+				state:Set(2)
+				state:Set(amount)
 				return amount + 1, amount + 2
 			end, 3)
 
 			expect(first).toBe(4)
 			expect(second).toBe(5)
-			expect(state.Value).toBe(3)
+			expect(state:Get()).toBe(3)
 			expect(seen).toEqual({ 3 })
 			state:Destroy()
 		end)
@@ -38,10 +38,10 @@ return function(context)
 
 			Batch.Begin()
 			Batch.Begin()
-			state.Value = 1
+			state:Set(1)
 			Batch.End()
 			expect(seen).toEqual({})
-			state.Value = 2
+			state:Set(2)
 			Batch.End()
 			expect(seen).toEqual({ 2 })
 			state:Destroy()
@@ -56,15 +56,15 @@ return function(context)
 
 			expect(function()
 				Batch(function()
-					state.Value = 6
+					state:Set(6)
 					error("stopped")
 				end)
 			end).toThrow("stopped")
 
-			expect(state.Value).toBe(6)
+			expect(state:Get()).toBe(6)
 			expect(seen).toEqual({ 6 })
 
-			state.Value = 7
+			state:Set(7)
 			expect(seen).toEqual({ 6, 7 })
 			state:Destroy()
 		end)

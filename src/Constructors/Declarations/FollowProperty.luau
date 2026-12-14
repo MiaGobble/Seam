@@ -46,11 +46,11 @@ return function(propertyName : string) : EventBinding
 		local PropertyConnection = object:GetPropertyChangedSignal(propertyName):Connect(function()
 			local PropertyValue = object[propertyName]
 
-			if PropertyValue == valueState.Value then
+			if PropertyValue == valueState:Get() then
 				return
 			end
 
-			valueState.Value = PropertyValue
+			valueState:Set(PropertyValue)
 		end)
 
 		local DestroyingConnection = object.Destroying:Connect(function()

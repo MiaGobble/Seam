@@ -15,13 +15,13 @@ return function(context)
 				return #samples
 			end)
 
-			expect(rendered.Value).toBe(1)
+			expect(rendered:Get()).toBe(1)
 			expect(samples[1]).toBe(0)
 
 			context.advance(0.25)
 			context.step(0.25)
 			expect(samples[2]).toBeCloseTo(0.25)
-			expect(rendered.Value).toBe(2)
+			expect(rendered:Get()).toBe(2)
 
 			rendered:Destroy()
 			context.advance(0.25)
@@ -34,7 +34,7 @@ return function(context)
 				return 1
 			end)
 
-			expect(rendered.Value).toBe(1)
+			expect(rendered:Get()).toBe(1)
 
 			local fires = 0
 			OnChanged(rendered, function()
@@ -43,7 +43,7 @@ return function(context)
 
 			context.advance(0.25)
 			context.step(0.25)
-			expect(rendered.Value).toBe(1)
+			expect(rendered:Get()).toBe(1)
 			expect(fires).toBe(0)
 
 			rendered:Destroy()

@@ -11,16 +11,16 @@ return function(context)
 	describe("Bezier", function()
 		it("evaluates a quadratic curve and clamps alpha", function()
 			local curve = Bezier(0.5, 0, 100, 0)
-			expect(curve.Value).toBe(50)
-			expect(curve.Alpha).toBe(0.5)
-			expect(curve.Origin).toBe(0)
-			expect(curve.Midpoint).toBe(100)
-			expect(curve.Target).toBe(0)
+			expect(curve:Get()).toBe(50)
+			expect(curve:GetAlpha()).toBe(0.5)
+			expect(curve:GetOrigin()).toBe(0)
+			expect(curve:GetMidpoint()).toBe(100)
+			expect(curve:GetTarget()).toBe(0)
 
 			local atStart = Bezier(-2, 3, 9, 12)
 			local atEnd = Bezier(4, 3, 9, 12)
-			expect(atStart.Value).toBe(3)
-			expect(atEnd.Value).toBe(12)
+			expect(atStart:Get()).toBe(3)
+			expect(atEnd:Get()).toBe(12)
 
 			curve:Destroy()
 			atStart:Destroy()
@@ -32,20 +32,20 @@ return function(context)
 			local origin = Value(0)
 			local curve = Bezier(alpha, origin, 10, 20)
 
-			expect(curve.Value).toBe(0)
-			expect(curve.Alpha).toBe(alpha)
+			expect(curve:Get()).toBe(0)
+			expect(curve:GetAlpha()).toBe(alpha)
 
-			alpha.Value = 1
-			expect(curve.Value).toBe(20)
+			alpha:Set(1)
+			expect(curve:Get()).toBe(20)
 
 			local nextAlpha = Value(0)
-			curve.Alpha = nextAlpha
-			curve.Origin = 5
-			expect(curve.Alpha).toBe(nextAlpha)
-			expect(curve.Value).toBe(5)
+			curve:SetAlpha(nextAlpha)
+			curve:SetOrigin(5)
+			expect(curve:GetAlpha()).toBe(nextAlpha)
+			expect(curve:Get()).toBe(5)
 
-			curve.Value = 7
-			expect(curve.Value).toBe(7)
+			curve:Set(7)
+			expect(curve:Get()).toBe(7)
 
 			curve:Destroy()
 			nextAlpha:Destroy()
@@ -55,7 +55,7 @@ return function(context)
 
 		it("interpolates Vector3 components", function()
 			local curve = Bezier(0.5, Vector3.new(0, 0, 0), Vector3.new(0, 10, 0), Vector3.new(0, 0, 0))
-			local value = curve.Value
+			local value = curve:Get()
 
 			expect(value.X).toBeCloseTo(0)
 			expect(value.Y).toBeCloseTo(5)

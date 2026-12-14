@@ -37,13 +37,13 @@ return function(context)
 			expect(first.Parent).toBe(parent)
 
 			local second = Instance.new("Part")
-			items.Value = { second }
+			items:Set({ second })
 			expect(second.Parent).toBe(parent)
 			expect(first.Parent).toBeNil()
 
 			handle.Destroy()
 			local third = Instance.new("Part")
-			items.Value = { third }
+			items:Set({ third })
 			expect(third.Parent).toBeNil()
 
 			children:Destroy()

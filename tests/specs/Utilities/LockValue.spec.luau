@@ -24,20 +24,11 @@ return function(context)
 			local state = Value("open")
 			LockValue(state)
 
-			expect(state.Value).toBe("open")
+			expect(state:Get()).toBe("open")
 			expect(function()
-				state.Value = "closed"
+				state:Set("closed")
 			end).toThrow("Attempt to modify value when locked.")
-			expect(state.Value).toBe("open")
-		end)
-
-		it("cannot be unlocked", function()
-			local state = Value(1)
-			LockValue(state)
-
-			expect(function()
-				state.__LOCKED = false
-			end).toThrow("Can not unlock values.")
+			expect(state:Get()).toBe("open")
 		end)
 	end)
 end

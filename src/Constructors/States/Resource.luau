@@ -3,12 +3,13 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
 local Symbol = require(Modules.Symbol)
+
+-- Constants
+const RESOURCE_SYMBOL = Symbol.new("Resource")
 
 return function(callback : () -> any)
 	local BucketInstance = Bucket.new()
-	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
 	local CurrentStatus : string = "Idle"
 	local CurrentError = nil
@@ -47,66 +48,54 @@ return function(callback : () -> any)
 		end)
 	end
 
-	local ResourceObject = {
-		__SEAM_OBJECT = Symbol.new("Resource"),
-		AttachedToInstance = AttachedSignal,
-		Refresh = Refresh,
-	}
+	local function Get() : any
+		return CurrentValue
+	end
 
-	function ResourceObject.Destroy()
+	local function Set(_, newValue : any)
+		CurrentValue = newValue
+		CurrentStatus = "Ready"
+		CurrentError = nil
+		EmitChanged()
+	end
+
+	local function GetStatus() : string
+		return CurrentStatus
+	end
+
+	local function SetStatus(_, newStatus : string)
+		CurrentStatus = newStatus
+		EmitChanged()
+	end
+
+	local function GetError() : any
+		return CurrentError
+	end
+
+	local function SetError(_, newError : any)
+		CurrentError = newError
+		EmitChanged()
+	end
+
+	local function Destroy()
 		BucketInstance:Destroy()
 		BucketInstance = nil
 	end
 
-	ActiveResource = setmetatable({
+	ActiveResource = {
 		__SEAM_STATE = true,
-	}, {
-		__index = function(_, index)
-			if index == "Value" then
-				return CurrentValue
-			elseif index == "Status" then
-				return CurrentStatus
-			elseif index == "Error" then
-				return CurrentError
-			end
-
-			return ResourceObject[index]
-		end,
-		__newindex = function(_, index, newValue)
-			if index == "Value" then
-				CurrentValue = newValue
-				CurrentStatus = "Ready"
-				CurrentError = nil
-				EmitChanged()
-				return
-			elseif index == "Status" then
-				CurrentStatus = newValue
-				EmitChanged()
-				return
-			elseif index == "Error" then
-				CurrentError = newValue
-				EmitChanged()
-				return
-			end
-
-			error("Ran into an unexpected error")
-		end,
-		__call = function(self, object : Instance, index : string)
-			AttachedSignal:Fire(object)
-
-			BucketInstance:Add(StateManager.AttachStateToObject(object, {
-				Value = function()
-					return self.Value
-				end,
-
-				Source = self,
-
-				PropertyName = index,
-			}))
-
-			return ActiveResource
-		end,
-	})
+		__SEAM_OBJECT = RESOURCE_SYMBOL,
+		__SEAM_BUCKET = BucketInstance,
+		Get = Get,
+		Set = Set,
+		GetStatus = GetStatus,
+		SetStatus = SetStatus,
+		GetError = GetError,
+		SetError = SetError,
+		Refresh = Refresh,
+		Bind = StateManager.Bind,
+		Destroy = Destroy,
+	}
 
 	Refresh()
 

@@ -16,17 +16,17 @@ return function(context)
 				return value * 10
 			end)
 
-			expect(mapped.Value).toEqual({ a = 10, b = 20 })
+			expect(mapped:Get()).toEqual({ a = 10, b = 20 })
 			expect(calls).toEqual({ a = 1, b = 1 })
 
-			source.Value = { a = 1, b = 4, c = 3 }
-			expect(mapped.Value).toEqual({ a = 10, b = 40, c = 30 })
+			source:Set({ a = 1, b = 4, c = 3 })
+			expect(mapped:Get()).toEqual({ a = 10, b = 40, c = 30 })
 			expect(calls.a).toBe(1)
 			expect(calls.b).toBe(2)
 			expect(calls.c).toBe(1)
 
-			source.Value = { a = 1 }
-			expect(mapped.Value).toEqual({ a = 10 })
+			source:Set({ a = 1 })
+			expect(mapped:Get()).toEqual({ a = 10 })
 			expect(calls.a).toBe(1)
 
 			mapped:Destroy()
@@ -40,7 +40,7 @@ return function(context)
 			end)
 
 			expect(function()
-				return mapped.Value
+				return mapped:Get()
 			end).toThrow("ForPairs needs a table value")
 
 			mapped:Destroy()

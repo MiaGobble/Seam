@@ -16,17 +16,17 @@ return function(context)
 				return use(width) * use(height)
 			end)
 
-			expect(area.Value).toBe(6)
+			expect(area:Get()).toBe(6)
 
-			width.Value = 4
-			expect(area.Value).toBe(12)
+			width:Set(4)
+			expect(area:Get()).toBe(12)
 
 			local fires = 0
 			OnChanged(area, function()
 				fires += 1
 			end)
-			height.Value = 5
-			expect(area.Value).toBe(20)
+			height:Set(5)
+			expect(area:Get()).toBe(20)
 			expect(fires).toBe(1)
 
 			area:Destroy()
@@ -40,8 +40,8 @@ return function(context)
 				return use(value) * 2
 			end)
 
-			value.Value = 4
-			expect(doubled.Value).toBe(8)
+			value:Set(4)
+			expect(doubled:Get()).toBe(8)
 
 			doubled:Destroy()
 			value:Destroy()
@@ -56,9 +56,9 @@ return function(context)
 				return use(plusOne) * 2
 			end)
 
-			expect(doubled.Value).toBe(6)
-			value.Value = 4
-			expect(doubled.Value).toBe(10)
+			expect(doubled:Get()).toBe(6)
+			value:Set(4)
+			expect(doubled:Get()).toBe(10)
 
 			doubled:Destroy()
 			plusOne:Destroy()
@@ -77,15 +77,15 @@ return function(context)
 				return use(second)
 			end)
 
-			expect(selected.Value).toBe(1)
-			choice.Value = false
-			expect(selected.Value).toBe(10)
+			expect(selected:Get()).toBe(1)
+			choice:Set(false)
+			expect(selected:Get()).toBe(10)
 
-			first.Value = 5
-			expect(selected.Value).toBe(10)
+			first:Set(5)
+			expect(selected:Get()).toBe(10)
 
-			second.Value = 7
-			expect(selected.Value).toBe(7)
+			second:Set(7)
+			expect(selected:Get()).toBe(7)
 
 			selected:Destroy()
 			choice:Destroy()
@@ -98,7 +98,7 @@ return function(context)
 				return use(5) + use("ok"):len()
 			end)
 
-			expect(computed.Value).toBe(7)
+			expect(computed:Get()).toBe(7)
 			computed:Destroy()
 		end)
 
@@ -106,13 +106,13 @@ return function(context)
 			local value = Value(1)
 			local computed = Computed(function(use)
 				if use(value) == 1 then
-					value.Value = 2
+					value:Set(2)
 				end
 
 				return use(value)
 			end)
 
-			expect(computed.Value).toBe(2)
+			expect(computed:Get()).toBe(2)
 			computed:Destroy()
 			value:Destroy()
 		end)
@@ -131,10 +131,10 @@ return function(context)
 				return use(left) + use(right)
 			end)
 
-			expect(total.Value).toBe(4)
+			expect(total:Get()).toBe(4)
 			runs = 0
-			source.Value = 2
-			expect(total.Value).toBe(6)
+			source:Set(2)
+			expect(total:Get()).toBe(6)
 			expect(runs).toBe(1)
 
 			total:Destroy()
@@ -151,10 +151,10 @@ return function(context)
 				return use(source) + use(source)
 			end)
 
-			expect(summed.Value).toBe(2)
+			expect(summed:Get()).toBe(2)
 			runs = 0
-			source.Value = 2
-			expect(summed.Value).toBe(4)
+			source:Set(2)
+			expect(summed:Get()).toBe(4)
 			expect(runs).toBe(1)
 
 			summed:Destroy()
@@ -169,11 +169,11 @@ return function(context)
 				return use(source) * 2
 			end)
 
-			expect(doubled.Value).toBe(2)
+			expect(doubled:Get()).toBe(2)
 			runs = 0
-			source.Value = 3
+			source:Set(3)
 			expect(runs).toBe(0)
-			expect(doubled.Value).toBe(6)
+			expect(doubled:Get()).toBe(6)
 			expect(runs).toBe(1)
 
 			doubled:Destroy()
@@ -186,15 +186,15 @@ return function(context)
 				return use(source) * 2
 			end)
 
-			expect(doubled.Value).toBe(2)
+			expect(doubled:Get()).toBe(2)
 
 			local fires = 0
 			OnChanged(doubled, function()
 				fires += 1
 			end)
-			source.Value = 3
+			source:Set(3)
 			expect(fires).toBe(1)
-			expect(doubled.Value).toBe(6)
+			expect(doubled:Get()).toBe(6)
 
 			doubled:Destroy()
 			source:Destroy()
@@ -212,10 +212,10 @@ return function(context)
 				return use(stable)
 			end)
 
-			expect(child.Value).toBe(1)
+			expect(child:Get()).toBe(1)
 			runs = 0
-			source.Value = 2
-			expect(child.Value).toBe(1)
+			source:Set(2)
+			expect(child:Get()).toBe(1)
 			expect(runs).toBe(0)
 
 			child:Destroy()
@@ -232,11 +232,11 @@ return function(context)
 				tail = Computed(function(use)
 					return use(previous) + 1
 				end)
-				expect(tail.Value).toBe(previous.Value + 1)
+				expect(tail:Get()).toBe(previous:Get() + 1)
 			end
 
-			root.Value = 1
-			expect(tail.Value).toBe(1501)
+			root:Set(1)
+			expect(tail:Get()).toBe(1501)
 
 			tail:Destroy()
 			root:Destroy()
@@ -257,7 +257,7 @@ return function(context)
 				end)
 			end
 
-			expect(tail.Value).toBe(130)
+			expect(tail:Get()).toBe(130)
 
 			for index = 1, 130 do
 				expect(runs[index]).toBe(1)
@@ -278,9 +278,9 @@ return function(context)
 				end)
 			end
 
-			expect(tail.Value).toBe(500)
-			root.Value = 1
-			expect(tail.Value).toBe(501)
+			expect(tail:Get()).toBe(500)
+			root:Set(1)
+			expect(tail:Get()).toBe(501)
 
 			tail:Destroy()
 			root:Destroy()

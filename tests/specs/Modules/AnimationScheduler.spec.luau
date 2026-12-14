@@ -28,15 +28,15 @@ return function(context)
 			end)
 			local connection = OnChanged(total, function() end)
 
-			expect(total.Value).toBe(0)
-			first.Target = 10
-			second.Target = 10
+			expect(total:Get()).toBe(0)
+			first:SetTarget(10)
+			second:SetTarget(10)
 
 			local runsBefore = runs
 			context.advance(0.5)
 			context.step(0)
 			expect(runs - runsBefore).toBe(1)
-			expect(total.Value).toBeCloseTo(10)
+			expect(total:Get()).toBeCloseTo(10)
 
 			connection:Disconnect()
 			total:Destroy()
@@ -51,7 +51,7 @@ return function(context)
 				fires += 1
 			end)
 
-			tween.Target = 10
+			tween:SetTarget(10)
 			tween:Destroy()
 			context.advance(0.5)
 			context.step(0)

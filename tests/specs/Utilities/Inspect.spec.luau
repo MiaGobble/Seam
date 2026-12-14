@@ -18,13 +18,13 @@ return function(context)
 			local state = Value(1)
 			local connection = Inspect(state, "Health")
 
-			state.Value = 4
+			state:Set(4)
 
 			local prints = context.takePrints()
-			expect(prints[#prints]).toContain("SEAM_Health.Value = 4")
+			expect(prints[#prints]).toContain("SEAM_Health = 4")
 
 			connection:Disconnect()
-			state.Value = 9
+			state:Set(9)
 
 			local later = context.takePrints()
 			expect(#later).toBe(#prints)

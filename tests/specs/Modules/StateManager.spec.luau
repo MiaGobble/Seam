@@ -9,24 +9,24 @@ return function(context)
 	local StateManager = context.requirePath({ "Modules", "StateManager" })
 
 	describe("StateManager", function()
-		it("copies a state onto a Seam object when the source changes", function()
-			local source = Value(1)
-			local target = Value(0)
+		it("copies a state onto a Seam object through its setter when the source changes", function()
+			local source = Value("Open")
+			local target = context.Seam.Spring("Closed", 20, 1)
 			local bucket = StateManager.AttachStateToObject(target, {
 				Value = function()
-					return source.Value
+					return source:Get()
 				end,
-				PropertyName = "Value",
+				PropertyName = "Target",
 				Source = source,
 			})
 
-			expect(target.Value).toBe(1)
-			source.Value = 9
-			expect(target.Value).toBe(9)
+			expect(target:Get()).toBe("Open")
+			source:Set("Hidden")
+			expect(target:Get()).toBe("Hidden")
 
 			bucket:Destroy()
-			source.Value = 3
-			expect(target.Value).toBe(9)
+			source:Set("Ignored")
+			expect(target:Get()).toBe("Hidden")
 
 			source:Destroy()
 			target:Destroy()
@@ -71,7 +71,7 @@ return function(context)
 			local first = StateManager.AttachStateToObject(folder, {
 				Value = function()
 					reads += 1
-					return source.Value
+					return source:Get()
 				end,
 				PropertyName = "Name",
 				Source = source,
@@ -81,7 +81,7 @@ return function(context)
 			StateManager.AttachStateToObject(folder, {
 				Value = function()
 					reads += 1
-					return source.Value
+					return source:Get()
 				end,
 				PropertyName = "Name",
 				Source = source,
@@ -90,7 +90,7 @@ return function(context)
 			local readsAfterSecond = reads
 			expect(readsAfterSecond > readsAfterFirst).toBe(true)
 
-			source.Value = "Drawer"
+			source:Set("Drawer")
 			expect(reads - readsAfterSecond).toBe(1)
 			expect(folder.Name).toBe("Drawer")
 
@@ -101,10 +101,10 @@ return function(context)
 		it("updates an instance bound to a Value as soon as it changes, without a heartbeat", function()
 			local folder = Instance.new("Folder")
 			local name = Value("Panel")
-			name(folder, "Name")
+			name:Bind(folder, "Name")
 
 			expect(folder.Name).toBe("Panel")
-			name.Value = "Drawer"
+			name:Set("Drawer")
 			expect(folder.Name).toBe("Drawer")
 
 			name:Destroy()
@@ -118,10 +118,10 @@ return function(context)
 			local label = Computed(function(use)
 				return `{use(source)}Label`
 			end)
-			label(folder, "Name")
+			label:Bind(folder, "Name")
 
 			expect(folder.Name).toBe("PanelLabel")
-			source.Value = "Drawer"
+			source:Set("Drawer")
 			expect(folder.Name).toBe("DrawerLabel")
 
 			label:Destroy()
@@ -134,7 +134,7 @@ return function(context)
 			local parent = Instance.new("Folder")
 			local folder = Instance.new("Folder")
 			local name = Value("Panel")
-			name(folder, "Name")
+			name:Bind(folder, "Name")
 
 			folder.Parent = parent
 			context.fireEvent(folder, "AncestryChanged")
@@ -142,12 +142,12 @@ return function(context)
 			context.fireEvent(folder, "AncestryChanged")
 			context.task.wait()
 
-			name.Value = "Drawer"
+			name:Set("Drawer")
 			expect(folder.Name).toBe("Drawer")
 
 			-- A binding that outlived the instance would throw here by writing to it.
 			context.destroyInstance(folder)
-			name.Value = "Ignored"
+			name:Set("Ignored")
 
 			name:Destroy()
 		end)

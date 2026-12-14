@@ -20,18 +20,18 @@ return function(context)
 				newValue = value
 			end)
 
-			expect(state.Value).toBe(1)
-			state.Value = 1
+			expect(state:Get()).toBe(1)
+			state:Set(1)
 			expect(fires).toBe(0)
 
-			state.Value = 4
-			expect(state.Value).toBe(4)
+			state:Set(4)
+			expect(state:Get()).toBe(4)
 			expect(fires).toBe(1)
 			expect(propertyName).toBe("Value")
 			expect(newValue).toBe(4)
 
-			state.Value = nil
-			expect(state.Value).toBeNil()
+			state:Set(nil)
+			expect(state:Get()).toBeNil()
 			state:Destroy()
 		end)
 
@@ -39,20 +39,20 @@ return function(context)
 			local state = Value(1)
 
 			expect(function()
-				state.Value = "nope"
+				state:Set("nope")
 			end).toThrow("Invalid value type!")
 
-			expect(state.Value).toBe(1)
+			expect(state:Get()).toBe(1)
 			state:Destroy()
 		end)
 
 		it("learns a type from the first non-nil assignment", function()
 			local state = Value(nil)
-			state.Value = "ready"
-			expect(state.Value).toBe("ready")
+			state:Set("ready")
+			expect(state:Get()).toBe("ready")
 
 			expect(function()
-				state.Value = 1
+				state:Set(1)
 			end).toThrow("Invalid value type!")
 
 			state:Destroy()
@@ -66,25 +66,25 @@ return function(context)
 			local state = Value(original)
 
 			original.counts.a = 9
-			expect(state.Value.counts.a).toBe(9)
+			expect(state:Get().counts.a).toBe(9)
 
-			local beforeInsert = state.Value
+			local beforeInsert = state:Get()
 			state:TableInsert("blue", { "items" })
 			expect(#beforeInsert.items).toBe(1)
-			expect(state.Value.items[2]).toBe("blue")
+			expect(state:Get().items[2]).toBe("blue")
 
-			local beforeSet = state.Value
+			local beforeSet = state:Get()
 			state:TableSet(2, { "counts", "a" })
 			expect(beforeSet.counts.a).toBe(9)
-			expect(state.Value.counts.a).toBe(2)
+			expect(state:Get().counts.a).toBe(2)
 
-			local beforeRemove = state.Value
+			local beforeRemove = state:Get()
 			state:TableRemove(1, { "items" })
 			expect(beforeRemove.items[1]).toBe("red")
-			expect(state.Value.items[1]).toBe("blue")
+			expect(state:Get().items[1]).toBe("blue")
 
 			state:TableSet({ reset = true })
-			expect(state.Value.reset).toBe(true)
+			expect(state:Get().reset).toBe(true)
 			state:Destroy()
 		end)
 

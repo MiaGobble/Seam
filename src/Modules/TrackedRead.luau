@@ -18,21 +18,6 @@ local ActiveNode = nil
 
 local TrackedRead = {}
 
-local function ReadState(thisValue)
-	local Pull = rawget(thisValue, "__SEAM_PULL")
-
-	if Pull ~= nil then
-		return Pull(thisValue)
-	end
-
-	-- Value always has __SEAM_LOCKED. A stored nil is an absent key, so rawget returns nil.
-	if rawget(thisValue, "__SEAM_LOCKED") ~= nil then
-		return rawget(thisValue, "__SEAM_VALUE")
-	end
-
-	return thisValue.Value
-end
-
 local function ReadEarlier(node, source, limitSlot : number) : boolean
 	for slot = SourceOrigin, limitSlot - 2, 2 do
 		if node[slot] == source then
@@ -64,12 +49,12 @@ function TrackedRead.Use(thisValue : any)
 
 			if Node[Cursor] == thisValue then
 				Node[ReadSlot] = Cursor + 2
-				return ReadState(thisValue)
+				return thisValue:Get()
 			end
 
 			-- A second read of a source already seen this run does not move the cursor.
 			if ReadEarlier(Node, thisValue, Cursor) then
-				return ReadState(thisValue)
+				return thisValue:Get()
 			end
 
 			Node[StableSlot] = false
@@ -80,14 +65,14 @@ function TrackedRead.Use(thisValue : any)
 			ReadEarlier(Node, thisValue, Node[DivergeSlot])
 			or AlreadyPending(Node, thisValue, Node[PendingCountSlot])
 		then
-			return ReadState(thisValue)
+			return thisValue:Get()
 		end
 
 		local Count = Node[PendingCountSlot]
 
 		Node[Node[PendingBaseSlot] + Count] = thisValue
 		Node[PendingCountSlot] = Count + 1
-		return ReadState(thisValue)
+		return thisValue:Get()
 	end
 
 	return thisValue

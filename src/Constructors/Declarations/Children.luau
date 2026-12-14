@@ -57,18 +57,18 @@ end
 return function(object : Instance, children : any) : {Destroy : () -> nil} | {Instance}
 	if typeof(children) == "table" then
 		if children.__SEAM_OBJECT and tostring(children.__SEAM_OBJECT) == "ComputedInstance" then
-			local ActiveChildren = ApplyChildren(object, children.Value)
+			local ActiveChildren = ApplyChildren(object, children:Get())
 
 			local Connection = Graph.Listen(children, function()
 				-- When computed updates, update the children
 
-				local DifferenceSet = GetOldChildren(ActiveChildren, children.Value)
+				local DifferenceSet = GetOldChildren(ActiveChildren, children:Get())
 
 				for _, child in DifferenceSet do
 					child:Destroy()
 				end
 
-				ActiveChildren = ApplyChildren(object, children.Value)
+				ActiveChildren = ApplyChildren(object, children:Get())
 			end)
 
 			-- Also make sure we clean things up when the parent is destroyed

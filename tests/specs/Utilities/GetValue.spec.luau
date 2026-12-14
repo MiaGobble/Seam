@@ -26,7 +26,7 @@ return function(context)
 			local state = Value(10)
 			expect(GetValue(state)).toBe(10)
 
-			state.Value = 20
+			state:Set(20)
 			expect(GetValue(state)).toBe(20)
 
 			state:Destroy()

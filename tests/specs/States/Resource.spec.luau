@@ -15,9 +15,9 @@ return function(context)
 				return "map"
 			end)
 
-			expect(resource.Status).toBe("Ready")
-			expect(resource.Value).toBe("map")
-			expect(resource.Error).toBeNil()
+			expect(resource:GetStatus()).toBe("Ready")
+			expect(resource:Get()).toBe("map")
+			expect(resource:GetError()).toBeNil()
 			expect(loads).toBe(1)
 
 			local fires = 0
@@ -26,7 +26,7 @@ return function(context)
 			end)
 			resource:Refresh()
 			expect(loads).toBe(2)
-			expect(resource.Value).toBe("map")
+			expect(resource:Get()).toBe("map")
 			expect(fires).toBe(2)
 			resource:Destroy()
 		end)
@@ -36,9 +36,9 @@ return function(context)
 				error("missing file")
 			end)
 
-			expect(resource.Status).toBe("Error")
-			expect(tostring(resource.Error)).toContain("missing file")
-			expect(resource.Value).toBeNil()
+			expect(resource:GetStatus()).toBe("Error")
+			expect(tostring(resource:GetError())).toContain("missing file")
+			expect(resource:Get()).toBeNil()
 			resource:Destroy()
 		end)
 
@@ -55,21 +55,21 @@ return function(context)
 				return id
 			end)
 
-			expect(resource.Status).toBe("Loading")
+			expect(resource:GetStatus()).toBe("Loading")
 			resource:Refresh()
 			expect(calls).toBe(2)
 
 			release = true
 			for _ = 1, 10 do
-				if resource.Status == "Ready" then
+				if resource:GetStatus() == "Ready" then
 					break
 				end
 
 				context.task.wait()
 			end
 
-			expect(resource.Status).toBe("Ready")
-			expect(resource.Value).toBe(2)
+			expect(resource:GetStatus()).toBe("Ready")
+			expect(resource:Get()).toBe(2)
 			resource:Destroy()
 		end)
 
@@ -78,15 +78,15 @@ return function(context)
 				return 1
 			end)
 
-			resource.Status = "Idle"
-			resource.Error = "held"
-			expect(resource.Status).toBe("Idle")
-			expect(resource.Error).toBe("held")
+			resource:SetStatus("Idle")
+			resource:SetError("held")
+			expect(resource:GetStatus()).toBe("Idle")
+			expect(resource:GetError()).toBe("held")
 
-			resource.Value = 5
-			expect(resource.Value).toBe(5)
-			expect(resource.Status).toBe("Ready")
-			expect(resource.Error).toBeNil()
+			resource:Set(5)
+			expect(resource:Get()).toBe(5)
+			expect(resource:GetStatus()).toBe("Ready")
+			expect(resource:GetError()).toBeNil()
 			resource:Destroy()
 		end)
 	end)
