@@ -8,10 +8,6 @@ local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
 local Bucket = require(Modules.Bucket)
-local Symbol = require(Modules.Symbol)
-
--- Constants
-const BEZIER_SYMBOL = Symbol.new("Bezier")
 
 local function ClampAlpha(alphaValue : number) : number
 	return math.clamp(alphaValue, 0, 1)
@@ -186,7 +182,7 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 
 	ActiveValue = {
 		__SEAM_STATE = true,
-		__SEAM_OBJECT = BEZIER_SYMBOL,
+		__SEAM_OBJECT = "Bezier",
 		__SEAM_BUCKET = BucketInstance,
 		Get = Get,
 		Set = Set,

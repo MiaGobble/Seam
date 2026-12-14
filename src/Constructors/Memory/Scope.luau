@@ -1,7 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local Bucket = require(Modules.Bucket)
-local Symbol = require(Modules.Symbol)
 local ConstructorMetadata = require(Modules.ConstructorMetadata)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 
@@ -18,7 +17,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 	scopedObjects = table.clone(scopedObjects)
 
 	local ScopeInstance = {
-		__SEAM_OBJECT = Symbol.new("Scope"),
+		__SEAM_OBJECT = "Scope",
 	}
 
 	function ScopeInstance.InnerScope(self : any, newScopedObjects : {[string] : any}?)
@@ -70,7 +69,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 		end
 
 		for object in self.Bucket.CleanupQueue do
-			if typeof(object) == "table" and object.__SEAM_OBJECT and tostring(object.__SEAM_OBJECT) == "Scope" then
+			if typeof(object) == "table" and object.__SEAM_OBJECT == "Scope" then
 				object:Destroy()
 				self.Bucket:Remove(object)
 			end

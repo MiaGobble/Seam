@@ -4,15 +4,11 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> (),
 }
 
--- Imports
-local Modules = script.Parent.Parent.Parent.Modules
-local Symbol = require(Modules.Symbol)
-
 return function(attributeName : string)
 	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k",})
 
-	EventBinding.__SEAM_INDEX = Symbol.new("OnAttributeChanged")
+	EventBinding.__SEAM_INDEX = "OnAttributeChanged"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	function EventBinding.Destroy(self : EventBinding)

@@ -4,11 +4,7 @@ local Graph = require(Modules.Graph)
 local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
-local Symbol = require(Modules.Symbol)
 local UpdateSignals = require(Modules.UpdateSignals)
-
--- Constants
-const RENDERED_SYMBOL = Symbol.new("RenderedInstance")
 
 return function(callback : (number) -> any?)
 	-- The callback runs every frame. Listeners wake only when the value changes.
@@ -54,7 +50,7 @@ return function(callback : (number) -> any?)
 
 	ActiveComputation = {
 		__SEAM_STATE = true,
-		__SEAM_OBJECT = RENDERED_SYMBOL,
+		__SEAM_OBJECT = "RenderedInstance",
 		__SEAM_BUCKET = BucketInstance,
 		Get = Get,
 		Bind = StateManager.Bind,

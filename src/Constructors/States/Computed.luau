@@ -2,11 +2,7 @@
 local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
-local Symbol = require(Modules.Symbol)
 local IsValueChanged = require(Modules.IsValueChanged)
-
--- Constants
-const COMPUTED_SYMBOL = Symbol.new("ComputedInstance")
 
 -- Called by the graph when a source changed, or by Get when the value is stale.
 local function Update(self)
@@ -53,7 +49,7 @@ end
 
 const COMPUTED_TEMPLATE = Graph.CreateTemplate({
 	__SEAM_STATE = true,
-	__SEAM_OBJECT = COMPUTED_SYMBOL,
+	__SEAM_OBJECT = "ComputedInstance",
 	IsInitialized = false,
 	Get = Get,
 	Bind = StateManager.Bind,

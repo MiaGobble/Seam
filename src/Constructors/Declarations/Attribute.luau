@@ -7,7 +7,6 @@ type EventBinding = {
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
-local Symbol = require(Modules.Symbol)
 
 return function(attributeName : string) : EventBinding
 	local EventBinding = {} :: EventBinding
@@ -31,7 +30,7 @@ return function(attributeName : string) : EventBinding
 		ActiveConnections[object] = nil
 	end
 
-	EventBinding.__SEAM_INDEX = Symbol.new("Attribute")
+	EventBinding.__SEAM_INDEX = "Attribute"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	EventBinding.Destroy = function(self : any)

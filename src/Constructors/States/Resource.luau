@@ -3,10 +3,6 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
-local Symbol = require(Modules.Symbol)
-
--- Constants
-const RESOURCE_SYMBOL = Symbol.new("Resource")
 
 return function(callback : () -> any)
 	local BucketInstance = Bucket.new()
@@ -84,7 +80,7 @@ return function(callback : () -> any)
 
 	ActiveResource = {
 		__SEAM_STATE = true,
-		__SEAM_OBJECT = RESOURCE_SYMBOL,
+		__SEAM_OBJECT = "Resource",
 		__SEAM_BUCKET = BucketInstance,
 		Get = Get,
 		Set = Set,

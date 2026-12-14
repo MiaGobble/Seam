@@ -11,10 +11,6 @@ local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
 local IsValueChanged = require(Modules.IsValueChanged)
-local Symbol = require(Modules.Symbol)
-
--- Constants
-const TWEEN_SYMBOL = Symbol.new("Tween")
 
 return function(value : any, tweenInformation : any)
 	local CurrentTarget = GetValue(value)
@@ -155,7 +151,7 @@ return function(value : any, tweenInformation : any)
 
 	ActiveValue = {
 		__SEAM_STATE = true,
-		__SEAM_OBJECT = TWEEN_SYMBOL,
+		__SEAM_OBJECT = "Tween",
 		__SEAM_BUCKET = BucketInstance,
 		Get = Get,
 		Set = Set,

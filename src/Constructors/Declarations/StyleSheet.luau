@@ -30,15 +30,12 @@ local CollectionService = game:GetService("CollectionService")
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local ConstructorMetadata = require(Modules.ConstructorMetadata)
-local Symbol = require(Modules.Symbol)
 local Scope = require(script.Parent.Parent.Memory.Scope)
 
 -- Variables
-local StyleSheetInstanceSymbol = Symbol.new("StyleSheetInstance")
-local StyleSheetGroupSymbol = Symbol.new("StyleSheetGroup")
 local ActiveStylesheets : {[Instance] : StyleSheetInstance} = {}
 
-StyleSheet.__SEAM_INDEX = Symbol.new("StyleSheet")
+StyleSheet.__SEAM_INDEX = "StyleSheet"
 StyleSheet.__SEAM_CAN_BE_SCOPED = false
 
 local function TrackResult(scope : ScopeLike, result : any)
@@ -157,7 +154,7 @@ function StyleSheet.new() : StyleSheetInstance
 	local Scopes : {[Instance] : ScopeLike} = {}
 	local StyleSheetObject = {}
 
-	StyleSheetObject.__SEAM_STYLESHEET_INSTANCE = StyleSheetInstanceSymbol
+	StyleSheetObject.__SEAM_STYLESHEET_INSTANCE = "StyleSheetInstance"
 
 	function StyleSheetObject.Style(_ : StyleSheetInstance, selector : string) : (Properties) -> ()
 		return function(properties : Properties)
@@ -243,8 +240,8 @@ end
 
 function StyleSheet.group(stylesheets : {[any] : StyleSheetInstance}) : StyleSheetGroup
 	return (setmetatable({
-		__SEAM_INDEX = StyleSheetGroupSymbol,
-		__SEAM_STYLESHEET_GROUP = StyleSheetGroupSymbol,
+		__SEAM_INDEX = "StyleSheetGroup",
+		__SEAM_STYLESHEET_GROUP = "StyleSheetGroup",
 	}, {
 		__call = function(_, instance : Instance, styleSheetKey : any)
 			local StyleSheetObject = stylesheets[styleSheetKey]

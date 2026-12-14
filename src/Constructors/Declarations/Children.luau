@@ -56,7 +56,7 @@ end
 
 return function(object : Instance, children : any) : {Destroy : () -> nil} | {Instance}
 	if typeof(children) == "table" then
-		if children.__SEAM_OBJECT and tostring(children.__SEAM_OBJECT) == "ComputedInstance" then
+		if children.__SEAM_OBJECT == "ComputedInstance" then
 			local ActiveChildren = ApplyChildren(object, children:Get())
 
 			local Connection = Graph.Listen(children, function()

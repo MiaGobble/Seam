@@ -4,17 +4,11 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> RBXScriptConnection,
 }
 
--- Imports
-local Modules = script.Parent.Parent.Parent.Modules
-local Symbol = require(Modules.Symbol)
-
-local ONEVENT_INDEX_SYMBOL = Symbol.new("OnEvent")
-
 return function(eventName : string) : RBXScriptConnection
 	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k",})
 
-	EventBinding.__SEAM_INDEX = ONEVENT_INDEX_SYMBOL
+	EventBinding.__SEAM_INDEX = "OnEvent"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	function EventBinding.Destroy(self : EventBinding)

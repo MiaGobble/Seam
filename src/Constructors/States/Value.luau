@@ -3,10 +3,6 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local IsValueChanged = require(Modules.IsValueChanged)
-local Symbol = require(Modules.Symbol)
-
--- Constants
-const VALUE_SYMBOL = Symbol.new("Value")
 
 local function CloneTableToPath(root : any, path : {any}?)
 	if typeof(root) ~= "table" then
@@ -152,7 +148,7 @@ return function(thisValue : any)
 	return {
 		__SEAM_STATE = true,
 		__SEAM_LOCKED = false,
-		__SEAM_OBJECT = VALUE_SYMBOL,
+		__SEAM_OBJECT = "Value",
 		__SEAM_VALUE = thisValue,
 		__SEAM_TYPE = ValueType,
 		Get = Get,

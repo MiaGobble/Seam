@@ -8,11 +8,9 @@ local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
 local IsValueChanged = require(Modules.IsValueChanged)
-local Symbol = require(Modules.Symbol)
 
 -- Constants
 const EPSILON = 0.001
-const SPRING_SYMBOL = Symbol.new("Spring")
 
 local function GetPositionAndVelocity(oldPosition : number, oldVelocity : number, target : number, dampening : any, speed : any, timeStarted : number) : (number, number)
 	local Dampening = (dampening :: any) :: number
@@ -276,7 +274,7 @@ return function(value : any, speed : any, dampening : any)
 
 	ActiveValue = {
 		__SEAM_STATE = true,
-		__SEAM_OBJECT = SPRING_SYMBOL,
+		__SEAM_OBJECT = "Spring",
 		__SEAM_BUCKET = BucketInstance,
 		Get = Get,
 		Set = Set,
