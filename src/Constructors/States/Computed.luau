@@ -2,8 +2,6 @@
 local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
-local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
 local Symbol = require(Modules.Symbol)
 local IsValueChanged = require(Modules.IsValueChanged)
 local TrackedRead = require(Modules.TrackedRead)
@@ -18,32 +16,7 @@ local PublicSlot = Graph.PublicSlot
 -- Constants
 const COMPUTED_SYMBOL = Symbol.new("ComputedInstance")
 
--- Variables
-const ComputedMethods = {}
-
-local function EnsureBucket(self)
-	local BucketInstance = self.__SEAM_BUCKET
-
-	if BucketInstance == nil then
-		BucketInstance = Bucket.new()
-		rawset(self, "__SEAM_BUCKET", BucketInstance)
-	end
-
-	return BucketInstance
-end
-
-local function EnsureAttached(self)
-	local AttachedSignal = self.__SEAM_ATTACHED
-
-	if AttachedSignal == nil then
-		AttachedSignal = Signal.new()
-		rawset(self, "__SEAM_ATTACHED", AttachedSignal)
-	end
-
-	return AttachedSignal
-end
-
-function ComputedMethods:Destroy()
+local function Destroy(self)
 	Graph.DestroyNode(self.__SEAM_NODE)
 
 	local BucketInstance = self.__SEAM_BUCKET
@@ -52,30 +25,6 @@ function ComputedMethods:Destroy()
 		BucketInstance:Destroy()
 	end
 end
-
-const ComputedMetatable = {
-	__index = function(self, index)
-		if index == "Value" then
-			return self.__SEAM_PULL(self)
-		elseif index == "AttachedToInstance" then
-			return EnsureAttached(self)
-		end
-
-		return ComputedMethods[index]
-	end,
-
-	__call = function(self, object : Instance, index : string)
-		EnsureAttached(self):Fire(object)
-
-		EnsureBucket(self):Add(StateManager.AttachStateToObject(object, {
-			Value = self.__SEAM_PULL,
-			Source = self,
-			PropertyName = index,
-		}))
-
-		return self
-	end,
-}
 
 local DriveNode = nil
 
@@ -91,12 +40,12 @@ local function Run(node)
 	node[DirtySlot] = false
 	TrackedRead.Start(node)
 
-	local Previous = rawget(Public, "__SEAM_VALUE")
+	local Previous = Public.__SEAM_VALUE
 	local IsFirstRun = not node[InitializedSlot]
 	local Result = TrackedRead.Call(node, node[CallbackSlot])
 
 	Graph.PopActive(node)
-	rawset(Public, "__SEAM_VALUE", Result)
+	Public.__SEAM_VALUE = Result
 	node[InitializedSlot] = true
 
 	if node[DestroyedSlot] then
@@ -120,11 +69,11 @@ local function RunDriven()
 	Run(DriveNode)
 end
 
-local function Ensure(public) : any
-	local Node = rawget(public, "__SEAM_NODE")
+local function Get(public) : any
+	local Node = public.__SEAM_NODE
 
 	if Node[DestroyedSlot] or Node[EvaluatingSlot] then
-		return rawget(public, "__SEAM_VALUE")
+		return public.__SEAM_VALUE
 	end
 
 	if not Node[InitializedSlot] or Node[DirtySlot] then
@@ -135,17 +84,19 @@ local function Ensure(public) : any
 		DriveNode = Previous
 	end
 
-	return rawget(public, "__SEAM_VALUE")
+	return public.__SEAM_VALUE
 end
 
 return function(callback : ((value : any) -> any) -> any?)
 	local Node = Graph.CreateNode()
-	local ActiveComputation = setmetatable({
+	local ActiveComputation = {
 		__SEAM_STATE = true,
-		__SEAM_PULL = Ensure,
 		__SEAM_NODE = Node,
 		__SEAM_OBJECT = COMPUTED_SYMBOL,
-	}, ComputedMetatable)
+		Get = Get,
+		Bind = StateManager.Bind,
+		Destroy = Destroy,
+	}
 
 	Node[CallbackSlot] = callback
 	Graph.SetEvaluate(Node, Run)

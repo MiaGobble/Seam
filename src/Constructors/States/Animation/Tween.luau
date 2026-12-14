@@ -10,9 +10,11 @@ local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
 local IsValueChanged = require(Modules.IsValueChanged)
 local Symbol = require(Modules.Symbol)
+
+-- Constants
+const TWEEN_SYMBOL = Symbol.new("Tween")
 
 return function(value : any, tweenInformation : any)
 	local CurrentTarget = GetValue(value)
@@ -25,7 +27,6 @@ return function(value : any, tweenInformation : any)
 	local IsAnimatable = next(Positions) ~= nil
 	local StartTime = os.clock()
 	local BucketInstance = Bucket.new()
-	local AttachedSignal = Signal.new()
 	local CurrentValue = CurrentTarget
 	local IsDestroyed = false
 	local ActiveValue : any
@@ -77,7 +78,7 @@ return function(value : any, tweenInformation : any)
 		return IsSettled
 	end
 
-	local function SetTarget(newTarget : any)
+	local function SetTarget(_, newTarget : any)
 		CurrentTarget = GetValue(newTarget)
 
 		if not IsAnimatable then
@@ -114,7 +115,7 @@ return function(value : any, tweenInformation : any)
 		end
 	end
 
-	local function SetCurrentValue(newValue : any)
+	local function Set(_, newValue : any)
 		AnimationScheduler.Remove(Step)
 
 		if not IsAnimatable then
@@ -133,60 +134,40 @@ return function(value : any, tweenInformation : any)
 		Publish(ValuePacker.PackValue(Positions, ValueType))
 	end
 
-	local TweenObject = {
-		__SEAM_OBJECT = Symbol.new("Tween"),
-		AttachedToInstance = AttachedSignal,
-	}
+	local function Get() : any
+		return CurrentValue
+	end
 
-	function TweenObject.Destroy()
+	local function GetTweenInfo() : any
+		return tweenInformation
+	end
+
+	local function SetTweenInfo(_, newTweenInformation : any)
+		tweenInformation = newTweenInformation
+	end
+
+	local function Destroy()
 		IsDestroyed = true
 		AnimationScheduler.Remove(Step)
 		BucketInstance:Destroy()
 		BucketInstance = nil
 	end
 
-	ActiveValue = setmetatable({
+	ActiveValue = {
 		__SEAM_STATE = true,
-	}, {
-		__call = function(self, object, index)
-			AttachedSignal:Fire(object)
-
-			BucketInstance:Add(StateManager.AttachStateToObject(object, {
-				Value = function()
-					return self.Value
-				end,
-
-				Source = self,
-
-				PropertyName = index,
-			}))
-
-			return ActiveValue
-		end,
-
-		__index = function(_, index)
-			if index == "Value" then
-				return CurrentValue
-			elseif index == "TweenInfo" then
-				return tweenInformation
-			end
-
-			return TweenObject[index]
-		end,
-
-		__newindex = function(_, index, newValue)
-			if index == "Target" then
-				SetTarget(newValue)
-			elseif index == "Value" then
-				SetCurrentValue(newValue)
-			elseif index == "TweenInfo" then
-				tweenInformation = newValue
-			end
-		end,
-	})
+		__SEAM_OBJECT = TWEEN_SYMBOL,
+		__SEAM_BUCKET = BucketInstance,
+		Get = Get,
+		Set = Set,
+		SetTarget = SetTarget,
+		GetTweenInfo = GetTweenInfo,
+		SetTweenInfo = SetTweenInfo,
+		Bind = StateManager.Bind,
+		Destroy = Destroy,
+	}
 
 	if typeof(value) == "table" and value.__SEAM_OBJECT then
-		value(ActiveValue, "Target")
+		value:Bind(ActiveValue, "Target")
 	end
 
 	return ActiveValue

@@ -16,11 +16,11 @@ return function(context)
 				table.insert(seen, { propertyName, value })
 			end)
 
-			state.Value = 4
+			state:Set(4)
 			expect(seen).toEqual({ { "Value", 4 } })
 
 			connection:Disconnect()
-			state.Value = 5
+			state:Set(5)
 			expect(#seen).toBe(1)
 			state:Destroy()
 		end)
@@ -31,14 +31,14 @@ return function(context)
 			local connection = OnChanged(state, function()
 				runs += 1
 
-				if state.Value < 3 then
-					state.Value += 1
+				if state:Get() < 3 then
+					state:Set(state:Get() + 1)
 				end
 			end)
 
-			state.Value = 1
+			state:Set(1)
 			expect(runs).toBe(1)
-			expect(state.Value).toBe(2)
+			expect(state:Get()).toBe(2)
 
 			connection:Disconnect()
 			state:Destroy()

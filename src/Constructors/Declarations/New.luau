@@ -43,7 +43,7 @@ local function New(class : string | Instance, properties : {[any] : any})
 		elseif typeof(property) == "table" or typeof(property) == "function" then
 			if ConstructorMetadata.GetType(property) == "object" then
 				-- A seam object is something like Computed, Value, or Spring
-				property(Object, index)
+				property:Bind(Object, index)
 			else
 				error(`Invalid property type! Expected Seam object or string, got table: {CreateDeepTraceback()}`)
 			end

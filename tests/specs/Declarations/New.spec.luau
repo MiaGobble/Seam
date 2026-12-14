@@ -28,7 +28,7 @@ return function(context)
 			expect(folder:GetAttribute("Role")).toBe("admin")
 			expect(folder:HasTag("Widget")).toBe(true)
 
-			name.Value = "Drawer"
+			name:Set("Drawer")
 			context.step(0)
 			expect(folder.Name).toBe("Drawer")
 

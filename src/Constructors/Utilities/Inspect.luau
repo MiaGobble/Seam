@@ -12,6 +12,6 @@ return function(object : any, debugName : string)
 	end
 
 	return Graph.Listen(object, function()
-		print(`SEAM_{debugName}.Value = {object.Value}`)
+		print(`SEAM_{debugName} = {object:Get()}`)
 	end)
 end

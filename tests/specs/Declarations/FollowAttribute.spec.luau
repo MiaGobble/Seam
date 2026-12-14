@@ -15,11 +15,11 @@ return function(context)
 			local disconnect = FollowAttribute("Role"):Bind(folder, role)
 
 			context.setAttribute(folder, "Role", "admin")
-			expect(role.Value).toBe("admin")
+			expect(role:Get()).toBe("admin")
 
 			disconnect()
 			context.setAttribute(folder, "Role", "guest")
-			expect(role.Value).toBe("admin")
+			expect(role:Get()).toBe("admin")
 			role:Destroy()
 		end)
 
@@ -30,7 +30,7 @@ return function(context)
 
 			context.fireEvent(folder, "Destroying")
 			context.setAttribute(folder, "Role", "guest")
-			expect(role.Value).toBe("old")
+			expect(role:Get()).toBe("old")
 			role:Destroy()
 		end)
 
@@ -38,19 +38,14 @@ return function(context)
 			local folder = Instance.new("Folder")
 			local writes = 0
 			local currentRole = "admin"
-			local role = setmetatable({}, {
-				__index = function(_, index)
-					if index == "Value" then
-						return currentRole
-					end
-				end,
-				__newindex = function(_, index, newValue)
-					if index == "Value" then
-						writes += 1
-						currentRole = newValue
-					end
-				end,
-			})
+			local function getRole()
+				return currentRole
+			end
+			local function setRole(_, newValue)
+				writes += 1
+				currentRole = newValue
+			end
+			local role = { Get = getRole, Set = setRole }
 
 			folder:SetAttribute("Role", "admin")
 			local disconnect = FollowAttribute("Role"):Bind(folder, role)
@@ -60,7 +55,7 @@ return function(context)
 
 			context.setAttribute(folder, "Role", "guest")
 			expect(writes).toBe(1)
-			expect(role.Value).toBe("guest")
+			expect(role:Get()).toBe("guest")
 
 			disconnect()
 		end)

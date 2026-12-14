@@ -46,7 +46,7 @@ return function(attributeName : string) : EventBinding
 
 		if typeof(attributeValue) == "table" and attributeValue.__SEAM_STATE == true then
 			local StateConnection = Graph.Listen(attributeValue, function()
-				object:SetAttribute(attributeName, attributeValue.Value)
+				object:SetAttribute(attributeName, attributeValue:Get())
 			end)
 
 			local DestroyingConnection = object.Destroying:Connect(function()
@@ -58,7 +58,7 @@ return function(attributeName : string) : EventBinding
 				DestroyingConnection = DestroyingConnection,
 			}
 
-			object:SetAttribute(attributeName, attributeValue.Value)
+			object:SetAttribute(attributeName, attributeValue:Get())
 
 			return function()
 				CleanupObjectConnection(object)

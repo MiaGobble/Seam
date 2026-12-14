@@ -1,10 +1,6 @@
 return function(state : any?, newValue : any?) : any?
-	if state == nil then
-		return newValue
-	end
-
-	if typeof(state) == "table" and state.Value ~= nil then
-		state.Value = newValue
+	if typeof(state) == "table" and typeof(state.Set) == "function" then
+		state:Set(newValue)
 	end
 
 	return newValue

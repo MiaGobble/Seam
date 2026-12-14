@@ -16,11 +16,11 @@ return function(context)
 			local disconnect = binding:Bind(folder, name)
 
 			context.changeProperty(folder, "Name", "Panel")
-			expect(name.Value).toBe("Panel")
+			expect(name:Get()).toBe("Panel")
 
 			disconnect()
 			context.changeProperty(folder, "Name", "Later")
-			expect(name.Value).toBe("Panel")
+			expect(name:Get()).toBe("Panel")
 			name:Destroy()
 		end)
 
@@ -32,7 +32,7 @@ return function(context)
 			binding:Destroy()
 
 			context.changeProperty(folder, "Name", "Gone")
-			expect(name.Value).toBe("Folder")
+			expect(name:Get()).toBe("Folder")
 			name:Destroy()
 		end)
 
@@ -40,19 +40,14 @@ return function(context)
 			local folder = Instance.new("Folder")
 			local writes = 0
 			local currentName = folder.Name
-			local name = setmetatable({}, {
-				__index = function(_, index)
-					if index == "Value" then
-						return currentName
-					end
-				end,
-				__newindex = function(_, index, newValue)
-					if index == "Value" then
-						writes += 1
-						currentName = newValue
-					end
-				end,
-			})
+			local function getName()
+				return currentName
+			end
+			local function setName(_, newValue)
+				writes += 1
+				currentName = newValue
+			end
+			local name = { Get = getName, Set = setName }
 			local disconnect = FollowProperty("Name"):Bind(folder, name)
 
 			context.changeProperty(folder, "Name", folder.Name)
@@ -60,7 +55,7 @@ return function(context)
 
 			context.changeProperty(folder, "Name", "Panel")
 			expect(writes).toBe(1)
-			expect(name.Value).toBe("Panel")
+			expect(name:Get()).toBe("Panel")
 
 			disconnect()
 		end)

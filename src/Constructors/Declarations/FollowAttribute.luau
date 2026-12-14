@@ -46,11 +46,11 @@ return function(attributeName : string) : EventBinding
 		local AttributeConnection = object:GetAttributeChangedSignal(attributeName):Connect(function()
 			local AttributeValue = object:GetAttribute(attributeName)
 
-			if AttributeValue == valueState.Value then
+			if AttributeValue == valueState:Get() then
 				return
 			end
 
-			valueState.Value = AttributeValue
+			valueState:Set(AttributeValue)
 		end)
 
 		local DestroyingConnection = object.Destroying:Connect(function()

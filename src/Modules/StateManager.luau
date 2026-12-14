@@ -127,8 +127,9 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 
 		TrackInstanceBinding(object, BucketInstance)
 	elseif ObjectType == "SeamObject" then
-		-- Propogate state value to a Seam state
+		-- Propogate state value to a Seam state through its setter, such as SetTarget for "Target"
 
+		local SetterName = `Set{stateInstance.PropertyName}`
 		local LastValue = nil
 
 		UpdateFunction = function()
@@ -144,7 +145,7 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 				return
 			end
 
-			object[stateInstance.PropertyName] = NewValue
+			object[SetterName](object, NewValue)
 			LastValue = NewValue
 		end
 	else
@@ -166,6 +167,30 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	end
 
 	return BucketInstance
+end
+
+-- Shared by every state as its Bind method. The bucket and AttachedToInstance are created on first use.
+function StateManager.Bind(state : any, object : any, propertyName : string)
+	local AttachedSignal = state.AttachedToInstance
+
+	if AttachedSignal ~= nil then
+		AttachedSignal:Fire(object)
+	end
+
+	local BucketInstance = state.__SEAM_BUCKET
+
+	if BucketInstance == nil then
+		BucketInstance = Bucket.new()
+		state.__SEAM_BUCKET = BucketInstance
+	end
+
+	BucketInstance:Add(StateManager.AttachStateToObject(object, {
+		Value = state.Get,
+		Source = state,
+		PropertyName = propertyName,
+	}))
+
+	return state
 end
 
 return StateManager

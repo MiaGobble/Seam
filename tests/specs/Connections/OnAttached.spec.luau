@@ -18,17 +18,17 @@ return function(context)
 				expect(attached).toBe(folder)
 			end)
 
-			state(folder, "Name")
+			state:Bind(folder, "Name")
 			context.step(0)
 			expect(hits).toBe(1)
 			expect(folder.Name).toBe("Panel")
 
-			state.Value = "Drawer"
+			state:Set("Drawer")
 			context.step(0)
 			expect(folder.Name).toBe("Drawer")
 
 			connection:Disconnect()
-			state(folder, "Name")
+			state:Bind(folder, "Name")
 			expect(hits).toBe(1)
 			state:Destroy()
 		end)

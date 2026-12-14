@@ -12,15 +12,11 @@ return function(context)
 			expect(SetValue(nil, 5)).toBe(5)
 		end)
 
-		it("writes states and tables that already have a Value field", function()
+		it("writes states through their Set method", function()
 			local state = Value(1)
 			expect(SetValue(state, 8)).toBe(8)
-			expect(state.Value).toBe(8)
+			expect(state:Get()).toBe(8)
 			state:Destroy()
-
-			local plain = { Value = 1 }
-			expect(SetValue(plain, 9)).toBe(9)
-			expect(plain.Value).toBe(9)
 		end)
 
 		it("leaves non-state values unchanged", function()
@@ -28,11 +24,23 @@ return function(context)
 			expect(SetValue("keep", "next")).toBe("next")
 		end)
 
-		it("does not assign through a state whose current value is nil", function()
+		it("writes a state whose current value is nil", function()
 			local state = Value(nil)
 			SetValue(state, 3)
-			expect(state.Value).toBeNil()
+			expect(state:Get()).toBe(3)
 			state:Destroy()
+		end)
+
+		it("leaves states without a Set method unchanged", function()
+			local source = Value(2)
+			local doubled = Seam.Computed(function(use)
+				return use(source) * 2
+			end)
+
+			expect(SetValue(doubled, 9)).toBe(9)
+			expect(doubled:Get()).toBe(4)
+			doubled:Destroy()
+			source:Destroy()
 		end)
 	end)
 end

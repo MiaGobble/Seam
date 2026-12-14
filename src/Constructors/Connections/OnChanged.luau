@@ -14,6 +14,6 @@ return function(object : any, callback : (propertyChanged : string, newValue : a
 	end
 
 	return Graph.Listen(object, function()
-		callback("Value", object.Value)
+		callback("Value", object:Get())
 	end)
 end

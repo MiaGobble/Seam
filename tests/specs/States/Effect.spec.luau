@@ -23,7 +23,7 @@ return function(context)
 			expect(seen).toBe(1)
 			expect(IsState(effect)).toBe(false)
 
-			health.Value = 4
+			health:Set(4)
 			expect(runs).toBe(2)
 			expect(seen).toBe(4)
 
@@ -49,15 +49,15 @@ return function(context)
 			end)
 
 			expect(seen).toBe(1)
-			choice.Value = false
+			choice:Set(false)
 			expect(runs).toBe(2)
 			expect(seen).toBe(10)
 
-			first.Value = 5
+			first:Set(5)
 			expect(runs).toBe(2)
 			expect(seen).toBe(10)
 
-			second.Value = 7
+			second:Set(7)
 			expect(runs).toBe(3)
 			expect(seen).toBe(7)
 
@@ -76,7 +76,7 @@ return function(context)
 			end)
 
 			effect:Destroy()
-			health.Value = 2
+			health:Set(2)
 			expect(runs).toBe(1)
 
 			health:Destroy()
@@ -96,7 +96,7 @@ return function(context)
 
 			expect(runs).toBe(1)
 			scope:Destroy()
-			health.Value = 2
+			health:Set(2)
 			expect(runs).toBe(1)
 
 			health:Destroy()

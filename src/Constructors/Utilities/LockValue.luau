@@ -3,6 +3,7 @@ return function(lockedValue : any) : nil
 		error("You can only lock a value state")
 	end
 
-	lockedValue.__LOCKED = true
+	lockedValue.__SEAM_LOCKED = true
+	lockedValue:Destroy()
 	return nil
 end

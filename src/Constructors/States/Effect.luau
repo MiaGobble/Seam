@@ -8,13 +8,9 @@ local EvaluatingSlot = Graph.EvaluatingSlot
 local DestroyedSlot = Graph.DestroyedSlot
 local CallbackSlot = Graph.CallbackSlot
 
-local EffectMetatable = {
-	__index = {
-		Destroy = function(self)
-			Graph.DestroyNode(self.__SEAM_NODE)
-		end,
-	},
-}
+local function Destroy(self)
+	Graph.DestroyNode(self.__SEAM_NODE)
+end
 
 local function Run(node)
 	if node[DestroyedSlot] or node[EvaluatingSlot] then
@@ -46,7 +42,8 @@ return function(callback : ((value : any) -> any) -> ())
 	Graph.SetEvaluate(Node, Run)
 	Run(Node)
 
-	return setmetatable({
+	return {
 		__SEAM_NODE = Node,
-	}, EffectMetatable)
+		Destroy = Destroy,
+	}
 end

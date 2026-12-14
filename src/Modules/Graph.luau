@@ -22,8 +22,8 @@
 	node is a single dirty flag.
 
 	The first read of a chain that has never evaluated is the one place a
-	call would still nest: reading .Value runs that computed, which reads the
-	previous .Value, and so on. Drive calls the next computed directly, so
+	call would still nest: :Get() runs that computed, which reads the
+	previous :Get(), and so on. Drive calls the next computed directly, so
 	the parent continues after that call returns. After 128 layers the rest
 	of the chain runs in segments. Each segment is one coroutine with its
 	own stack, and an explicit stack of those segments keeps the parent
@@ -41,7 +41,8 @@
 
 	A state that stores a value calls Graph.Notify(publicObject) after a
 	write that actually changed the value. publicObject is the table you
-	return. Set __SEAM_STATE = true on that table so use() will track it.
+	return. Set __SEAM_STATE = true and a Get method on that table so use()
+	will track it.
 	Value, Spring, Tween, Rendered, and Resource all do this.
 
 	An effect calls Graph.Listen(source, callback). The callback runs in the
@@ -51,7 +52,7 @@
 	A computed is a node, not a Listen callback, because it has its own
 	dependents. CreateNode() allocates the array. Register(publicObject, node)
 	publishes it. use() calls Subscribe(dependency, node) for each state it
-	reads. Reading .Value before the node has run calls Drive(evaluate).
+	reads. Calling :Get() before the node has run calls Drive(evaluate).
 	After evaluate, Notify only when the result changed.
 ]]
 
@@ -525,7 +526,7 @@ function Graph.Subscribe(source : any, node : Node)
 
 	-- A listener subscribed after the write still needs the pending value.
 	if typeof(source) == "table" then
-		local SourceNode = rawget(source, "__SEAM_NODE")
+		local SourceNode = source.__SEAM_NODE
 
 		if SourceNode ~= nil and SourceNode[DIRTY] and not SourceNode[EVALUATING] and not ShouldDefer(SourceNode) then
 			Queue(SourceNode)
