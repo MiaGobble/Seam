@@ -1,10 +1,13 @@
 --[[
 	The links between nodes. Every link is stored on both ends:
 
-	- The source keeps its readers in Dependents.
-	- The reader keeps (source, index) pairs in Sources, where index is the
-	  reader's position in that source's Dependents. With it, unlinking is a
-	  swap-remove instead of a search.
+	- The source keeps its readers in its Dependents list.
+	- The reader keeps (source, index) pairs in its own array part, where
+	  index is the reader's position in that source's Dependents. With it,
+	  unlinking is a swap-remove instead of a search.
+
+	So node[1] is its first source, node[2] its index in that source's
+	Dependents, node[3] the second source, and so on.
 
 	A reader's rank is one more than the highest rank it reads. A plain
 	source such as a Value has no Rank and counts as 0. Rank only goes up.
@@ -21,12 +24,10 @@ local Scheduler = require(script.Parent.Scheduler)
 -- Variables
 local RaisingNodes : {[Node] : boolean} = {} -- Guards SetRank against a cycle
 
--- Returns the index of the pair for this source in node.Sources.
+-- Returns where the pair for this source starts in the node's array part.
 function Edges.FindSource(node : Node, source : any) : number?
-	local Sources = node.Sources
-
-	for index = 1, #Sources, 2 do
-		if Sources[index] == source then
+	for index = 1, #node, 2 do
+		if node[index] == source then
 			return index
 		end
 	end
@@ -42,13 +43,12 @@ function Edges.ForgetSource(node : Node, source : any)
 		return
 	end
 
-	local Sources = node.Sources
-	local LastIndex = #Sources - 1
+	local LastIndex = #node - 1
 
-	Sources[Index] = Sources[LastIndex]
-	Sources[Index + 1] = Sources[LastIndex + 1]
-	Sources[LastIndex + 1] = nil
-	Sources[LastIndex] = nil
+	node[Index] = node[LastIndex]
+	node[Index + 1] = node[LastIndex + 1]
+	node[LastIndex + 1] = nil
+	node[LastIndex] = nil
 end
 
 -- Raises a node's rank, then its readers'. A dirty node is queued again at the new rank.
@@ -88,12 +88,11 @@ function Edges.Subscribe(source : any, node : Node)
 	end
 
 	local DependentIndex = #Dependents + 1
-	local Sources = node.Sources
-	local PairIndex = #Sources + 1
+	local PairIndex = #node + 1
 
 	Dependents[DependentIndex] = node
-	Sources[PairIndex] = source
-	Sources[PairIndex + 1] = DependentIndex
+	node[PairIndex] = source
+	node[PairIndex + 1] = DependentIndex
 
 	Edges.SetRank(node, (source.Rank or 0) + 1)
 
@@ -112,7 +111,7 @@ function Edges.Unsubscribe(source : any, node : Node)
 	end
 
 	local Dependents = source.Dependents
-	local DependentIndex = node.Sources[PairIndex + 1]
+	local DependentIndex = node[PairIndex + 1]
 
 	if Dependents ~= nil then
 		local LastIndex = #Dependents
@@ -124,7 +123,7 @@ function Edges.Unsubscribe(source : any, node : Node)
 			local MovedPairIndex = Edges.FindSource(Moved, source)
 
 			if MovedPairIndex ~= nil then
-				Moved.Sources[MovedPairIndex + 1] = DependentIndex
+				Moved[MovedPairIndex + 1] = DependentIndex
 			end
 		end
 

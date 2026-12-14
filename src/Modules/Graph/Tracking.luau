@@ -5,11 +5,13 @@
 	Evaluate runs the callback with Use. Commit then links whatever Use saw.
 
 	Most runs read the same sources in the same order as the run before, so
-	Use first compares each read with the next pair in node.Sources. While
-	they match, nothing is linked or unlinked. At the first read that
-	differs, the rest of the run's reads are collected in NewReads, and
-	Commit relinks: the matching prefix stays, NewReads are appended, and
-	sources nobody read this time are unlinked.
+	Use compares each read with the next source pair on the node (see
+	Edges) and moves ReadIndex past it. While they match, nothing is linked
+	or unlinked. At the first read that differs, IsReadStable turns off,
+	ReadIndex stops where the match ended, and the rest of the run's reads
+	are collected in a list. Commit then relinks: the matching prefix stays,
+	the collected reads are appended, and sources nobody read this time are
+	unlinked.
 ]]
 
 local Tracking = {}
@@ -25,13 +27,16 @@ local IsState = require(Utilities.IsState)
 -- Variables
 local Reader : Node = nil -- The node whose callback is running
 
--- Nodes that are evaluating, innermost last. Pull clears their flags if a read throws.
+-- Nodes between Evaluate and Commit, innermost last. Pull clears their flags if a read throws.
 local Evaluating : {Node} = {}
 local EvaluatingCount = 0
 
-local function WasReadBefore(sources : {any}, source : any, endIndex : number) : boolean
+-- Reads collected after a run stops matching, one reusable list per nesting depth.
+local NewReadsByDepth : {{any}} = {}
+
+local function WasReadBefore(node : Node, source : any, endIndex : number) : boolean
 	for index = 1, endIndex - 2, 2 do
-		if sources[index] == source then
+		if node[index] == source then
 			return true
 		end
 	end
@@ -39,18 +44,15 @@ local function WasReadBefore(sources : {any}, source : any, endIndex : number) :
 	return false
 end
 
--- Switches from comparing to collecting, starting at this pair.
-local function Diverge(node : Node, pairIndex : number)
-	node.IsReadStable = false
-	node.DivergeIndex = pairIndex
-
-	local NewReads = node.NewReads
+local function GetNewReads() : {any}
+	local NewReads = NewReadsByDepth[EvaluatingCount]
 
 	if NewReads == nil then
-		node.NewReads = {}
-	else
-		table.clear(NewReads)
+		NewReads = {}
+		NewReadsByDepth[EvaluatingCount] = NewReads
 	end
+
+	return NewReads
 end
 
 function Tracking.Use(value : any)
@@ -59,39 +61,36 @@ function Tracking.Use(value : any)
 	end
 
 	local Node = Reader
-	local Sources = Node.Sources
+	local Cursor = Node.ReadIndex
 
 	if Node.IsReadStable then
-		local Cursor = Node.ReadIndex
-
 		-- Same source as last run, in the same place.
-		if Sources[Cursor] == value then
+		if Node[Cursor] == value then
 			Node.ReadIndex = Cursor + 2
 			return value:Get()
 		end
 
 		-- A second read of a source already seen this run.
-		if WasReadBefore(Sources, value, Cursor) then
+		if WasReadBefore(Node, value, Cursor) then
 			return value:Get()
 		end
 
-		Diverge(Node, Cursor)
-	elseif WasReadBefore(Sources, value, Node.DivergeIndex) or table.find(Node.NewReads, value) then
+		Node.IsReadStable = false
+	elseif WasReadBefore(Node, value, Cursor) or table.find(GetNewReads(), value) then
 		return value:Get()
 	end
 
-	table.insert(Node.NewReads, value)
+	table.insert(GetNewReads(), value)
 	return value:Get()
 end
 
--- Makes node.Sources match this run: the matching prefix, then NewReads, in read order.
+-- Makes the node's source pairs match this run: the matching prefix, then the new reads, in read order.
 local function Relink(node : Node)
-	local Sources = node.Sources
-	local NewReads = node.NewReads
+	local NewReads = GetNewReads()
 	local Wanted = {}
 
-	for index = 1, node.DivergeIndex - 2, 2 do
-		table.insert(Wanted, Sources[index])
+	for index = 1, node.ReadIndex - 2, 2 do
+		table.insert(Wanted, node[index])
 	end
 
 	for _, source in NewReads do
@@ -105,8 +104,8 @@ local function Relink(node : Node)
 	-- Unsubscribe swaps the last pair into this index, so only move on after a kept source.
 	local Index = 1
 
-	while Index <= #Sources do
-		local Source = Sources[Index]
+	while Index <= #node do
+		local Source = node[Index]
 
 		if table.find(Wanted, Source) then
 			Index += 2
@@ -121,14 +120,14 @@ local function Relink(node : Node)
 
 		if Found == nil then
 			Edges.Subscribe(source, node)
-			Found = #Sources - 1
+			Found = #node - 1
 		end
 
 		local Target = position * 2 - 1
 
 		if Found ~= Target then
-			Sources[Found], Sources[Target] = Sources[Target], Sources[Found]
-			Sources[Found + 1], Sources[Target + 1] = Sources[Target + 1], Sources[Found + 1]
+			node[Found], node[Target] = node[Target], node[Found]
+			node[Found + 1], node[Target + 1] = node[Target + 1], node[Found + 1]
 		end
 	end
 end
@@ -150,8 +149,6 @@ function Tracking.Evaluate(node : Node) : any
 	local Result = node.Callback(Tracking.Use)
 
 	Reader = PreviousReader
-	Evaluating[EvaluatingCount] = nil
-	EvaluatingCount -= 1
 
 	return Result
 end
@@ -159,23 +156,16 @@ end
 -- Links the reads from Evaluate, then clears the evaluating flag.
 -- Linking can flush, and this run already read the sources it is linking, so the flag stays on until the end.
 function Tracking.Commit(node : Node)
+	local IsUnchanged = node.IsReadStable and node.ReadIndex > #node -- Every source was read again, in order
+
 	if node.IsDestroyed then
-		node.IsEvaluating = false
-		return
+		table.clear(GetNewReads())
+	elseif not IsUnchanged then
+		Relink(node)
 	end
 
-	if node.IsReadStable then
-		-- Every source was read again, in order.
-		if node.ReadIndex > #node.Sources then
-			node.IsEvaluating = false
-			return
-		end
-
-		-- This run stopped early. The sources it skipped are dropped.
-		Diverge(node, node.ReadIndex)
-	end
-
-	Relink(node)
+	Evaluating[EvaluatingCount] = nil
+	EvaluatingCount -= 1
 	node.IsEvaluating = false
 end
 
@@ -184,6 +174,12 @@ function Tracking.Reset()
 	for index = EvaluatingCount, 1, -1 do
 		Evaluating[index].IsEvaluating = false
 		Evaluating[index] = nil
+
+		local NewReads = NewReadsByDepth[index]
+
+		if NewReads ~= nil then
+			table.clear(NewReads)
+		end
 	end
 
 	EvaluatingCount = 0
