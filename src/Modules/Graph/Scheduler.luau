@@ -97,11 +97,11 @@ function Scheduler.Flush()
 				Index += 1
 
 				-- A node whose rank rose since it was queued is also in a later bucket.
-				if Node == nil or not Node.IsDirty or Node.IsDestroyed or Node.Rank ~= rank then
+				if Node == nil or Node.Status ~= "Dirty" or Node.Rank ~= rank then
 					continue
 				end
 
-				Node.IsDirty = false
+				Node.Status = "Clean"
 				Node.Update(Node)
 			end
 
@@ -123,11 +123,12 @@ end
 
 @native
 function Scheduler.MarkDirty(node : Node)
-	if node.IsDestroyed or node.IsEvaluating or node.IsDirty then
+	-- A running node already reads the latest values, and a destroyed one never runs again.
+	if node.Status ~= "Clean" then
 		return
 	end
 
-	node.IsDirty = true
+	node.Status = "Dirty"
 
 	if ShouldDefer(node) then
 		return

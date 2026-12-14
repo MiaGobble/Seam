@@ -137,8 +137,7 @@ function Tracking.Evaluate(node : Node) : any
 	EvaluatingCount += 1
 	Evaluating[EvaluatingCount] = node
 
-	node.IsEvaluating = true
-	node.IsDirty = false
+	node.Status = "Evaluating"
 	node.ReadIndex = 1
 	node.IsReadStable = true
 
@@ -153,12 +152,12 @@ function Tracking.Evaluate(node : Node) : any
 	return Result
 end
 
--- Links the reads from Evaluate, then clears the evaluating flag.
--- Linking can flush, and this run already read the sources it is linking, so the flag stays on until the end.
+-- Links the reads from Evaluate, then marks the node clean.
+-- Linking can flush, and this run already read the sources it is linking, so it stays Evaluating until the end.
 function Tracking.Commit(node : Node)
 	local IsUnchanged = node.IsReadStable and node.ReadIndex > #node -- Every source was read again, in order
 
-	if node.IsDestroyed then
+	if node.Status == "Destroyed" then
 		table.clear(GetNewReads())
 	elseif not IsUnchanged then
 		Relink(node)
@@ -166,13 +165,21 @@ function Tracking.Commit(node : Node)
 
 	Evaluating[EvaluatingCount] = nil
 	EvaluatingCount -= 1
-	node.IsEvaluating = false
+
+	if node.Status == "Evaluating" then
+		node.Status = "Clean"
+	end
 end
 
--- Clears the evaluating flag on every node a failed read left running.
+-- Marks clean every node a failed read left evaluating.
 function Tracking.Reset()
 	for index = EvaluatingCount, 1, -1 do
-		Evaluating[index].IsEvaluating = false
+		local Node = Evaluating[index]
+
+		if Node.Status == "Evaluating" then
+			Node.Status = "Clean"
+		end
+
 		Evaluating[index] = nil
 
 		local NewReads = NewReadsByDepth[index]

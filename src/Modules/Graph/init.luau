@@ -30,12 +30,14 @@
 local Graph = {}
 
 -- Types
+-- Clean: up to date. Dirty: a source changed, so it runs again. Evaluating: its callback is running.
+-- Destroyed: unlinked for good.
+export type Status = "Clean" | "Dirty" | "Evaluating" | "Destroyed"
+
 export type Node = {
 	-- Every node
 	Rank : number, -- One more than the highest rank it reads. Sources without a Rank count as 0
-	IsDirty : boolean,
-	IsEvaluating : boolean,
-	IsDestroyed : boolean,
+	Status : Status,
 	Update : (Node) -> (), -- Called by Flush and Pull when the node is dirty
 	Callback : any,
 	Get : ((Node) -> any)?, -- A node that can be read waits for a read while nothing listens to it
@@ -44,9 +46,9 @@ export type Node = {
 	Dependents : {Node}?, -- The nodes that read this one. nil when there are none
 	[number] : any,
 
-	-- Read tracking (see Tracking)
-	ReadIndex : number,
-	IsReadStable : boolean,
+	-- Read tracking (see Tracking). Set by the first Evaluate
+	ReadIndex : number?,
+	IsReadStable : boolean?,
 }
 
 -- Imports
@@ -63,14 +65,17 @@ Graph.Commit = Tracking.Commit
 Graph.Pull = Pull.Run
 
 local function UpdateListener(node : any)
-	if node.IsDestroyed or node.IsEvaluating then
+	if node.Status == "Destroyed" or node.Status == "Evaluating" then
 		return
 	end
 
 	-- A write inside the callback cannot queue this listener again in the same flush.
-	node.IsEvaluating = true
+	node.Status = "Evaluating"
 	node.Callback()
-	node.IsEvaluating = false
+
+	if node.Status == "Evaluating" then
+		node.Status = "Clean"
+	end
 end
 
 local function DisconnectListener(node : any)
@@ -79,33 +84,34 @@ local function DisconnectListener(node : any)
 	end
 
 	node.Connected = false
-	node.IsDestroyed = true
+	node.Status = "Destroyed"
 	Edges.Unsubscribe(node.Source, node)
 end
 
--- Adds the graph fields to a new state table and returns it.
-function Graph.InitNode(node : any, update : (any) -> (), callback : any) : Node
-	node.Rank = 1
-	node.IsDirty = false
-	node.IsEvaluating = false
-	node.IsDestroyed = false
-	node.Update = update
-	node.Callback = callback
-	node.ReadIndex = 1
-	node.IsReadStable = true
+-- Adds the graph fields to a state's fields. Build it once per kind of node, then table.clone it for each
+-- new node and set Callback: a clone is one allocation with room for every field.
+function Graph.CreateTemplate(fields : any, update : (any) -> ()) : Node
+	fields.Rank = 1
+	fields.Status = "Clean"
+	fields.Update = update
+	fields.Callback = false
 
-	return node
+	return fields
 end
+
+const LISTENER_TEMPLATE = Graph.CreateTemplate({
+	Connected = true,
+	Source = false,
+	Disconnect = DisconnectListener,
+}, UpdateListener)
 
 -- Runs the callback after every change to source, in the same flush.
 -- The returned node doubles as the connection: it has Connected and Disconnect, like an RBXScriptConnection.
 function Graph.Listen(source : any, callback : () -> ())
-	local Listener = Graph.InitNode({
-		Connected = true,
-		Source = source,
-		Disconnect = DisconnectListener,
-	}, UpdateListener, callback)
+	local Listener = table.clone(LISTENER_TEMPLATE)
 
+	Listener.Source = source
+	Listener.Callback = callback
 	Edges.Subscribe(source, Listener)
 
 	return Listener
@@ -113,7 +119,7 @@ end
 
 -- Unlinks the node from what it reads and from what reads it. Its readers stay alive.
 function Graph.DestroyNode(node : any)
-	node.IsDestroyed = true
+	node.Status = "Destroyed"
 
 	-- Each Unsubscribe removes the last pair.
 	for index = #node - 1, 1, -2 do

@@ -10,7 +10,7 @@ const COMPUTED_SYMBOL = Symbol.new("ComputedInstance")
 
 -- Called by the graph when a source changed, or by Get when the value is stale.
 local function Update(self)
-	if self.IsDestroyed or self.IsEvaluating then
+	if self.Status == "Destroyed" or self.Status == "Evaluating" then
 		return
 	end
 
@@ -23,7 +23,7 @@ local function Update(self)
 	self.IsInitialized = true
 	Graph.Commit(self)
 
-	if self.IsDestroyed or IsFirstRun or not IsValueChanged(Previous, Result) then
+	if self.Status == "Destroyed" or IsFirstRun or not IsValueChanged(Previous, Result) then
 		return
 	end
 
@@ -31,7 +31,10 @@ local function Update(self)
 end
 
 local function Get(self) : any
-	if (self.IsDirty or not self.IsInitialized) and not self.IsEvaluating and not self.IsDestroyed then
+	local Status = self.Status
+
+	-- Never run, or a source changed while nothing was listening.
+	if Status == "Dirty" or (Status == "Clean" and not self.IsInitialized) then
 		Graph.Pull(self)
 	end
 
@@ -48,13 +51,19 @@ local function Destroy(self)
 	end
 end
 
+const COMPUTED_TEMPLATE = Graph.CreateTemplate({
+	__SEAM_STATE = true,
+	__SEAM_OBJECT = COMPUTED_SYMBOL,
+	IsInitialized = false,
+	Get = Get,
+	Bind = StateManager.Bind,
+	Destroy = Destroy,
+}, Update)
+
 return function(callback : ((value : any) -> any) -> any?)
-	return Graph.InitNode({
-		__SEAM_STATE = true,
-		__SEAM_OBJECT = COMPUTED_SYMBOL,
-		IsInitialized = false,
-		Get = Get,
-		Bind = StateManager.Bind,
-		Destroy = Destroy,
-	}, Update, callback)
+	local ActiveComputation = table.clone(COMPUTED_TEMPLATE)
+
+	ActiveComputation.Callback = callback
+
+	return ActiveComputation
 end

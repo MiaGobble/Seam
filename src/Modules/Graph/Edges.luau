@@ -53,14 +53,14 @@ end
 
 -- Raises a node's rank, then its readers'. A dirty node is queued again at the new rank.
 function Edges.SetRank(node : Node, rank : number)
-	if node.IsDestroyed or node.Rank >= rank or RaisingNodes[node] then
+	if node.Status == "Destroyed" or node.Rank >= rank or RaisingNodes[node] then
 		return
 	end
 
 	RaisingNodes[node] = true
 	node.Rank = rank
 
-	if node.IsDirty and not node.IsEvaluating then
+	if node.Status == "Dirty" then
 		Scheduler.Enqueue(node)
 	end
 
@@ -97,7 +97,7 @@ function Edges.Subscribe(source : any, node : Node)
 	Edges.SetRank(node, (source.Rank or 0) + 1)
 
 	-- A computed that was left dirty for lack of readers has one now.
-	if source.IsDirty and not source.IsEvaluating then
+	if source.Status == "Dirty" then
 		Scheduler.Queue(source)
 	end
 end
