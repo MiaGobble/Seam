@@ -21,7 +21,7 @@ Tables passed in are cloned before storage.
 Returns the current value.
 
 #### `Set(NewValue : any)`
-Writes a new value. After the first non-nil write, the value's type is locked; a different type errors. A write that does not change the value does not notify listeners.
+Writes a new value. After the first non-nil write, the value's type is locked; a different type errors. Turn that off with [`IgnoreValueType`](/docs/API/utilities/Configure#ignorevaluetype-boolean). A write that does not change the value does not notify listeners.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
 Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.

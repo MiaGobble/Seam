@@ -133,3 +133,22 @@ it("rejects an AnimationSignal that is not a signal", function()
 		Configure({ AnimationSignal = {} })
 	end).toThrow("must be a signal")
 end)
+
+it("lets a Value change type with IgnoreValueType", function()
+	expect(Configuration.Get("IgnoreValueType")).toBe(false)
+
+	Configure({ IgnoreValueType = true })
+
+	local state = Seam.Value(1)
+	state:Set("one")
+	expect(state:Get()).toBe("one")
+
+	Configure({ IgnoreValueType = false })
+
+	expect(function() -- Locked again, to the type it holds now
+		state:Set(1)
+	end).toThrow("Invalid value type!")
+
+	state:Set("two")
+	expect(state:Get()).toBe("two")
+end)

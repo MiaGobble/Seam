@@ -38,6 +38,17 @@ How many times a second `Rendered` callbacks run. Defaults to `math.huge`, which
 
 The callback's delta time still covers all the time since its last run, so code that scales by delta time keeps its speed. Must be above `0`, and can be changed at any time.
 
+#### `IgnoreValueType : boolean`
+When `true`, a `Value` can change type, like going from a number to a string. Defaults to `false`, where a `Value` keeps the type of its first non-nil value and errors if you set another type.
+
+:::warning
+
+This is unsafe. The type lock catches mistakes where they happen. Without it, a wrong type gets through `Set` and breaks something else later, like a spring that can't animate a string, or a property that rejects the value.
+
+:::
+
+If you turn it back off, each `Value` locks to the type it holds at that moment.
+
 #### `AnimationSignal : RBXScriptSignal | Signal`
 The signal that springs and tweens update on. Each time it fires counts as one frame. When unset, Seam uses `PreRender` on the client and `Heartbeat` on the server.
 

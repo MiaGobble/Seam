@@ -3,6 +3,7 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local IsValueChanged = require(Modules.IsValueChanged)
+local Configuration = require(Modules.Configuration)
 
 local function CloneTableToPath(root : any, path : {any}?)
 	if typeof(root) ~= "table" then
@@ -78,7 +79,12 @@ local function Set(self, newValue : any)
 
 	local ValueType = self.__SEAM_TYPE
 
-	if ValueType ~= nil then
+	if Configuration.Get("IgnoreValueType") then
+		-- Still tracked, so turning the setting off locks to the current type
+		if newValue ~= nil then
+			self.__SEAM_TYPE = typeof(newValue)
+		end
+	elseif ValueType ~= nil then
 		if newValue ~= nil and typeof(newValue) ~= ValueType then
 			error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
 		end
