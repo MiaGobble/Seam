@@ -9,18 +9,9 @@ export type BaseState<T> = {
 }
 
 export type Child = Instance | BaseState<any> | {[unknown] : Child}
-export type ConstructorDecompiled = {__CALLBACK : (...any) -> any} & {[string] : any}
-export type ConstructorCompiled = ((...any) -> any) | typeof(setmetatable({}, {__call = function() end}))
-export type ObjectDecompiled = {
-	__CALLBACK : ((...any) -> any)?,
-	__INDEX : ((self : any, index : string) -> any)?,
-	__NEWINDEX : ((self : any, index : string, value : any) -> ())?,
-} & {[string] : any}
-export type ObjectCompiled = typeof(setmetatable({}, {__call = function() end})) & {[string] : any}
 
--- Aliases to allow usage in UDTF
+-- Alias to allow usage in UDTF
 type IndexOf<T, U> = index<T, U>
-type KeyOf<T> = keyof<T>
 
 type Classes = InstanceTypeMap.Classes
 type ClassNames = string | InstanceTypeMap.ClassNames
@@ -117,16 +108,6 @@ end
 type NewProperties<T> = IndexOf<Properties, GetNewPropertiesKey<T>>
 
 export type NewConstructor = <T>(class : T & (InhibitClassNames<T> | "" | Instance), properties : NewProperties<T>) -> (ResolveNewClass<T>)
-
-export type SequenceKeyframe = {number | () -> nil}
-export type EventSequenceInstance = {
-	Play : (EventSequenceInstance) -> nil,
-	Stop : (EventSequenceInstance) -> nil,
-	Pause : (EventSequenceInstance) -> nil,
-	Resume : (EventSequenceInstance) -> nil,
-	Looped : boolean,
-	LoopDelayTime : number,
-}
 
 export type StyleRule = {
 	Selector : string,
