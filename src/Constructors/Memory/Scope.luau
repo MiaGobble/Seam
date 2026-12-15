@@ -60,10 +60,15 @@ local function CreateScope(scopedObjects : {[string] : any})
 			return
 		end
 
-		for object in self.Bucket.CleanupQueue do
-			if typeof(object) == "table" and object.__SEAM_OBJECT == "Scope" then
-				object:Destroy()
-				self.Bucket:Remove(object)
+		local Queue = self.Bucket.CleanupQueue
+
+		-- Backwards, because Remove swaps the last pair into the removed slot.
+		for index = #Queue - 1, 1, -2 do
+			local Object = Queue[index]
+
+			if typeof(Object) == "table" and Object.__SEAM_OBJECT == "Scope" then
+				Object:Destroy()
+				self.Bucket:Remove(Object)
 			end
 		end
 	end
