@@ -22,7 +22,6 @@ return function(context)
 				"Inspect",
 				"IsState",
 				"Lifetime",
-				"LockValue",
 				"New",
 				"OnAttached",
 				"OnAttributeChanged",

@@ -108,5 +108,16 @@ return function(context)
 			state:Destroy()
 			tableState:Destroy()
 		end)
+
+		it("rejects writes after it is locked and still allows reads", function()
+			local state = Value("open")
+			state:Lock()
+
+			expect(state:Get()).toBe("open")
+			expect(function()
+				state:Set("closed")
+			end).toThrow("Attempt to modify value when locked.")
+			expect(state:Get()).toBe("open")
+		end)
 	end)
 end

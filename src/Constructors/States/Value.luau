@@ -102,6 +102,11 @@ local function Destroy(self)
 	end
 end
 
+local function Lock(self)
+	self.__SEAM_LOCKED = true
+	Destroy(self)
+end
+
 local function TableInsert(self, insertedValue : any, path : {any}?)
 	local NewRoot, TargetTable = CloneTableToPath(self.__SEAM_VALUE, path)
 
@@ -155,6 +160,7 @@ return function(thisValue : any)
 		Set = Set,
 		Bind = StateManager.Bind,
 		Destroy = Destroy,
+		Lock = Lock,
 		TableInsert = TableInsert,
 		TableRemove = TableRemove,
 		TableSet = TableSet,

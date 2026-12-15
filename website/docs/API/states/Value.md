@@ -37,6 +37,9 @@ Inserts into a nested table after cloning the path.
 #### `TableRemove(Index : number, Path : {any}?)`
 Removes an array index from a nested table after cloning the path.
 
+#### `Lock()`
+Permanently freezes the value. Later `Set` calls error, reads still work. Also destroys the value's bindings. Locking is irreversible.
+
 #### `Destroy()`
 Cleans up the value and its bindings.
 
@@ -73,4 +76,4 @@ Inventory:TableRemove(2, {"Weapons"})
 
 When bound through `New`, table values are cloned onto the instance so consumers do not share the internal table reference.
 
-`LockValue(MyValue)` permanently freezes writes and destroys the reactive backend for that value.
+`MyValue:Lock()` permanently freezes writes and destroys the reactive backend for that value.
