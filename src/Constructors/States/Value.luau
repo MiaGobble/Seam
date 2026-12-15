@@ -5,6 +5,21 @@ local StateManager = require(Modules.StateManager)
 local IsValueChanged = require(Modules.IsValueChanged)
 local Configuration = require(Modules.Configuration)
 
+-- A copy to change, or the table itself when CloneTableValues is off
+local function GetWritableTable(original : {[any] : any}) : {[any] : any}
+	if Configuration.Get("CloneTableValues") then
+		return table.clone(original)
+	end
+
+	return original
+end
+
+local function AssertNotLocked(self)
+	if self.__SEAM_LOCKED then
+		error("Attempt to modify value when locked.")
+	end
+end
+
 local function CloneTableToPath(root : any, path : {any}?)
 	if typeof(root) ~= "table" then
 		error("TableInsert, TableRemove, and TableSet can only be used when Value is a table")
@@ -17,7 +32,7 @@ local function CloneTableToPath(root : any, path : {any}?)
 	end
 
 	local OldRoot = root
-	local NewRoot = table.clone(OldRoot)
+	local NewRoot = GetWritableTable(OldRoot)
 	local OldCursor = OldRoot
 	local NewCursor = NewRoot
 
@@ -28,7 +43,7 @@ local function CloneTableToPath(root : any, path : {any}?)
 			error("Path points to a non-table value")
 		end
 
-		local NewNext = table.clone(OldNext)
+		local NewNext = GetWritableTable(OldNext)
 		NewCursor[key] = NewNext
 		OldCursor = OldNext
 		NewCursor = NewNext
@@ -47,7 +62,7 @@ local function CloneTableToParentPath(root : any, path : {any})
 	end
 
 	local OldRoot = root
-	local NewRoot = table.clone(OldRoot)
+	local NewRoot = GetWritableTable(OldRoot)
 	local OldCursor = OldRoot
 	local NewCursor = NewRoot
 
@@ -59,7 +74,7 @@ local function CloneTableToParentPath(root : any, path : {any})
 			error("Path points to a non-table value")
 		end
 
-		local NewNext = table.clone(OldNext)
+		local NewNext = GetWritableTable(OldNext)
 		NewCursor[Key] = NewNext
 		OldCursor = OldNext
 		NewCursor = NewNext
@@ -73,9 +88,7 @@ local function Get(self)
 end
 
 local function Set(self, newValue : any)
-	if self.__SEAM_LOCKED then
-		error("Attempt to modify value when locked.")
-	end
+	AssertNotLocked(self)
 
 	local ValueType = self.__SEAM_TYPE
 
@@ -113,11 +126,23 @@ local function Lock(self)
 	Destroy(self)
 end
 
+-- An edited table that is still the same object would look unchanged to Set, so it notifies directly
+local function CommitTable(self, newRoot : {[any] : any})
+	if newRoot ~= self.__SEAM_VALUE then
+		self:Set(newRoot)
+		return
+	end
+
+	Graph.Notify(self)
+end
+
 local function TableInsert(self, insertedValue : any, path : {any}?)
+	AssertNotLocked(self)
+
 	local NewRoot, TargetTable = CloneTableToPath(self.__SEAM_VALUE, path)
 
 	table.insert(TargetTable, insertedValue)
-	self:Set(NewRoot)
+	CommitTable(self, NewRoot)
 end
 
 local function TableRemove(self, removedValueIndex : number, path : {any}?)
@@ -125,10 +150,12 @@ local function TableRemove(self, removedValueIndex : number, path : {any}?)
 		error("RemovedValueIndex must be a number")
 	end
 
+	AssertNotLocked(self)
+
 	local NewRoot, TargetTable = CloneTableToPath(self.__SEAM_VALUE, path)
 
 	table.remove(TargetTable, removedValueIndex)
-	self:Set(NewRoot)
+	CommitTable(self, NewRoot)
 end
 
 local function TableSet(self, newTargetValue : any, path : {any}?)
@@ -143,15 +170,17 @@ local function TableSet(self, newTargetValue : any, path : {any}?)
 		return
 	end
 
+	AssertNotLocked(self)
+
 	local NewRoot, _, NewParent, LastKey = CloneTableToParentPath(self.__SEAM_VALUE, SafePath)
 	NewParent[LastKey] = newTargetValue
-	self:Set(NewRoot)
+	CommitTable(self, NewRoot)
 end
 
 return function(thisValue : any)
 	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
 
-	if ValueType == "table" then
+	if ValueType == "table" and Configuration.Get("CloneTableValues") then
 		-- Seam values clone tables before using them
 		thisValue = table.clone(thisValue)
 	end

@@ -14,7 +14,7 @@ A core state representing a single mutable value.
 Seam.Value(InitialValue : any) -> Value
 ```
 
-Tables passed in are cloned before storage.
+Tables passed in are cloned before storage, unless [`CloneTableValues`](/docs/API/utilities/Configure#clonetablevalues-boolean) is turned off.
 
 ## Methods
 #### `Get() -> any`

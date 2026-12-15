@@ -152,3 +152,44 @@ it("lets a Value change type with IgnoreValueType", function()
 	state:Set("two")
 	expect(state:Get()).toBe("two")
 end)
+
+it("edits tables in place with CloneTableValues off, and still notifies", function()
+	expect(Configuration.Get("CloneTableValues")).toBe(true)
+
+	Configure({ CloneTableValues = false })
+
+	local inventory = { Weapons = { "Sword" } }
+	local state = Seam.Value(inventory)
+	expect(state:Get()).toBe(inventory)
+
+	local fires = 0
+	Seam.OnChanged(state, function()
+		fires += 1
+	end)
+
+	state:TableInsert("Bow", { "Weapons" })
+	expect(state:Get()).toBe(inventory)
+	expect(inventory.Weapons).toEqual({ "Sword", "Bow" })
+
+	state:TableSet("Axe", { "Weapons", 1 })
+	state:TableRemove(2, { "Weapons" })
+	expect(inventory.Weapons).toEqual({ "Axe" })
+	expect(fires).toBe(3)
+
+	state:Lock()
+	expect(function()
+		state:TableInsert("Shield", { "Weapons" })
+	end).toThrow("Attempt to modify value when locked.")
+	expect(inventory.Weapons).toEqual({ "Axe" }) -- A locked value is not edited
+
+	Configure({ CloneTableValues = true })
+end)
+
+it("copies tables by default", function()
+	local inventory = { Weapons = { "Sword" } }
+	local state = Seam.Value(inventory)
+
+	state:TableInsert("Bow", { "Weapons" })
+	expect(state:Get() == inventory).toBe(false)
+	expect(inventory.Weapons).toEqual({ "Sword" })
+end)

@@ -49,6 +49,17 @@ This is unsafe. The type lock catches mistakes where they happen. Without it, a 
 
 If you turn it back off, each `Value` locks to the type it holds at that moment.
 
+#### `CloneTableValues : boolean`
+Whether a `Value` copies tables. Defaults to `true`, where `Value(Table)` stores a copy, and `TableSet`, `TableInsert`, and `TableRemove` copy each table along the path they change.
+
+When `false`, nothing is copied. `Value(Table)` stores your table itself, and the `Table` methods edit it in place. That's faster for large or deeply nested tables, since nothing is copied on each change. The `Table` methods still tell listeners about the change.
+
+:::warning
+
+This is unsafe. Without copies, code that holds the table can change it without Seam knowing, so nothing updates. Calling `Set` with the same table you already gave it does nothing either, since Seam sees the same table and assumes nothing changed. Make every change through the `Table` methods. Also, `ForPairs` compares entries by `==`, so entries edited in place look unchanged to it unless you pass `IsEqual`.
+
+:::
+
 #### `AnimationSignal : RBXScriptSignal | Signal`
 The signal that springs and tweens update on. Each time it fires counts as one frame. When unset, Seam uses `PreRender` on the client and `Heartbeat` on the server.
 
