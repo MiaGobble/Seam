@@ -4,16 +4,22 @@ local Configuration = {}
 const DEFAULTS = {
 	MaxAnimationFPS = math.huge, -- How many times a second springs and tweens update
 	MaxRenderedFPS = math.huge, -- How many times a second Rendered callbacks run
+	-- AnimationSignal starts unset, which means PreRender on the client and Heartbeat on the server
 }
 
 const POSITIVE_SETTINGS = {"MaxAnimationFPS", "MaxRenderedFPS"}
+const SIGNAL_SETTINGS = {"AnimationSignal"}
 
 -- Variables
 local Settings : {[string] : any} = table.clone(DEFAULTS)
 
--- Internal modules read settings through here
-function Configuration.Get(key : string) : any
-	return Settings[key]
+-- An RBXScriptSignal, or a custom signal with a Connect method
+local function IsSignal(value : any) : boolean
+	if typeof(value) == "RBXScriptSignal" then
+		return true
+	end
+
+	return typeof(value) == "table" and typeof(value.Connect) == "function"
 end
 
 local function AssertValidSetting(key : string, value : any)
@@ -26,6 +32,15 @@ local function AssertValidSetting(key : string, value : any)
 	if table.find(POSITIVE_SETTINGS, key) and value <= 0 then
 		error(`Seam setting {key} must be above 0, got {value}`)
 	end
+
+	if table.find(SIGNAL_SETTINGS, key) and not IsSignal(value) then
+		error(`Seam setting {key} must be a signal with a Connect method, got {typeof(value)}`)
+	end
+end
+
+-- Internal modules read settings through here
+function Configuration.Get(key : string) : any
+	return Settings[key]
 end
 
 function Configuration.Set(configuration : {[string] : any})

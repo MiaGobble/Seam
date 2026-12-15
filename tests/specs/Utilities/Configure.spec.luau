@@ -1,5 +1,6 @@
 local Configure = Seam.Configure
 local Configuration = requirePath("Modules", "Configuration")
+local UpdateSignals = requirePath("Modules", "UpdateSignals")
 
 it("stores settings for Seam's internals to read", function()
 	Configure({ TestSetting = 5 })
@@ -79,4 +80,56 @@ it("limits how often Rendered runs with MaxRenderedFPS", function()
 
 	Configure({ MaxRenderedFPS = math.huge })
 	rendered:Destroy()
+end)
+
+it("uses Seam's frame signal until AnimationSignal is set", function()
+	expect(Configuration.Get("AnimationSignal")).toBeNil()
+	expect(UpdateSignals.GetAnimationSignal()).toBe(UpdateSignals.OnFramePreUpdate)
+end)
+
+it("moves running animations onto a custom AnimationSignal", function()
+	local callbacks = {}
+	local customSignal = {}
+
+	function customSignal:Connect(callback)
+		table.insert(callbacks, callback)
+
+		return {
+			Disconnect = function()
+				table.remove(callbacks, table.find(callbacks, callback))
+			end,
+		}
+	end
+
+	local tween = Seam.Tween(0, { Time = 1 })
+	tween:SetTarget(10)
+
+	Configure({ AnimationSignal = customSignal })
+	expect(#callbacks).toBe(1)
+
+	advance(0.25) -- The old signal no longer steps the tween
+	step(0)
+	expect(tween:Get()).toBe(0)
+
+	callbacks[1]()
+	expect(tween:Get()).toBeCloseTo(2.5)
+
+	Configure({ AnimationSignal = UpdateSignals.OnFramePreUpdate })
+	expect(#callbacks).toBe(0)
+
+	advance(0.25)
+	step(0)
+	expect(tween:Get()).toBeCloseTo(5)
+
+	tween:Destroy()
+end)
+
+it("rejects an AnimationSignal that is not a signal", function()
+	expect(function()
+		Configure({ AnimationSignal = "Heartbeat" })
+	end).toThrow("must be a signal")
+
+	expect(function()
+		Configure({ AnimationSignal = {} })
+	end).toThrow("must be a signal")
 end)

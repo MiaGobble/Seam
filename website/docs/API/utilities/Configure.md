@@ -37,3 +37,33 @@ Must be above `0`. It can be changed at any time, and running animations pick it
 How many times a second `Rendered` callbacks run. Defaults to `math.huge`, which means every frame.
 
 The callback's delta time still covers all the time since its last run, so code that scales by delta time keeps its speed. Must be above `0`, and can be changed at any time.
+
+#### `AnimationSignal : RBXScriptSignal | Signal`
+The signal that springs and tweens update on. Each time it fires counts as one frame. When unset, Seam uses `PreRender` on the client and `Heartbeat` on the server.
+
+```lua
+local RunService = game:GetService("RunService")
+
+-- After physics, so animations read where parts ended up this frame
+Seam.Configure({
+	AnimationSignal = RunService.PostSimulation,
+})
+```
+
+Any `RunService` event works. So does a custom signal, as long as it has a `Connect` method and the connection it returns has `Disconnect`. That lets you drive animations from your own update loop, or pause them by not firing it:
+
+```lua
+local GameLoop = Signal.new() -- Any signal library with Connect and Disconnect
+
+Seam.Configure({
+	AnimationSignal = GameLoop,
+})
+
+RunService.Heartbeat:Connect(function()
+	if not IsPaused then
+		GameLoop:Fire()
+	end
+end)
+```
+
+Changing it while things are animating is fine. They move over to the new signal right away. Render events like `PreRender` never fire on the server, so don't pass them in server code. `Rendered` states are not affected.

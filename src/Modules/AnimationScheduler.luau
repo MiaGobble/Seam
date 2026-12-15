@@ -11,7 +11,8 @@ local UpdateSignals = require(script.Parent.UpdateSignals)
 -- Variables
 local Active : {Step} = {}
 local IndexOf : {[Step] : number} = {}
-local FrameConnection : RBXScriptConnection? = nil
+local FrameConnection : any = nil -- An RBXScriptConnection, or the connection a custom signal returns
+local ConnectedSignal : any = nil
 local Limiter = FrameLimiter.new("MaxAnimationFPS") -- Springs and tweens are timed by the clock, so skipped frames keep their speed
 
 -- Swap-remove, so the step that moves keeps a valid index.
@@ -69,8 +70,22 @@ function AnimationScheduler.Add(step : Step)
 	IndexOf[step] = #Active
 
 	if FrameConnection == nil then
-		FrameConnection = UpdateSignals.OnFramePreUpdate:Connect(OnFrame)
+		ConnectedSignal = UpdateSignals.GetAnimationSignal()
+		FrameConnection = ConnectedSignal:Connect(OnFrame)
 	end
+end
+
+-- Moves running animations onto the current AnimationSignal, right away
+function AnimationScheduler.RefreshSignal()
+	local Signal = UpdateSignals.GetAnimationSignal()
+
+	if FrameConnection == nil or Signal == ConnectedSignal then
+		return
+	end
+
+	FrameConnection:Disconnect()
+	ConnectedSignal = Signal
+	FrameConnection = Signal:Connect(OnFrame)
 end
 
 function AnimationScheduler.Remove(step : Step)
