@@ -173,7 +173,7 @@ function Bucket.Destroy(self : Bucket)
 			local IsSuccess, ErrorMessage = pcall(cleanupCallback, object)
 
 			if not IsSuccess then
-				task.spawn(error, ErrorMessage, 0)
+				warn(ErrorMessage)
 			end
 		else
 			task.spawn(cleanupCallback, object)
