@@ -14,10 +14,6 @@ A reactive state that recomputes when dependencies used inside its callback chan
 Seam.Computed(Callback : (Use : (State | any) -> any) -> any) -> Computed
 ```
 
-## Events
-#### `Changed`
-Fired when the computed result changes. Connecting to `Changed` also triggers the first computation if needed.
-
 ## Methods
 #### `Get() -> any`
 The latest computed result. Read-only. The first read runs the callback if it has not run yet.
@@ -29,7 +25,7 @@ Runs `Callback` each time this state is bound to an instance property through `S
 Disconnects dependency listeners and cleans up the state.
 
 ## Usage
-`Computed` does **not** update every frame. It recomputes when a dependency you read through `Use` fires `Changed`.
+`Computed` does **not** update every frame. It recomputes when a dependency you read through `Use` changes.
 
 `Use(state)` both reads the current value and subscribes to that state. Passing a non-state through `Use` returns the value via `Seam.GetValue` without subscribing.
 

@@ -19,10 +19,6 @@ Seam.ForPairs(
 
 `TrackedValue` must resolve to a table.
 
-## Events
-#### `Changed`
-Fired when the mapped table changes. Inherited from the inner `Computed`.
-
 ## Methods
 #### `Get() -> {[any] : any}`
 A table of per-key results. Read-only. Unchanged keys reuse their previous outputs.

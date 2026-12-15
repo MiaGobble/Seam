@@ -16,10 +16,6 @@ Seam.Value(InitialValue : any) -> Value
 
 Tables passed in are cloned before storage.
 
-## Events
-#### `Changed`
-Fired when the value changes. Listeners receive `"Value"` and the new value (through Seam's batching layer).
-
 ## Methods
 #### `Get() -> any`
 Returns the current value.

@@ -3,7 +3,7 @@ sidebar_position: 1
 ---
 
 # New
-Constructs a Roblox instance, hydrates an existing one, or builds a Seam component.
+Constructs a Roblox instance or hydrates an existing one.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -12,14 +12,14 @@ Constructs a Roblox instance, hydrates an existing one, or builds a Seam compone
 ## Constructor
 ```lua
 Seam.New(
-	Class : string | Instance | Component,
+	Class : string | Instance,
 	Properties : {[any] : any},
 	Scope : Scope? -- Passed automatically by Scope:New
-) -> Instance | any
+) -> Instance
 ```
 
 ## Usage
-`Seam.New` is the instance constructor. It can create instances, hydrate existing ones, or invoke components.
+`Seam.New` is the instance constructor. Pass a class name to create an instance, or an existing instance to hydrate it.
 
 ### Create or hydrate
 
@@ -65,20 +65,6 @@ Seam.New("TextButton", {
 })
 ```
 
-### Components
-
-If the first argument is a component (from `Seam.Component`), `Seam.New` calls it with the optional scope and the properties table:
-
-```lua
-local Button = require(Path.To.ButtonComponent)
-
-Seam.New(Button, {
-	Text = "Save",
-})
-```
-
-When created through `Scope:New`, that scope is passed into the component's `Init` / `Construct` methods.
-
 ### Scoped usage
 
 ```lua
@@ -90,3 +76,5 @@ local Gui = MyScope:New("ScreenGui", {
 ```
 
 Anything returned from `Scope:New` is registered on the scope for cleanup.
+
+To make something reusable, like a button, write a function that takes a scope. See [Making a component](/docs/Tutorials/components).

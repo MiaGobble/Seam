@@ -16,10 +16,6 @@ Seam.Resource(Callback : () -> T) -> Resource
 
 Starts loading immediately on construction.
 
-## Events
-#### `Changed`
-Fired when the value, status, or error changes.
-
 ## Methods
 #### `Get() -> any`
 The loaded value.

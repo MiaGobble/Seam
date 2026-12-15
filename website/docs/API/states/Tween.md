@@ -19,10 +19,6 @@ Seam.Tween(
 
 If `Target` is a Seam state, its changes automatically retarget the tween. `TweenInfo` may also be a state and is read each frame.
 
-## Events
-#### `Changed`
-Fired when the interpolated value changes.
-
 ## Methods
 #### `Get() -> any`
 Current interpolated value.

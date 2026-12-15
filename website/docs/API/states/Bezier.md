@@ -21,10 +21,6 @@ Seam.Bezier(
 
 `Alpha` must resolve to a number (clamped to `0`–`1`). `Origin`, `Midpoint`, and `Target` must resolve to the same type.
 
-## Events
-#### `Changed`
-Fired when the computed curve value changes.
-
 ## Methods
 #### `Get() -> any`
 Current point on the curve.

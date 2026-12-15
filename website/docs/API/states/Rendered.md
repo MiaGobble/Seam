@@ -14,10 +14,6 @@ A state that recomputes every frame on Seam's pre-update signal.
 Seam.Rendered(Callback : (DeltaTime : number) -> any) -> Rendered
 ```
 
-## Events
-#### `Changed`
-Fired each frame after the callback runs (when the value updates through the batching layer).
-
 ## Methods
 #### `Get() -> any`
 Latest callback result. Read-only. The first read forces one compute if the frame loop has not run yet.

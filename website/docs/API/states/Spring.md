@@ -20,10 +20,6 @@ Seam.Spring(
 
 If `Target` is a Seam state, its changes automatically retarget the spring. `Speed` and `Dampening` may also be states and are read each frame.
 
-## Events
-#### `Changed`
-Fired when the position changes during simulation.
-
 ## Methods
 #### `Get() -> any`
 Current spring position.
