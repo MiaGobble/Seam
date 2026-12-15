@@ -5,6 +5,12 @@ sidebar_position: 1
 # How to download
 Jump straight into it by downloading it via one of the recommended ways! Then, learn how to use it using the guides. If you're new, take a look at the intro tutorial, or if you're more technical and ready, take a look at the Seam documentation.
 
+::: tip
+#### Want help from humans?
+If so, join the Discord server. You can ask questions and get notified about Seam updates:
+**https://discord.gg/MzNYG2x33Y**
+:::
+
 ## Installation via .rbxm
 Download a current or previous version of Seam via the rbxm (Roblox Studio) format by going here: https://github.com/MiaGobble/Seam/releases/
 
