@@ -3,7 +3,10 @@ local Configuration = {}
 -- Constants
 const DEFAULTS = {
 	MaxAnimationFPS = math.huge, -- How many times a second springs and tweens update
+	MaxRenderedFPS = math.huge, -- How many times a second Rendered callbacks run
 }
+
+const POSITIVE_SETTINGS = {"MaxAnimationFPS", "MaxRenderedFPS"}
 
 -- Variables
 local Settings : {[string] : any} = table.clone(DEFAULTS)
@@ -20,8 +23,8 @@ local function AssertValidSetting(key : string, value : any)
 		error(`Seam setting {key} must be a {typeof(Default)}, got {typeof(value)}`)
 	end
 
-	if key == "MaxAnimationFPS" and value <= 0 then
-		error(`Seam setting MaxAnimationFPS must be above 0, got {value}`)
+	if table.find(POSITIVE_SETTINGS, key) and value <= 0 then
+		error(`Seam setting {key} must be above 0, got {value}`)
 	end
 end
 

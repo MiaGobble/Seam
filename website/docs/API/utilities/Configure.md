@@ -31,4 +31,9 @@ How many times a second springs and tweens update. Defaults to `math.huge`, whic
 
 Lower it for a choppier, stop-motion look, or to save work when lots of things animate at once. Animations keep their speed and still finish on time, they just move in fewer steps. For example, at `10` a one-second tween updates 10 times instead of 60.
 
-Must be above `0`. It can be changed at any time, and running animations pick it up on their next frame. `Rendered` states are not limited by it, since they run your own code every frame.
+Must be above `0`. It can be changed at any time, and running animations pick it up on their next frame. `Rendered` states are not limited by it. Use `MaxRenderedFPS` for those.
+
+#### `MaxRenderedFPS : number`
+How many times a second `Rendered` callbacks run. Defaults to `math.huge`, which means every frame.
+
+The callback's delta time still covers all the time since its last run, so code that scales by delta time keeps its speed. Must be above `0`, and can be changed at any time.

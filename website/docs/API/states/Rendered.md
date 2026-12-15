@@ -38,4 +38,6 @@ Seam.New(MyPart, {
 })
 ```
 
+To run it less often than every frame, set [`MaxRenderedFPS`](/docs/API/utilities/Configure#maxrenderedfps-number) with `Seam.Configure`.
+
 Use `Rendered` when you need continuous sampling of non-reactive data. Prefer `Computed` when updates should only happen because Seam states changed.

@@ -52,3 +52,31 @@ it("rejects a MaxAnimationFPS that is not a positive number", function()
 
 	expect(Configuration.Get("MaxAnimationFPS")).toBe(math.huge)
 end)
+
+it("limits how often Rendered runs with MaxRenderedFPS", function()
+	Configure({ MaxRenderedFPS = 10 })
+
+	local deltaTimes = {}
+	local rendered = Seam.Rendered(function(deltaTime)
+		table.insert(deltaTimes, deltaTime)
+		return #deltaTimes
+	end)
+
+	rendered:Get()
+
+	advance(0.5)
+	step(0.5)
+	expect(#deltaTimes).toBe(2)
+
+	advance(0.05) -- Too soon for the next run at 10 FPS
+	step(0.05)
+	expect(#deltaTimes).toBe(2)
+
+	advance(0.05) -- The callback is told about both frames' worth of time
+	step(0.05)
+	expect(#deltaTimes).toBe(3)
+	expect(deltaTimes[3]).toBeCloseTo(0.1)
+
+	Configure({ MaxRenderedFPS = math.huge })
+	rendered:Destroy()
+end)

@@ -5,6 +5,7 @@ local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
+local FrameLimiter = require(Modules.FrameLimiter)
 
 return function(callback : (number) -> any?)
 	-- The callback runs every frame. Listeners wake only when the value changes.
@@ -12,6 +13,7 @@ return function(callback : (number) -> any?)
 	local CurrentValue = nil
 	local IsInitialized = false
 	local LastFrame = os.clock()
+	local Limiter = FrameLimiter.new("MaxRenderedFPS")
 	local ActiveComputation : any
 
 	local function WrappedCallback()
@@ -22,6 +24,11 @@ return function(callback : (number) -> any?)
 	end
 
 	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
+		-- The callback's delta time covers every skipped frame, so it stays accurate
+		if not Limiter:IsStepDue() then
+			return
+		end
+
 		local Previous = CurrentValue
 		local NextValue = WrappedCallback()
 
