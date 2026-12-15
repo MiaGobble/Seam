@@ -13,9 +13,11 @@ const sortEntries = (entries: Entry[]) =>
   entries.sort((a, b) => a.position - b.position).map((entry) => entry.item)
 
 // Folders are categories described by `_category_.json`, pages are ordered by `sidebar_position`
-function readDocs(directory: string, link: string): Entry[] {
+function readDocs(directory: string, link: string, ignoredFolder?: string): Entry[] {
   return fs.readdirSync(directory, {withFileTypes: true}).flatMap((entry): Entry[] => {
     const file = path.join(directory, entry.name)
+
+    if (entry.name === ignoredFolder) return []
 
     if (entry.isDirectory()) {
       const category = JSON.parse(fs.readFileSync(path.join(file, '_category_.json'), 'utf8'))
@@ -33,7 +35,11 @@ function readDocs(directory: string, link: string): Entry[] {
   })
 }
 
-export const docsSidebar = () => sortEntries(readDocs(path.join(ROOT, 'docs'), '/docs'))
+const DOCS = path.join(ROOT, 'docs')
+
+// The API folder gets its own sidebar, so the tutorials sidebar leaves it out
+export const tutorialsSidebar = () => sortEntries(readDocs(DOCS, '/docs', 'API'))
+export const apiSidebar = () => sortEntries(readDocs(path.join(DOCS, 'API'), '/docs/API'))
 
 export function blogSidebar(): DefaultTheme.SidebarItem[] {
   const directory = path.join(ROOT, 'blog')

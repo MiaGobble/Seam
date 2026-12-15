@@ -29,7 +29,8 @@
       </section>
 
       <div class="buttons">
-        <a href="/docs/getting-started" class="button primary">API</a>
+        <a href="/docs/getting-started" class="button primary">Tutorials</a>
+        <a href="/docs/API/declarations/New" class="button">API</a>
         <a href="/blog/" class="button">Blog</a>
       </div>
     </div>

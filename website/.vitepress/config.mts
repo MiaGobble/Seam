@@ -1,6 +1,6 @@
 import {defineConfig} from 'vitepress'
 import {buildFeed} from './feed'
-import {blogSidebar, docsSidebar} from './sidebar'
+import {apiSidebar, blogSidebar, tutorialsSidebar} from './sidebar'
 
 export default defineConfig({
   title: 'Seam',
@@ -27,13 +27,15 @@ export default defineConfig({
     siteTitle: false,
 
     nav: [
-      {text: 'API', link: '/docs/getting-started', activeMatch: '^/docs/'},
+      {text: 'Tutorials', link: '/docs/getting-started', activeMatch: '^/docs/(?!API/)'},
+      {text: 'API', link: '/docs/API/declarations/New', activeMatch: '^/docs/API/'},
       {text: 'Blog', link: '/blog/', activeMatch: '^/blog/'},
       {text: 'GitHub', link: 'https://github.com/MiaGobble/Seam/'},
     ],
 
     sidebar: {
-      '/docs/': docsSidebar(),
+      '/docs/API/': apiSidebar(),
+      '/docs/': tutorialsSidebar(),
       '/blog/': blogSidebar(),
     },
 

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 const columns = [
-  {title: 'Docs', links: [{text: 'API', href: '/docs/getting-started'}]},
+  {
+    title: 'Docs',
+    links: [
+      {text: 'Tutorials', href: '/docs/getting-started'},
+      {text: 'API', href: '/docs/API/declarations/New'},
+    ],
+  },
   {title: 'Community', links: [{text: 'Twitter', href: 'https://x.com/iGottic_Real'}]},
   {
     title: 'More',
