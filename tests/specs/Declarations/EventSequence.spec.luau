@@ -1,4 +1,5 @@
 local EventSequence = Seam.EventSequence
+local Scope = Seam.Scope
 
 it("plays keyframes in order and can pause, resume, restart, and stop", function()
 	local hits = {}
@@ -65,6 +66,25 @@ it("loops after the delay", function()
 
 	step(0.2)
 	expect(hits).toBe(2)
+end)
+
+it("stops when its scope is destroyed", function()
+	local hits = 0
+	local scope = Scope({ EventSequence = EventSequence })
+	local sequence = scope:EventSequence({
+		{
+			0.5,
+			function()
+				hits += 1
+			end,
+		},
+	})
+
+	sequence:Play()
+	scope:Destroy()
+	task.wait()
+	step(1)
+	expect(hits).toBe(0)
 end)
 
 it("rejects malformed keyframes", function()
