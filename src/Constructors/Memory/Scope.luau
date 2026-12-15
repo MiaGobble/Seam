@@ -1,99 +1,120 @@
-local Scope = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
 local Bucket = require(Modules.Bucket)
-local Symbol = require(Modules.Symbol)
+local ConstructorMetadata = require(Modules.ConstructorMetadata)
+local Configuration = require(Modules.Configuration)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 
--- Variables
-local ScopeCompiled : Types.ScopeConstructor
+-- A scope is destroyed while it has no bucket. Read it raw, because indexing a missing key runs the scope's __index.
+local function IsScopeDestroyed(scope : any) : boolean
+	return rawget(scope, "Bucket") == nil
+end
 
-Scope.__SEAM_OBJECT = Symbol.new("Scope")
-Scope.__SEAM_CAN_BE_SCOPED = true
+-- Gives a destroyed scope a fresh bucket, and puts it back in its old parent if that parent is still open
+local function ReopenScope(scope : any)
+	rawset(scope, "Bucket", Bucket.new())
 
-function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[string] : any})
-	-- Scopes have been a headache to get working, since I'm a dumdum
+	local FormerParentScope = rawget(scope, "FormerParentScope")
+	rawset(scope, "FormerParentScope", nil)
 
-	local IsDestroyed = false
-	local ScopeInstance : Types.ObjectCompiled
+	if FormerParentScope ~= nil and not IsScopeDestroyed(FormerParentScope) then
+		rawset(scope, "ParentScope", FormerParentScope)
+		rawget(FormerParentScope, "Bucket"):Add(scope)
+	end
+end
 
-	if not scopedObjects then
-		scopedObjects = {}
+-- True when the scope can be used. With AllowScopeReuse on, a destroyed scope is reopened instead of refusing.
+local function CanUseScope(scope : any, action : string) : boolean
+	if not IsScopeDestroyed(scope) then
+		return true
 	end
 
-	scopedObjects = table.clone(scopedObjects)
+	if Configuration.Get("AllowScopeReuse") then
+		ReopenScope(scope)
+		return true
+	end
 
-	local ScopeObject : Types.ObjectDecompiled = {
-		__SEAM_OBJECT = Symbol.new("Scope"),
-	}
+	warn(`Attempted to {action} but scope is already destroyed: {CreateDeepTraceback()}`)
+	return false
+end
 
-	function ScopeObject.InnerScope(self : Types.ObjectCompiled, newScopedObjects : {[string] : any}?)
-		if IsDestroyed then
-			warn(`Attempted to create inner scope but scope is already destroyed: {CreateDeepTraceback()}`)
+-- Takes ownership of scopedObjects, so callers pass a table nobody else holds
+local function CreateScope(scopedObjects : {[string] : any})
+	local Wrappers : {[string] : (...any) -> ...any} = {}
+	local InheritMetatable = nil -- Shared by every inner scope, created on the first InnerScope call
+
+	local ScopeInstance = {}
+
+	ScopeInstance.__SEAM_OBJECT = "Scope"
+
+	function ScopeInstance.InnerScope(self : any, newScopedObjects : {[string] : any}?)
+		if not CanUseScope(self, "create inner scope") then
 			return
 		end
 
-		-- Default to a blank table
-		if newScopedObjects == nil then
-			newScopedObjects = {}
+		if InheritMetatable == nil then
+			InheritMetatable = {__index = scopedObjects}
 		end
 
-		-- Take the current scoped objects and copy them to the new table
-		for index, object in self.ScopedObjects do
-			newScopedObjects[index] = object
-		end
+		-- The inner scope keeps only its own overrides. Anything else is looked up in this scope's objects.
+		local InnerScopedObjects = if newScopedObjects ~= nil then table.clone(newScopedObjects) else {}
+		local NewScope = CreateScope(setmetatable(InnerScopedObjects, InheritMetatable))
 
-		local NewScope = ScopeCompiled(newScopedObjects) -- Make a new scope
 		NewScope.ParentScope = self
-		self.Bucket:Add(NewScope) -- Add the new sub-scope to the parent bucket
+		rawget(self, "Bucket"):Add(NewScope) -- Add the new sub-scope to the parent bucket
 
 		return NewScope
 	end
 
-	function ScopeObject.AddObject<T>(self : Types.ObjectCompiled, object : T)
-		if IsDestroyed then
-			warn(`Attempted to add object to scope but scope is already destroyed: {CreateDeepTraceback()}`)
+	function ScopeInstance.AddObject<T>(self : any, object : T)
+		if not CanUseScope(self, "add object to scope") then
 			return
 		end
 
-		return self.Bucket:Add(object)
+		return rawget(self, "Bucket"):Add(object)
 	end
 
-	function ScopeObject.RemoveObject(self : Types.ObjectCompiled, object : any)
-		if IsDestroyed then
-			warn(`Attempted to remove object from scope but scope is already destroyed: {CreateDeepTraceback()}`)
+	function ScopeInstance.RemoveObject(self : any, object : any)
+		if not CanUseScope(self, "remove object from scope") then
 			return
 		end
 
-		self.Bucket:Remove(object)
+		rawget(self, "Bucket"):Remove(object)
 	end
 
-	function ScopeObject.CleanInnerScopes(self : Types.ObjectCompiled)
-		if IsDestroyed then
-			warn(`Attempted to clean inner scopes but scope is already destroyed: {CreateDeepTraceback()}`)
+	function ScopeInstance.CleanInnerScopes(self : any)
+		if not CanUseScope(self, "clean inner scopes") then
 			return
 		end
 
-		for object in self.Bucket.CleanupQueue do
-			if typeof(object) == "table" and object.__SEAM_OBJECT and tostring(object.__SEAM_OBJECT) == "Scope" then
-				object:Destroy()
-				self.Bucket:Remove(object)
+		local ScopeBucket = rawget(self, "Bucket")
+		local Queue = ScopeBucket.CleanupQueue
+
+		-- Backwards, because Remove swaps the last pair into the removed slot.
+		for index = #Queue - 1, 1, -2 do
+			local Object = Queue[index]
+
+			if typeof(Object) == "table" and Object.__SEAM_OBJECT == "Scope" then
+				Object:Destroy()
+				ScopeBucket:Remove(Object)
 			end
 		end
 	end
 
-	function ScopeObject.Destroy(self : Types.ObjectCompiled)
-		if IsDestroyed then
-			warn(`Attempted to destroy scope but scope is already destroyed: {CreateDeepTraceback()}`)
+	function ScopeInstance.Destroy(self : any)
+		if IsScopeDestroyed(self) then
+			-- A reusable scope can be destroyed any number of times
+			if not Configuration.Get("AllowScopeReuse") then
+				warn(`Attempted to destroy scope but scope is already destroyed: {CreateDeepTraceback()}`)
+			end
+
 			return
 		end
 
-		IsDestroyed = true
-		self.Bucket:Destroy()
-		self.Bucket = nil
+		-- Cleared first, so the objects being cleaned up see this scope as destroyed
+		local ScopeBucket = rawget(self, "Bucket")
+		rawset(self, "Bucket", nil)
+		ScopeBucket:Destroy()
 
 		local ParentScope = rawget(self, "ParentScope")
 
@@ -106,18 +127,25 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 			end
 
 			rawset(self, "ParentScope", nil)
+			rawset(self, "FormerParentScope", ParentScope) -- Remembered in case the scope is reused
 		end
 	end
 
-	function ScopeObject.__INDEX(self : Types.ObjectCompiled, key : string)
-		if IsDestroyed then
-			warn(`Attempted to index a scope with {key} but scope is already destroyed: {CreateDeepTraceback()}`)
+	local function IndexScope(self : any, key : string)
+		if not CanUseScope(self, `index a scope with {key}`) then
 			return
 		end
 
 		if not key then
 			warn(`Attempt to index a scope with nil{"\n"}{CreateDeepTraceback()}`)
 			return
+		end
+
+		-- Every scope:Value(...) call indexes the scope, so each wrapper is built once and reused
+		local CachedWrapper = Wrappers[key]
+
+		if CachedWrapper ~= nil then
+			return CachedWrapper
 		end
 
 		local Object = scopedObjects[key]
@@ -127,58 +155,62 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 			return nil
 		end
 
-		if typeof(Object) ~= "function" and (typeof(Object) ~= "table" or not Object.__SEAM_CAN_BE_SCOPED) then
-			if Object.__SEAM_OBJECT or Object.__SEAM_INDEX then
-				-- If something from seam has __SEAM_CAN_BE_SCOPED (meaning it can't be scoped) as false,
-				-- then we should error what specifically the user tried to use
-				error(`{tostring(Object.__SEAM_OBJECT or Object.__SEAM_INDEX)} is not a valid scopable Seam object`)
-			else
-				-- Idk just error
+		local CanBeScoped = ConstructorMetadata.GetCanBeScoped(Object)
+
+		if typeof(Object) == "function" then
+			if CanBeScoped ~= nil and CanBeScoped ~= true then
 				error("Object is not a valid scopable Seam object")
 			end
+		elseif typeof(Object) ~= "table" or CanBeScoped ~= true then
+			error("Object is not a valid scopable Seam object")
 		end
 
-		return function(_, ...)
-			if not self.Bucket then -- If the bucket instance doesn't exist, the scope is likely destroyed
-				warn(`Attempted to use something in scope ({key}) but scope is already destroyed: {CreateDeepTraceback()}`)
+		-- Calls the object and adds whatever it returns to the scope's bucket
+		local function Wrapper(_, ...)
+			if not CanUseScope(self, `use something in scope ({key})`) then
 				return
 			end
 
-			-- Seam things are called as functions, so this is a wrapper
-			-- function that puts any created instances into the bucket
-			local Tuple = nil
+			local Tuple
 
-			if typeof(Object) == "function" then
-				-- If it's a non-Seam function, let's pass the scope as the first parameter,
-				-- then pass in everything else
+			if key == "New" then
+				-- New takes the scope as its last argument
+				local Arguments = {...}
+
+				table.insert(Arguments, self)
+				Tuple = {Object(table.unpack(Arguments))}
+			elseif key == "ForPairs" then
+				-- ForPairs takes the scope after its optional comparator, so each entry gets an inner scope
+				local TrackedValue, Callback, IsEqual = ...
+
+				Tuple = {Object(TrackedValue, Callback, IsEqual, self)}
+			elseif typeof(Object) == "function" and CanBeScoped == nil then
+				-- A non-Seam function takes the scope as its first argument
 				Tuple = {Object(self, ...)}
-			elseif Object.__SEAM_OBJECT and tostring(Object.__SEAM_OBJECT) == "New" then
-				-- For New specifically, we want to actually put scope at the end. In the
-				-- future, if seam requires scopes, this will change
-				local Args = {...}
-				table.insert(Args, self)
-				Tuple = {Object(unpack(Args))}
 			else
-				-- Right now, scope is not passed in to most seam objects
 				Tuple = {Object(...)}
 			end
 
-			-- If nothing returns, don't bother running the rest of the code
 			if #Tuple == 0 then
 				return
 			end
 
-			-- But yeah, let's add created things to the bucket
+			local ScopeBucket = rawget(self, "Bucket")
+
 			for _, thisValue in Tuple do
-				self.Bucket:Add(thisValue)
+				ScopeBucket:Add(thisValue)
 			end
 
-			-- Unpack the tuple and return it ALLLLLLLL
-			return unpack(Tuple)
+			return table.unpack(Tuple)
 		end
+
+		Wrappers[key] = Wrapper
+
+		return Wrapper
 	end
 
-	ScopeInstance = Compiler.CompileObject(ScopeObject)
+	setmetatable(ScopeInstance, {__index = IndexScope})
+
 	ScopeInstance.ScopedObjects = scopedObjects
 	ScopeInstance.Bucket = Bucket.new()
 	ScopeInstance.ParentScope = nil
@@ -186,6 +218,7 @@ function Scope.__CALLBACK(_ : Types.ConstructorCompiled, scopedObjects : {[strin
 	return ScopeInstance
 end
 
-ScopeCompiled = Compiler.CompileConstructor(Scope) :: Types.ScopeConstructor
-
-return ScopeCompiled
+return function(scopedObjects : {[string] : any}?)
+	-- Cloned so later changes to the caller's table do not reach the scope
+	return CreateScope(if scopedObjects ~= nil then table.clone(scopedObjects) else {})
+end

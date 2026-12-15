@@ -10,26 +10,24 @@ A core state representing a single mutable value.
 |State|0.0.1|Yes|
 
 ## Constructor
-```lua
-Value(InitialValue : any) -> Value
+```luau
+Seam.Value(InitialValue : any) -> Value
 ```
 
-Tables passed in are cloned before storage.
-
-## Properties
-#### `Value : any`
-The current value. Readable and writable. After the first non-nil write, the value's type is locked; assigning a different type errors. Assignments that do not change the value do not fire `Changed`.
-
-## Events
-#### `Changed`
-Fired when `.Value` changes. Listeners receive `"Value"` and the new value (through Seam's batching layer).
-
-#### `AttachedToInstance`
-Fired when this state is bound to an instance property through `New`.
+Tables passed in are cloned before storage, unless [`CloneTableValues`](/docs/API/utilities/Configure#clonetablevalues-boolean) is turned off.
 
 ## Methods
+#### `Get() -> any`
+Returns the current value.
+
+#### `Set(NewValue : any)`
+Writes a new value. After the first non-nil write, the value's type is locked; a different type errors. Turn that off with [`IgnoreValueType`](/docs/API/utilities/Configure#ignorevaluetype-boolean). A write that does not change the value does not notify listeners.
+
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `TableSet(NewTargetValue : any, Path : {any}?)`
-Replaces a nested table entry by cloning the path to that entry, then assigning. An empty or omitted path replaces the entire `.Value`.
+Replaces a nested table entry by cloning the path to that entry, then assigning. An empty or omitted path replaces the entire value, same as `Set`.
 
 #### `TableInsert(InsertedValue : any, Path : {any}?)`
 Inserts into a nested table after cloning the path.
@@ -37,40 +35,41 @@ Inserts into a nested table after cloning the path.
 #### `TableRemove(Index : number, Path : {any}?)`
 Removes an array index from a nested table after cloning the path.
 
+#### `Lock()`
+Permanently freezes the value. Later `Set` calls error, reads still work. Also stops updating any instances `Seam.New` applied it to. Locking is irreversible.
+
 #### `Destroy()`
-Cleans up the value and its bindings.
+Cleans up the value and anything it is updating.
 
 ## Usage
-```lua
-local MyValue = Value(0)
-print(MyValue.Value) -- 0
+```luau
+local MyValue = Seam.Value(0)
+print(MyValue:Get()) -- 0
 
-MyValue.Value = 1 -- Fires Changed
+MyValue:Set(1) -- Notifies listeners
 ```
 
-Pass a `Value` into animation states so updates retarget automatically:
+Pass a `Seam.Value` into animation states so updates retarget automatically:
 
-```lua
-local Goal = Value(0)
-local Motion = Spring(Goal, 20, 1)
+```luau
+local Goal = Seam.Value(0)
+local Motion = Seam.Spring(Goal, 20, 1)
 
-Goal.Value = 1 -- Spring retargets
+Goal:Set(1) -- Spring retargets
 ```
 
 Use table helpers for immutable nested updates:
 
-```lua
-local Inventory = Value({
+```luau
+local Inventory = Seam.Value({
 	Weapons = {"Sword"},
 })
 
 Inventory:TableInsert("Shield", {"Weapons"})
-print(Inventory.Value.Weapons[2]) -- "Shield"
+print(Inventory:Get().Weapons[2]) -- "Shield"
 
 Inventory:TableSet("Bow", {"Weapons", 1})
 Inventory:TableRemove(2, {"Weapons"})
 ```
 
-When bound through `New`, table values are cloned onto the instance so consumers do not share the internal table reference.
-
-`LockValue(MyValue)` permanently freezes writes and destroys the reactive backend for that value.
+`MyValue:Lock()` permanently freezes writes and destroys the reactive backend for that value.

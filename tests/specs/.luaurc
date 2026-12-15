@@ -1,0 +1,17 @@
+{
+	"globals": [
+		"describe",
+		"it",
+		"expect",
+		"Seam",
+		"requirePath",
+		"step",
+		"advance",
+		"changeProperty",
+		"setAttribute",
+		"destroyInstance",
+		"fireEvent",
+		"takePrints",
+		"takeWarns"
+	]
+}

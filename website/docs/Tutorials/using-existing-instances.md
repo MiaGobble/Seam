@@ -3,12 +3,12 @@ sidebar_position: 5
 ---
 
 # Using existing instances
-Using the `New` constructor, you can construct instances by passing in a string representing the type of instance. For example, doing `New("Part", {})` will make a new part.
+Using `Seam.New`, you can construct instances by passing in a string representing the type of instance. For example, doing `Seam.New("Part", {})` will make a new part.
 
-However, having to make new instances for everything is really annoying sometimes! Fortunately, you can also pass in an instance to `New`, like in this example to change a baseplate color:
+However, having to make new instances for everything is really annoying sometimes! Fortunately, you can also pass an existing instance to `Seam.New`, like in this example to change a baseplate color:
 
-```lua
-local Baseplate = New(workspace.Baseplate, {
+```luau
+local Baseplate = Seam.New(workspace.Baseplate, {
 	Color = Color3.fromRGB(255, 0, 0)
 })
 ```

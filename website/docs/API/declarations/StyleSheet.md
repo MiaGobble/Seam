@@ -7,28 +7,28 @@ A reversible declaration for applying style rules to instances and descendants.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|Declaration|v1.0.0|No|
+|Declaration|1.0.0|No|
 
 ## Constructors
-```lua
-StyleSheet.new() -> StyleSheetInstance
-StyleSheet.group(Stylesheets : {[any]: StyleSheetInstance}) -> StyleSheetGroup
+```luau
+Seam.StyleSheet.new() -> StyleSheetInstance
+Seam.StyleSheet.group(Stylesheets : {[any]: StyleSheetInstance}) -> StyleSheetGroup
 ```
 
 ## Callable Form
-```lua
-[StyleSheet] = StyleSheetInstance | { { Selector : string, Properties : {[any] : any} }, ... }
+```luau
+[Seam.StyleSheet] = StyleSheetInstance | { { Selector : string, Properties : {[any] : any} }, ... }
 [StyleSheetGroup] = Key
 ```
 
 ## Methods (`StyleSheetInstance`)
 #### `Style(Selector : string)(Properties : {[any] : any})`
 Adds a rule. Selector forms:
-- `"Frame"` — class name
-- `"@Name"` — exact instance name
-- `"#Tag"` — CollectionService tag
-- `"$Prefix"` — name starts with prefix
-- `"Suffix$"` — name ends with suffix
+- `"Frame"`: class name
+- `"@Name"`: exact instance name
+- `"#Tag"`: CollectionService tag
+- `"$Prefix"`: name starts with prefix
+- `"Suffix$"`: name ends with suffix
 
 #### `Apply(Root : Instance)`
 Applies rules to `Root` and descendants. Replaces any previously active stylesheet on that root. Auto-unapplies when the root is destroyed. Tracks newly added descendants.
@@ -40,9 +40,9 @@ Removes the stylesheet from the root and restores tracked property values.
 Unapplies from every root and clears rules.
 
 ## Usage
-Create reusable themes and attach them during `New`:
+Create reusable themes and attach them during `Seam.New`:
 
-```lua
+```luau
 local Theme = Seam.StyleSheet.new()
 
 Theme:Style("Frame")({
@@ -54,7 +54,7 @@ Theme:Style("@Title")({
 	TextColor3 = Color3.fromRGB(255, 255, 255),
 })
 
-local ScreenGui = New("ScreenGui", {
+local ScreenGui = Seam.New("ScreenGui", {
 	Parent = PlayerGui,
 	[Seam.StyleSheet] = Theme,
 })
@@ -62,8 +62,8 @@ local ScreenGui = New("ScreenGui", {
 
 Inline rule arrays also work:
 
-```lua
-New("ScreenGui", {
+```luau
+Seam.New("ScreenGui", {
 	[Seam.StyleSheet] = {
 		{
 			Selector = "TextLabel",
@@ -75,15 +75,15 @@ New("ScreenGui", {
 })
 ```
 
-Groups require an explicit key — do not pass a group through `[Seam.StyleSheet]`:
+Groups need an explicit key. Don't pass a group through `[Seam.StyleSheet]`:
 
-```lua
+```luau
 local ThemeGroup = Seam.StyleSheet.group({
 	Base = BaseTheme,
 	Accent = AccentTheme,
 })
 
-New(ScreenGui, {
+Seam.New(ScreenGui, {
 	[ThemeGroup] = "Base", -- Key must exist in the group table
 })
 ```

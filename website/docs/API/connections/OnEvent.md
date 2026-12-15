@@ -10,31 +10,27 @@ Connects to a named Roblox instance event.
 |Connection|0.0.1|Yes|
 
 ## Constructor
-```lua
-OnEvent(EventName : string) -> Binding
+```luau
+Seam.OnEvent(EventName : string)
 
--- Embedded:
-[OnEvent(EventName)] = (...any) -> ()
-
--- Standalone:
-OnEvent(EventName)(Instance, Callback) -> RBXScriptConnection
+[Seam.OnEvent(EventName)] = (...any) -> ()
 ```
 
-## Methods (`Binding`)
+## Methods
 #### `Destroy()`
-Disconnects all active connections created by this binding.
+Disconnects all active connections created by this declaration.
 
 ## Usage
-```lua
-New("ImageButton", {
-	[OnEvent "Activated"] = function()
+```luau
+Seam.New("ImageButton", {
+	[Seam.OnEvent "Activated"] = function()
 		print("clicked")
 	end,
 
-	[OnEvent "MouseEnter"] = function()
+	[Seam.OnEvent "MouseEnter"] = function()
 		print("enter")
 	end,
 })
 ```
 
-Equivalent to `Instance[EventName]:Connect(Callback)`. Rebinding the same event on the same instance replaces the previous connection. Call `Destroy()` on the binding to disconnect everything it owns.
+Equivalent to `Instance[EventName]:Connect(Callback)`. Using the same event on the same instance again replaces the previous connection. Call `Destroy()` on the returned object to disconnect everything it owns.

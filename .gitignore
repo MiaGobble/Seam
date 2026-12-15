@@ -63,3 +63,5 @@ pesde.lock
 website/node_modules/
 website/.docusaurus/
 website/.cache-loader/
+# Seam demo place, built from demo/ with Rojo
+demo/*.rbxl

@@ -1,30 +1,19 @@
-local Resource = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
-local Symbol = require(Modules.Symbol)
 
-Resource.__SEAM_OBJECT = Symbol.new("Resource")
-Resource.__SEAM_CAN_BE_SCOPED = true
-
-function Resource.__CALLBACK(_ : Types.ConstructorCompiled, callback : () -> any) : Types.ResourceInstance<any>
+return function(callback : () -> any)
 	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
-	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
-	local CurrentStatus : Types.ResourceStatus = "Idle"
+	local CurrentStatus : string = "Idle"
 	local CurrentError = nil
 	local RequestId = 0
-	local ActiveResource : Types.ObjectCompiled
+	local ActiveResource : any
 
 	local function EmitChanged()
-		Batch.Fire(ChangedSignal, "Value", CurrentValue)
+		Graph.Notify(ActiveResource)
 	end
 
 	local function Refresh()
@@ -36,13 +25,13 @@ function Resource.__CALLBACK(_ : Types.ConstructorCompiled, callback : () -> any
 		EmitChanged()
 
 		task.spawn(function()
-			local Success, Result = pcall(callback)
+			local IsSuccess, Result = pcall(callback)
 
 			if ThisRequestId ~= RequestId then
 				return
 			end
 
-			if Success then
+			if IsSuccess then
 				CurrentValue = Result
 				CurrentStatus = "Ready"
 				CurrentError = nil
@@ -55,69 +44,57 @@ function Resource.__CALLBACK(_ : Types.ConstructorCompiled, callback : () -> any
 		end)
 	end
 
-	local ResourceObject : Types.ObjectDecompiled = {
-		__SEAM_OBJECT = Symbol.new("Resource"),
-		Changed = ChangedSignal,
-		AttachedToInstance = AttachedSignal,
-		Refresh = Refresh,
-	}
+	local function Get() : any
+		return CurrentValue
+	end
 
-	function ResourceObject.Destroy()
+	local function Set(_, newValue : any)
+		CurrentValue = newValue
+		CurrentStatus = "Ready"
+		CurrentError = nil
+		EmitChanged()
+	end
+
+	local function GetStatus() : string
+		return CurrentStatus
+	end
+
+	local function SetStatus(_, newStatus : string)
+		CurrentStatus = newStatus
+		EmitChanged()
+	end
+
+	local function GetError() : any
+		return CurrentError
+	end
+
+	local function SetError(_, newError : any)
+		CurrentError = newError
+		EmitChanged()
+	end
+
+	local function Destroy()
 		BucketInstance:Destroy()
 		BucketInstance = nil
 	end
 
-	function ResourceObject.__CALLBACK(self : Types.ObjectCompiled, object : Instance, index : string)
-		AttachedSignal:Fire(object)
-
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				return self.Value
-			end,
-
-			PropertyName = index,
-		}))
-
-		return ActiveResource
-	end
-
-	function ResourceObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			return CurrentValue
-		elseif index == "Status" then
-			return CurrentStatus
-		elseif index == "Error" then
-			return CurrentError
-		end
-
-		return nil
-	end
-
-	function ResourceObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
-		if index == "Value" then
-			CurrentValue = newValue
-			CurrentStatus = "Ready"
-			CurrentError = nil
-			EmitChanged()
-			return
-		elseif index == "Status" then
-			CurrentStatus = newValue
-			EmitChanged()
-			return
-		elseif index == "Error" then
-			CurrentError = newValue
-			EmitChanged()
-			return
-		end
-
-		error("Ran into an unexpected error")
-	end
-
-	ActiveResource = Compiler.CompileObject(ResourceObject)
+	ActiveResource = {
+		__SEAM_STATE = true,
+		__SEAM_OBJECT = "Resource",
+		__SEAM_BUCKET = BucketInstance,
+		Get = Get,
+		Set = Set,
+		GetStatus = GetStatus,
+		SetStatus = SetStatus,
+		GetError = GetError,
+		SetError = SetError,
+		Refresh = Refresh,
+		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
+		Destroy = Destroy,
+	}
 
 	Refresh()
 
-	return ActiveResource :: Types.ResourceInstance<any>
+	return ActiveResource
 end
-
-return Compiler.CompileConstructor(Resource) :: Types.ResourceConstructor<any>

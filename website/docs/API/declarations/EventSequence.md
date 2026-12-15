@@ -10,14 +10,14 @@ A playable sequence of timed callbacks.
 |Declaration|0.3.4|Yes|
 
 ## Constructor
-```lua
-EventSequence({
+```luau
+Seam.EventSequence({
 	{ TimeDelta : number, Callback : () -> () },
 	-- ...
 }) -> EventSequence
 ```
 
-Keyframes must be an array. Each entry is `{number, function}` — first the relative delay in seconds, then the callback. Dictionary keys error.
+Keyframes must be an array. Each entry is `{number, function}`: first the relative delay in seconds, then the callback. Dictionary keys error.
 
 ## Properties
 #### `Looped : boolean`
@@ -39,10 +39,13 @@ Pauses while playing. No-op if not playing.
 #### `Resume()`
 Resumes a paused sequence. No-op if not playing.
 
+#### `Destroy()`
+Same as `Stop()`. It exists so a scope can clean the sequence up, which makes `Scope:EventSequence(...)` work.
+
 ## Usage
 Times are **relative deltas**, summed with previous keyframes:
 
-```lua
+```luau
 local Sequence = Seam.EventSequence({
 	{1, function() -- After 1s
 		print("a")

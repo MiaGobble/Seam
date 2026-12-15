@@ -7,11 +7,11 @@ Sprinting is a movement mechanic that belongs to many, many games. We can use Se
 
 Below is what the result looks like:
 
-![](../../static/img/examples/sprinting.gif)
+![](/img/examples/sprinting.gif)
 
 This the entire script for it:
 
-```lua
+```luau
 local WALK_SPEED = 16
 local SPRINT_SPEED = 35
 
@@ -45,9 +45,9 @@ end
 local function InitBinds()
 	ContextActionService:BindAction("Sprint", function(_, InputState : Enum.UserInputState, InputObject : InputObject)
 		if InputState == Enum.UserInputState.Begin then
-			IsSprinting.Value = true -- Start sprinting
+			IsSprinting:Set(true) -- Start sprinting
 		elseif InputState == Enum.UserInputState.End then
-			IsSprinting.Value = false -- Stop sprinting
+			IsSprinting:Set(false) -- Stop sprinting
 		end
 	end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
 end

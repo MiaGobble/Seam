@@ -10,24 +10,20 @@ Connects to changes of a specific instance attribute.
 |Connection|0.0.3|Yes|
 
 ## Constructor
-```lua
-OnAttributeChanged(AttributeName : string) -> Binding
+```luau
+Seam.OnAttributeChanged(AttributeName : string)
 
--- Embedded:
-[OnAttributeChanged(AttributeName)] = () -> ()
-
--- Standalone:
-OnAttributeChanged(AttributeName)(Instance, Callback) -> ()
+[Seam.OnAttributeChanged(AttributeName)] = () -> ()
 ```
 
-## Methods (`Binding`)
+## Methods
 #### `Destroy()`
-Disconnects all active connections created by this binding.
+Disconnects all active connections created by this declaration.
 
 ## Usage
-```lua
-New(MyObject, {
-	[OnAttributeChanged "Lemons"] = function()
+```luau
+Seam.New(MyObject, {
+	[Seam.OnAttributeChanged "Lemons"] = function()
 		print(MyObject:GetAttribute("Lemons"))
 	end,
 })

@@ -1,0 +1,75 @@
+{
+  "name": "seam-demo",
+
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedFirst": {
+      "Modules": {
+        "$path": "src/Modules"
+      }
+    },
+
+    "ReplicatedStorage": {
+      "Data": {
+        "$path": "src/Data"
+      },
+
+      "SharedModules": {
+        "$className": "Folder",
+
+        "Packages": {
+          "$className": "Folder",
+
+          "Seam": {
+            "$path": "../src"
+          }
+        }
+      }
+    },
+
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Scripts": {
+          "$path": "src/Scripts"
+        }
+      }
+    },
+
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.3, 0.3, 0.3],
+        "OutdoorAmbient": [0.2, 0.2, 0.2],
+        "Brightness": 1,
+        "ClockTime": 0,
+        "GlobalShadows": true
+      },
+
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.3,
+          "Offset": 0,
+          "Color": [0.071, 0.071, 0.071],
+          "Decay": [0.071, 0.071, 0.071],
+          "Glare": 0,
+          "Haze": 0
+        }
+      },
+
+      "Sky": {
+        "$className": "Sky",
+        "$properties": {
+          "StarCount": 0,
+          "CelestialBodiesShown": false
+        }
+      }
+    }
+  }
+}

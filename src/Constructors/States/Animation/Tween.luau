@@ -1,172 +1,171 @@
-local Tween = {}
-
--- Constants
-local EPSILON = 0.001
-
 -- Services
-local TweenService = game:GetService("TweenService")
+const TweenService = game:GetService("TweenService")
 
 -- Imports
 local Constructors = script.Parent.Parent.Parent
+local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Batch = require(Modules.Batch)
-local GetValue = require(Constructors.Utilities.GetValue)
+local GetValue = require(Utilities.GetValue)
+local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
+local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
 local IsValueChanged = require(Modules.IsValueChanged)
-local Symbol = require(Modules.Symbol)
-local UpdateSignals = require(Modules.UpdateSignals)
 
-Tween.__SEAM_OBJECT = Symbol.new("Tween")
-Tween.__SEAM_CAN_BE_SCOPED = true
-
-local function ConvertValueToUnpackedTweens(value : any)
-	local ValueType = typeof(value)
-	local UnpackedValue = ValuePacker.UnpackValue(value, ValueType)
-
-	for index, element in UnpackedValue do
-		UnpackedValue[index] = {Position0 = element, Position1 = element, Tick0 = os.clock(),}
-	end
-
-	return UnpackedValue
-end
-
-local function GetTweenPosition(thisTween : any, thisTweenInformation : TweenInfo)
-	local Alpha = math.clamp((os.clock() - thisTween.Tick0) / thisTweenInformation.Time, 0, 1)
-	local UnitPosition = TweenService:GetValue(Alpha, thisTweenInformation.EasingStyle, thisTweenInformation.EasingDirection)
-	local Position = thisTween.Position0 + (thisTween.Position1 - thisTween.Position0) * UnitPosition
-
-	if math.abs(Position) <= EPSILON then
-		Position = 0
-	elseif math.abs(Position - thisTween.Position0) <= EPSILON then
-		Position = thisTween.Position0
-	end
-
-	return Position, Alpha
-end
-
-function Tween.__CALLBACK(_ : Types.ConstructorCompiled, value : any, tweenInformation : Types.BaseState<any> | TweenInfo) : Types.TweenInstance<any>
+return function(value : any, tweenInformation : any)
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
-	local UnpackedTweens = ConvertValueToUnpackedTweens(CurrentTarget)
-	local BucketInstance = Bucket.new()
-	local AttachedSignal = Signal.new()
-	local ChangedSignal = Signal.new()
-	local CurrentValue = CurrentTarget
-	local LastValue = CurrentTarget
-	local IsSleeping = false
-	local ActiveValue : Types.ObjectCompiled
 
-	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
-		if IsSleeping then
+	-- Each part of a value is a separate track. For example, a UDim2 is four tracks that share one start time.
+	local Positions = ValuePacker.UnpackValue(CurrentTarget, ValueType)
+	local Starts = table.clone(Positions)
+	local Goals = table.clone(Positions)
+	local IsAnimatable = next(Positions) ~= nil
+	local StartTime = os.clock()
+	local BucketInstance = Bucket.new()
+	local CurrentValue = CurrentTarget
+	local IsDestroyed = false
+	local ActiveValue : any
+
+	local function GetAlpha(thisTweenInformation : TweenInfo) : number
+		local Duration = thisTweenInformation.Time
+
+		if Duration <= 0 then
+			return 1
+		end
+
+		return math.clamp((os.clock() - StartTime) / Duration, 0, 1)
+	end
+
+	local function Publish(nextValue : any)
+		if not IsValueChanged(CurrentValue, nextValue) then
 			return
 		end
 
-		local PackedValues = {}
+		CurrentValue = nextValue
+		Graph.Notify(ActiveValue)
+	end
+
+	-- Returns true once every track has reached its goal, which puts the tween to sleep.
+	local function Step() : boolean
+		if IsDestroyed then
+			return true
+		end
+
 		local CurrentTweenInformation = GetValue(tweenInformation)
-		local IsSettled = true
-
-		-- Each part of a value is separated into separate tweens, just like springs. For example, a Vector3 is three separate tweens.
-		for index, thisTween in UnpackedTweens do
-			local Position, Alpha = GetTweenPosition(thisTween, CurrentTweenInformation)
-
-			-- Snap to value based on epsilon to prevent forever retargeting
-			if Alpha < 1 or math.abs(Position - thisTween.Position1) > EPSILON then
-				IsSettled = false
-			end
-
-			PackedValues[index] = Position
-		end
-
-		CurrentValue = ValuePacker.PackValue(PackedValues, ValueType)
-
-		if IsValueChanged(LastValue, CurrentValue) then
-			Batch.Fire(ChangedSignal, "Value")
-		end
-
-		LastValue = CurrentValue
+		local Alpha = GetAlpha(CurrentTweenInformation)
+		local IsSettled = Alpha >= 1
 
 		if IsSettled then
-			IsSleeping = true
+			for index, goal in Goals do
+				Positions[index] = goal
+			end
+		else
+			local UnitPosition = TweenService:GetValue(Alpha, CurrentTweenInformation.EasingStyle, CurrentTweenInformation.EasingDirection)
+
+			for index, start in Starts do
+				Positions[index] = start + (Goals[index] - start) * UnitPosition
+			end
 		end
-	end))
 
-	local TweenObject : Types.ObjectDecompiled = {
-		__SEAM_OBJECT = Symbol.new("Tween"),
-		Changed = ChangedSignal,
-		AttachedToInstance = AttachedSignal,
-	}
+		Publish(ValuePacker.PackValue(Positions, ValueType))
 
-	function TweenObject.Destroy()
-		UnpackedTweens = nil
+		return IsSettled
+	end
+
+	local function SetTarget(_, newTarget : any)
+		CurrentTarget = GetValue(newTarget)
+
+		if not IsAnimatable then
+			Publish(CurrentTarget)
+			return
+		end
+
+		local NewGoals = ValuePacker.UnpackValue(CurrentTarget, ValueType)
+		local IsSameGoal = true
+
+		for index, goal in NewGoals do
+			if Goals[index] ~= goal then
+				IsSameGoal = false
+				break
+			end
+		end
+
+		-- Already resting at or heading toward this goal, so restarting would only replay the easing.
+		if IsSameGoal then
+			return
+		end
+
+		for index, position in Positions do
+			Starts[index] = position
+		end
+
+		Goals = NewGoals
+		StartTime = os.clock()
+
+		if Step() then
+			AnimationScheduler.Remove(Step)
+		else
+			AnimationScheduler.Add(Step)
+		end
+	end
+
+	local function Set(_, newValue : any)
+		AnimationScheduler.Remove(Step)
+
+		if not IsAnimatable then
+			Publish(newValue)
+			return
+		end
+
+		local UnpackedValue = ValuePacker.UnpackValue(newValue, ValueType)
+
+		for index, element in UnpackedValue do
+			Positions[index] = element
+			Starts[index] = element
+			Goals[index] = element
+		end
+
+		Publish(ValuePacker.PackValue(Positions, ValueType))
+	end
+
+	local function Get() : any
+		return CurrentValue
+	end
+
+	local function GetTweenInfo() : any
+		return tweenInformation
+	end
+
+	local function SetTweenInfo(_, newTweenInformation : any)
+		tweenInformation = newTweenInformation
+	end
+
+	local function Destroy()
+		IsDestroyed = true
+		AnimationScheduler.Remove(Step)
 		BucketInstance:Destroy()
 		BucketInstance = nil
 	end
 
-	function TweenObject.__CALLBACK(self : Types.ObjectCompiled, object : any, index : string)
-		AttachedSignal:Fire(object)
-
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				return self.Value
-			end,
-
-			PropertyName = index,
-		}))
-
-		return ActiveValue
-	end
-
-	function TweenObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			return CurrentValue
-		elseif index == "TweenInfo" then
-			return tweenInformation
-		end
-
-		return nil
-	end
-
-	function TweenObject.__NEWINDEX(_ : Types.ObjectCompiled, index : string, newValue : any)
-		if index == "Target" then
-			IsSleeping = false
-			CurrentTarget = GetValue(newValue)
-			local CurrentTweenInformation = GetValue(tweenInformation)
-
-			local UnpackedTargetValue = ValuePacker.UnpackValue(CurrentTarget, ValueType)
-
-			for thisIndex, thisTween in UnpackedTweens do
-				local CurrentPosition = GetTweenPosition(thisTween, CurrentTweenInformation)
-				thisTween.Position0 = CurrentPosition
-				thisTween.Position1 = UnpackedTargetValue[thisIndex]
-				thisTween.Tick0 = os.clock()
-			end
-		elseif index == "Value" then
-			IsSleeping = false
-			local UnpackedValue = ValuePacker.UnpackValue(newValue, ValueType)
-
-			for thisIndex, thisTween in UnpackedTweens do
-				thisTween.Position0 = UnpackedValue[thisIndex]
-				thisTween.Position1 = UnpackedValue[thisIndex]
-				thisTween.Tick0 = os.clock()
-			end
-		elseif index == "TweenInfo" then
-			IsSleeping = false
-			tweenInformation = newValue
-		end
-	end
-
-	ActiveValue = Compiler.CompileObject(TweenObject)
+	ActiveValue = {
+		__SEAM_STATE = true,
+		__SEAM_OBJECT = "Tween",
+		__SEAM_BUCKET = BucketInstance,
+		Get = Get,
+		Set = Set,
+		SetTarget = SetTarget,
+		GetTweenInfo = GetTweenInfo,
+		SetTweenInfo = SetTweenInfo,
+		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
+		Destroy = Destroy,
+	}
 
 	if typeof(value) == "table" and value.__SEAM_OBJECT then
-		value(ActiveValue, "Target")
+		value:Bind(ActiveValue, "Target")
 	end
 
-	return ActiveValue :: Types.TweenInstance<any>
+	return ActiveValue
 end
-
-return Compiler.CompileConstructor(Tween) :: Types.TweenConstructor<any>

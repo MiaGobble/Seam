@@ -10,28 +10,30 @@ A memory manager that owns Seam objects and cleans them up together.
 |Memory|0.0.1|Yes|
 
 ## Constructor
-```lua
-Scope(ScopedObjects : {[string] : SeamScopableObject}) -> Scope
+```luau
+Seam.Scope(ScopedObjects : {[string] : SeamScopableObject}) -> Scope
 ```
 
-Pass a table of Seam constructors (or the whole `Seam` module) to make those APIs available on the scope as methods. Only objects marked as scopable can be included.
+Pass a table of Seam constructors (or the whole `Seam` module) to make those APIs available on the scope as methods. Calling something through the scope that can't be scoped, like `Strip` or `Configure`, errors.
 
 ## Methods
 #### `New(Class, Properties) -> Instance`
-Scoped version of `New`. The scope is passed into components as their first argument.
+Scoped version of `Seam.New`.
 
 #### `Value(InitialValue) -> Value`
 #### `Computed(Callback) -> Computed`
-#### `ForPairs(TrackedValue, Callback) -> ForPairs`
+#### `Effect(Callback) -> Effect`
+#### `ForPairs(TrackedValue, Callback, IsEqual?) -> ForPairs`
 #### `Resource(Callback) -> Resource`
 #### `Bezier(Alpha, Origin, Midpoint, Target) -> Bezier`
 #### `Spring(Target, Speed, Dampening) -> Spring`
 #### `Tween(Target, TweenInfo) -> Tween`
 #### `Rendered(Callback) -> Rendered`
-#### `OnChanged(Object, Callback) -> RBXScriptConnection`
-#### `OnAttributeChanged(AttributeName) -> Binding`
-#### `OnEvent(EventName) -> Binding`
-#### `OnAttached(Object, Callback) -> RBXScriptConnection`
+#### `EventSequence(Keyframes) -> EventSequence`
+#### `OnChanged(Object, Callback) -> RBXScriptConnection | Connection`
+#### `OnAttributeChanged(AttributeName)`
+#### `OnEvent(EventName)`
+#### `Inspect(State, DebugName) -> Connection`
 
 Each of the above mirrors the global API. Return values are registered on the scope and destroyed with it.
 
@@ -48,29 +50,29 @@ Removes an object from the scope bucket without destroying the scope.
 Destroys every nested scope created with `InnerScope` and removes them from the bucket.
 
 #### `Destroy()`
-Destroys the scope and cleans up everything in its bucket. Destroying an inner scope also removes it from its parent. Calling methods on a destroyed scope warns and no-ops.
+Destroys the scope and cleans up everything in its bucket. Destroying an inner scope also removes it from its parent. Calling methods on a destroyed scope warns and no-ops, unless [`AllowScopeReuse`](/docs/API/utilities/Configure#allowscopereuse-boolean) is on.
 
 ## Usage
 Create a scope with the constructors you need:
 
-```lua
-local MyScope = Scope {
-	New = New,
-	Value = Value,
-	Computed = Computed,
-	Spring = Spring,
-}
+```luau
+local MyScope = Seam.Scope({
+	New = Seam.New,
+	Value = Seam.Value,
+	Computed = Seam.Computed,
+	Spring = Seam.Spring,
+})
 ```
 
 Or inherit everything from Seam:
 
-```lua
-local MyScope = Scope(Seam)
+```luau
+local MyScope = Seam.Scope(Seam)
 ```
 
 Anything created through the scope is cleaned up when the scope is destroyed:
 
-```lua
+```luau
 local Gui = MyScope:New("ScreenGui", {
 	Parent = PlayerGui,
 })
@@ -80,7 +82,7 @@ local Springed = MyScope:Spring(Position, 20, 1)
 
 MyScope:New("Frame", {
 	Parent = Gui,
-	Position = Computed(function(Use)
+	Position = MyScope:Computed(function(Use)
 		return UDim2.fromScale(Use(Springed), 0)
 	end),
 })
@@ -91,7 +93,7 @@ MyScope:Destroy() -- Gui, Position, Springed, and connections are cleaned up
 
 Use `InnerScope` for temporary subgroups:
 
-```lua
+```luau
 local FramesScope = MyScope:InnerScope()
 
 FramesScope:New("Frame", {
@@ -105,7 +107,7 @@ MyScope:CleanInnerScopes() -- Destroys all inner scopes
 
 Plain functions placed in the scope table receive the scope as their first argument. Manual ownership is available when something was not created through a scoped method:
 
-```lua
+```luau
 MyScope:AddObject(SomeConnection)
 MyScope:RemoveObject(SomeConnection)
 ```

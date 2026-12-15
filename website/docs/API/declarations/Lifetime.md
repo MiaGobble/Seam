@@ -10,14 +10,14 @@ Schedules automatic destruction of an instance after a delay.
 |Declaration|0.0.3|No|
 
 ## Constructor
-```lua
-[Lifetime] = number
+```luau
+[Seam.Lifetime] = number
 ```
 
 ## Usage
-```lua
-New(MyObject, {
-	[Lifetime] = 5, -- Destroy after 5 seconds
+```luau
+Seam.New(MyObject, {
+	[Seam.Lifetime] = 5, -- Destroy after 5 seconds
 })
 ```
 

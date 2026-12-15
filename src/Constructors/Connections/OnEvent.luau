@@ -1,24 +1,17 @@
-local OnEvent = {}
-
 -- Types
-type EventBinding = {Destroy : () -> nil,} & typeof(setmetatable({}, {__call = function(_, object : Instance, callback : (...any?) -> nil) end,}))
+type EventBinding = {
+	Destroy : (self : EventBinding) -> (),
+	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> RBXScriptConnection,
+}
 
--- Imports
-local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Symbol = require(Modules.Symbol)
+return function(eventName : string) : EventBinding
+	local EventBinding = {} :: EventBinding
+	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
-OnEvent.__SEAM_CAN_BE_SCOPED = true
-
-function OnEvent.__CALLBACK(self : Types.ConstructorCompiled, eventName : string) : RBXScriptConnection
-	local EventBinding : Types.ObjectDecompiled = {}
-	local ActiveConnections = setmetatable({}, {__mode = "k",})
-
-	EventBinding.__SEAM_INDEX = Symbol.new("OnEvent")
+	EventBinding.__SEAM_INDEX = "OnEvent"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
-	function EventBinding.Destroy(self : EventBinding)
+	function EventBinding.Destroy(_ : EventBinding)
 		for object, connection in ActiveConnections do
 			if connection.Connected then
 				connection:Disconnect()
@@ -28,8 +21,9 @@ function OnEvent.__CALLBACK(self : Types.ConstructorCompiled, eventName : string
 		end
 	end
 
-	function EventBinding.__CALLBACK(self : EventBinding, object : Instance, callback : (...any?) -> nil)
+	function EventBinding.Bind(_ : EventBinding, object : Instance, callback : (...any?) -> nil)
 		local ExistingConnection = ActiveConnections[object]
+
 		if ExistingConnection and ExistingConnection.Connected then
 			ExistingConnection:Disconnect()
 		end
@@ -40,7 +34,5 @@ function OnEvent.__CALLBACK(self : Types.ConstructorCompiled, eventName : string
 		return Connection
 	end
 
-	return Compiler.CompileObject(EventBinding) :: EventBinding
+	return EventBinding
 end
-
-return Compiler.CompileConstructor(OnEvent) :: Types.OnEvent

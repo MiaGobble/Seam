@@ -2,11 +2,10 @@
 /node_modules
 
 # Production
-/build
+/.vitepress/dist
 
 # Generated files
-.docusaurus
-.cache-loader
+/.vitepress/cache
 
 # Misc
 .DS_Store
@@ -16,5 +15,3 @@
 .env.production.local
 
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*

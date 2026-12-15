@@ -3,27 +3,27 @@ sidebar_position: 8
 ---
 
 # Inspect
-Prints whenever a Seam state with a `Changed` signal updates.
+Prints a Seam state's current value whenever it changes.
 
 |Type|Since|Scoped|
 |----|-----|------|
 |Utility|0.3.3|Yes|
 
 ## Constructor
-```lua
-Inspect(State : State, DebugName : string) -> RBXScriptConnection
+```luau
+Seam.Inspect(State : State, DebugName : string) -> Connection
 ```
 
-`DebugName` is required.
+`DebugName` is required. Disconnect the returned connection to stop printing.
 
 ## Usage
-```lua
-local Test = Value("Started")
+```luau
+local Test = Seam.Value("Started")
 
-local Connection = Inspect(Test, "Test")
+local Connection = Seam.Inspect(Test, "Test")
 
-Test.Value = "Ended"
--- Prints: SEAM_Test.Value = Ended
+Test:Set("Ended")
+-- Prints: SEAM_Test = Ended
 
 Connection:Disconnect()
 ```

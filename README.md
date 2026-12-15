@@ -1,30 +1,43 @@
-# Seam
-Seam is a reactive state and animation library, useful in many contexts including UI and game mechanics.
+# What is Seam?
+Seam is here to help you write your UI/UX and gameplay in a declarative way. This means you write things as how they *should be*, not as *how we get there*.
 
-Read everything you need to know about Seam on the documentation site: https://seam.igottic.com/
+For example, what if you wanted to animate a button in Roblox? Natively, you would need to use `TweenService` and re-call the `Tween` action every time you do something. You also have to manage all of the in-between steps, such as transitions between hover and press.
 
-## Installation
-You can install Seam from pesde:
+In this example, Seam can do all of this for you with just two things: a value to say what your button is doing ("idle", "hover", or "press"), and a Tween state to react to it. You can then just say "this buttons property is equal to this tween", and it will update as your state updates.
 
-```sh
-pesde add miagobble/seam
-```
+## Why is Seam better than others?
+Seam is one of the many declarative and reactive state libraries out there. Asking why this is better is a fair question!
 
-Or from Wally. See info about that [on the Wally website](https://wally.run/package/miagobble/seam).
+To begin, it has all of the stuff you would expect out of it, including:
+* Source states ("Value") and reaction states (e.g. "Computed" or "Effect")
+* Core animation states (Spring and Tween)
+* Creation and hydration via `Seam.New` to make your states give objects life
+* Extra declarative tools, like `Attribute`, `Tags`, `Children`, and more
+* Scopes for memory management (scopes in Seam are optional too)
 
-## Performance Considerations
-Seam is a lightweight library, made possible by the flattened dependency graph.
+But you can expect more with this library!
 
-Rather than states being managed by a central location, states self-sustain and only connect to other states as needed. Internally, this is done through every state's changed signal, which any other state can connect to. Additionally, animation states have the ability to sleep as needed when not in active motion. For example, when making UI, you are not re-evaluating each button on screen all of the time, instead only as needed.
+With Seam, you're also getting some cool stuff, including:
+* Bezier states, which is handy for curved animation
+* Event sequences, making it easy to create a series of events that can be looped and replayed
+* Style sheets, for making your interface consistent
+* Resource states, which is great for handling async behavior
+* Tons of utilities, such as inspecting, locking, safe setting and getting, etc
+* Timed cleanup with "lifetime" declaration
+* And much more!
 
-When you are updating many states at the same time, it's recommended you use `Batch` to bulk-update states. This prevents a lot of stress that would've been put on the dependency graph.
+**Don't understand what all of this means?** That's okay! You can scroll through the tutorials to get started.
 
-There is a moderate impact on memory, since every state and most other things in Seam run on metatables. This is done to simplify the codebase and allow a flattened structure. Because metatables are used as both tables and functions to separate backend and frontend behavior, you should be able to remove most parts of Seam without breaking it should you choose to make a fork. For example, if you don't need most utilities, states, and declarations, you can remove what you need to improve on memory overhead.
+## Performance benchmarks
+Seam is incredibly performant, making it a competitive option for your UI and gameplay work.
 
-## Contribute to Seam!
-Contributions are welcome and usually put into production. I'm always looking for useful features, bug fixes, typechecking improvements, and backend improvements. Should you choose to contribute, make sure you create a pull request into the `dev` branch, not `main`.
+Below are some reactivity benchmarks compared to other libraries, including bleeding-edge ones. It also includes an old version of Seam (v1.1.0) to compare performance gains in Seam v2.0.
 
-You're also free to create issues to point out problems, and myself or another contributor can patch it up.
+Seam sits just around the performance of bleeding-edge libraries, and crushes established giants.
+
+![](./img/chart.svg)
 
 ## SCDS Rating
-<img src="./img/oee.png" alt="Alt Text" width="88" height="84">
+<img src="./img/fie-rating.png" alt="SCDS: FIE" width="88" height="84">
+
+*AI has been used primarily for repetitive and complex tasks, unit testing, and the demo. All technical decisions are still made by myself and the community, and I still have a major hand in Seam's development. AI does not have free reign on the codebase.*

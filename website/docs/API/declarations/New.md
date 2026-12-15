@@ -3,34 +3,33 @@ sidebar_position: 1
 ---
 
 # New
-Constructs a Roblox instance, hydrates an existing one, or builds a Seam component.
+Constructs a Roblox instance or hydrates an existing one.
 
 |Type|Since|Scoped|
 |----|-----|------|
 |Declaration|0.0.1|Yes|
 
 ## Constructor
-```lua
-New(
-	Class : string | Instance | Component,
-	Properties : {[any] : any},
-	Scope : Scope? -- Passed automatically by Scope:New
-) -> Instance | any
+```luau
+Seam.New(
+	Class : string | Instance,
+	Properties : {[any] : any}
+) -> Instance
 ```
 
 ## Usage
-`New` is Seam's instance constructor. It can create instances, hydrate existing ones, or invoke components.
+`Seam.New` is the instance constructor. Pass a class name to create an instance, or an existing instance to hydrate it.
 
 ### Create or hydrate
 
-```lua
-local Frame = New("Frame", {
+```luau
+local Frame = Seam.New("Frame", {
 	Size = UDim2.fromScale(0.5, 0.5),
 })
 
 local Existing = Gui:FindFirstChild("Frame")
 
-New(Existing, {
+Seam.New(Existing, {
 	Size = UDim2.fromScale(0.5, 0.5),
 })
 ```
@@ -40,49 +39,35 @@ New(Existing, {
 | Key / value shape | Behavior |
 |-------------------|----------|
 | String key + plain value | Assigns `instance[key] = value` |
-| String key + Seam state | Binds the state to that property (Value, Computed, Spring, etc.) |
+| String key + Seam state | Keeps that property set to the state (Value, Computed, Spring, etc.) |
 | Table key with `__SEAM_INDEX` | Runs a declaration such as `Children`, `Attribute`, `OnEvent`, `StyleSheet`, `Lifetime` |
 | Numeric key | Treated as an implicit child (`Children`) |
 
-```lua
-New("TextButton", {
+```luau
+Seam.New("TextButton", {
 	-- Plain assignment
 	Text = "Click",
 
-	-- State binding
-	BackgroundColor3 = Spring(HoverColor, 25, 1),
+	-- State
+	BackgroundColor3 = Seam.Spring(HoverColor, 25, 1),
 
 	-- Declaration
-	[Attribute "Id"] = "Primary",
-	[OnEvent "Activated"] = function()
+	[Seam.Attribute "Id"] = "Primary",
+	[Seam.OnEvent "Activated"] = function()
 		print("clicked")
 	end,
 
 	-- Implicit child
-	New("UICorner", {
+	Seam.New("UICorner", {
 		CornerRadius = UDim.new(0, 8),
 	}),
 })
 ```
 
-### Components
-
-If the first argument is a component (from `Component(...)`), `New` calls it with the optional scope and the properties table:
-
-```lua
-local Button = require(Path.To.ButtonComponent)
-
-New(Button, {
-	Text = "Save",
-})
-```
-
-When created through `Scope:New`, that scope is passed into the component's `Init` / `Construct` methods.
-
 ### Scoped usage
 
-```lua
-local MyScope = Scope(Seam)
+```luau
+local MyScope = Seam.Scope(Seam)
 
 local Gui = MyScope:New("ScreenGui", {
 	Parent = PlayerGui,
@@ -90,3 +75,5 @@ local Gui = MyScope:New("ScreenGui", {
 ```
 
 Anything returned from `Scope:New` is registered on the scope for cleanup.
+
+To make something reusable, like a button, write a function that takes a scope. See [Making a component](/docs/Tutorials/components).

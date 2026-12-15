@@ -12,16 +12,15 @@ sidebar_position: 4
 
 Previously, you learned about using states and connections on a basic level to make some things react to others. However, this isn't the full potential of it, and you can use the states with declarations and more!
 
-The most important declaration is `New`, which creates an instance.
+The most important declaration is `Seam.New`, which creates an instance.
 
 Let's use it in an example to show you how it works. To begin, let's create a part in workspace, and then create a smiling face decal in that part:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
-local New = Seam.New
 
 -- A 5x5x5 part, parented to workspace
-local MyPart = New("Part", {
+local MyPart = Seam.New("Part", {
 	Size = Vector3.new(5, 5, 5),
 	Anchored = true,
 	Position = Vector3.new(0, 5, 0),
@@ -30,31 +29,31 @@ local MyPart = New("Part", {
 })
 
 -- A smiley face decal, parented to the part
-local MyDecal = New("Decal", {
+local MyDecal = Seam.New("Decal", {
 	Texture = "rbxassetid://32012505",
 	Face = "Front",
 	Parent = MyPart
 })
 ```
 
-![](../../static/img/tutorials/states-and-connections/making-part.png)
+![](/img/tutorials/states-and-connections/making-part.png)
 
-`New` takes two parameters. The first tells it what to create (as a string, existing instance, or component), and the second is a dictionary of properties and values for the properties. In the above example, we create a part with the respective properties, and a decal with the other respective properties.
+`Seam.New` takes two parameters. The first tells it what to create (a class name or an existing instance), and the second is a dictionary of properties and values for the properties. In the above example, we create a part with the respective properties, and a decal with the other respective properties.
 
 :::info
 
-**The first parameter matters.** Since it takes any of three types, we are just going to use a string, which just declares what instance type to make. If you put in an instance, it will "hydrate" that instance with your new properties, and if you put in a component, it will create an instance of that component. Read about hydration and components in the documentation!
+**The first parameter matters.** We're going to use a string, which says what type of instance to make. If you put in an instance instead, it will "hydrate" that instance with your new properties. Read about hydration in "Using existing instances"!
 
 :::
 
-A way to simplify our above example is to use `Children`. Something to note is that property indexes of `New` can be another Seam declaration. So for example, instead of doing:
+A way to simplify our above example is to use `Seam.Children`. Something to note is that property indexes of `Seam.New` can be another Seam declaration. So for example, instead of doing:
 
-```lua
-local X = New("Instance", {
+```luau
+local X = Seam.New("Instance", {
     -- ...
 })
 
-local Y = New("Instance", {
+local Y = Seam.New("Instance", {
     Parent = X,
     -- ...
 })
@@ -62,10 +61,10 @@ local Y = New("Instance", {
 
 We can do:
 
-```lua
-local X = New("Instance", {
-    [Children] = {
-        New("Instance", {
+```luau
+local X = Seam.New("Instance", {
+    [Seam.Children] = {
+        Seam.New("Instance", {
             -- ...
         }),
 
@@ -78,22 +77,20 @@ local X = New("Instance", {
 
 So, let's do this for our first example:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
-local New = Seam.New
-local Children = Seam.Children
 
 -- A 5x5x5 part, parented to workspace
-local MyPart = New("Part", {
+local MyPart = Seam.New("Part", {
 	Size = Vector3.new(5, 5, 5),
 	Anchored = true,
 	Position = Vector3.new(0, 5, 0),
 	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
 	
-	[Children] = {
+	[Seam.Children] = {
 		-- A smiley face decal, parented to the part
-		New("Decal", {
+		Seam.New("Decal", {
 			Texture = "rbxassetid://32012505",
 			Face = "Front",
 		})
@@ -105,31 +102,27 @@ This produces the exact same result as before, so whether or not you use this is
 
 :::info
 
-**You can also use a state with `Children`!** Read more about this on `Children`'s documentation.
+**You can also use a state with `Seam.Children`!** Read more about this on `Children`'s documentation.
 
 :::
 
 Just like property indexes, and you can also set a property value to a Seam object. For example, we can animate the position of the part to float up and down using a spring state!
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
-local New = Seam.New
-local Children = Seam.Children
-local Value = Seam.Value
-local Spring = Seam.Spring
 
-local PartPosition = Value(Vector3.new(0, 5, 0))
-local AnimatedPartPosition = Spring(PartPosition, 2, 0.1)
+local PartPosition = Seam.Value(Vector3.new(0, 5, 0))
+local AnimatedPartPosition = Seam.Spring(PartPosition, 2, 0.1)
 
-local MyPart = New("Part", {
+local MyPart = Seam.New("Part", {
 	Size = Vector3.new(5, 5, 5),
 	Anchored = true,
 	Position = AnimatedPartPosition, -- Now using AnimatedPartPosition for the position
 	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
 	
-	[Children] = {
-		New("Decal", {
+	[Seam.Children] = {
+		Seam.New("Decal", {
 			Texture = "rbxassetid://32012505",
 			Face = "Front",
 		})
@@ -139,117 +132,103 @@ local MyPart = New("Part", {
 -- In a normal circumstance this is bad to do, but hey, it's just for example's sake
 while true do
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 6, 0)
+	PartPosition:Set(Vector3.new(0, 6, 0))
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 5, 0)
+	PartPosition:Set(Vector3.new(0, 5, 0))
 end
 ```
 
-![](../../static/img/tutorials/states-and-connections/floating-part.gif)
+![](/img/tutorials/states-and-connections/floating-part.gif)
 
 By setting `Position` to `AnimatedPartPosition` in this case, we are telling Seam to always update the position of the part to the value of `AnimatedPartPosition`!
 
-Another declaration we can try is `FollowProperty`, which tracks a property of an Instance and sets a `Value` state to the value of that property when it changes.
+Another declaration we can try is `Seam.FollowProperty`, which tracks a property of an Instance and sets a value state to the value of that property when it changes.
 
 Here is an example using this for the part's color (and printing the change):
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
-local New = Seam.New
-local Children = Seam.Children
-local Value = Seam.Value
-local OnChanged = Seam.OnChanged
-local FollowProperty = Seam.FollowProperty
 
-local CurrentColor = Value(Color3.fromRGB(0, 0, 0))
+local CurrentColor = Seam.Value(Color3.fromRGB(0, 0, 0))
 
-local MyPart = New("Part", {
+local MyPart = Seam.New("Part", {
 	Size = Vector3.new(5, 5, 5),
 	Anchored = true,
 	Position = Vector3.new(0, 5, 0),
 	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
 	
-	[FollowProperty "Color"] = CurrentColor, -- Now, CurrentColor will always be the part color
+	[Seam.FollowProperty "Color"] = CurrentColor, -- CurrentColor updates whenever the part's color changes
 
-	[Children] = {
-		New("Decal", {
+	[Seam.Children] = {
+		Seam.New("Decal", {
 			Texture = "rbxassetid://32012505",
 			Face = "Front",
 		})
 	}
 })
 
-OnChanged(CurrentColor, function(PropertyChanged : string, NewValue : Color3)
+Seam.OnChanged(CurrentColor, function(PropertyChanged : string, NewValue : Color3)
 	warn("The color changed! Here is the new color:")
 	print(NewValue)
 end)
 ```
 
-![](../../static/img/tutorials/states-and-connections/follow-property.gif)
+![](/img/tutorials/states-and-connections/follow-property.gif)
 
-Similar to this is `FollowAttribute`, which instead tracks an attribute in a similar way. In the below example, we use this and `Attribute`; `Attribute` sets an attribute to a value of your choice, including a state.
+Similar to this is `Seam.FollowAttribute`, which instead tracks an attribute in a similar way. In the below example, we use this and `Seam.Attribute`. `Seam.Attribute` sets an attribute to a value of your choice, including a state.
 
 Here is an example using both:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
-local New = Seam.New
-local Children = Seam.Children
-local Value = Seam.Value
-local OnChanged = Seam.OnChanged
-local FollowAttribute = Seam.FollowAttribute
-local Attribute = Seam.Attribute
 
-local CurrentAttributeValue = Value("")
+local CurrentAttributeValue = Seam.Value("")
 
-local MyPart = New("Part", {
+local MyPart = Seam.New("Part", {
 	Size = Vector3.new(5, 5, 5),
 	Anchored = true,
 	Position = Vector3.new(0, 5, 0),
 	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
 	
-	[Attribute "TestAttribute"] = "Swaggy", -- Make TestAttribute attribute start with the "Swaggy" value
-	[FollowAttribute "TestAttribute"] = CurrentAttributeValue, -- Now, CurrentAttributeValue will always be the attribute value
+	[Seam.Attribute "TestAttribute"] = "Swaggy", -- Make TestAttribute attribute start with the "Swaggy" value
+	[Seam.FollowAttribute "TestAttribute"] = CurrentAttributeValue, -- CurrentAttributeValue updates whenever the attribute changes
 
-	[Children] = {
-		New("Decal", {
+	[Seam.Children] = {
+		Seam.New("Decal", {
 			Texture = "rbxassetid://32012505",
 			Face = "Front",
 		})
 	}
 })
 
-OnChanged(CurrentAttributeValue, function(PropertyChanged : string, NewValue : string)
-	warn("The attribute` changed! Here is the new value:")
+Seam.OnChanged(CurrentAttributeValue, function(PropertyChanged : string, NewValue : string)
+	warn("The attribute changed! Here is the new value:")
 	print(NewValue)
 end)
 ```
 
-![](../../static/img/tutorials/states-and-connections/follow-attribute.gif)
+![](/img/tutorials/states-and-connections/follow-attribute.gif)
 
-The final declaration is `Lifetime`, which is super simple... this just tells Seam to despawn something after a defined number of seconds! This must take a number, in seconds.
+The last declaration we'll cover here is `Seam.Lifetime`, which is super simple. This just tells Seam to despawn something after a defined number of seconds. This must take a number, in seconds.
 
 In this example, we despawn the created part after 5 seconds:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
-local New = Seam.New
-local Children = Seam.Children
-local Lifetime = Seam.Lifetime
 
-local MyPart = New("Part", {
+local MyPart = Seam.New("Part", {
 	Size = Vector3.new(5, 5, 5),
 	Anchored = true,
 	Position = Vector3.new(0, 5, 0),
 	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
 	
-	[Lifetime] = 5,
+	[Seam.Lifetime] = 5,
 	
-	[Children] = {
-		New("Decal", {
+	[Seam.Children] = {
+		Seam.New("Decal", {
 			Texture = "rbxassetid://32012505",
 			Face = "Front",
 		})
@@ -257,6 +236,6 @@ local MyPart = New("Part", {
 })
 ```
 
-![](../../static/img/tutorials/states-and-connections/lifetime.gif)
+![](/img/tutorials/states-and-connections/lifetime.gif)
 
-And that wraps up the complete set of information regarding declarations. Learn how to use `New` and `Component` in the "Making a component" tutorial!
+That covers the main declarations. The rest, like `Tags`, `Destroyed`, and `StyleSheet`, are in the API docs. Learn how to use `Seam.New` and components in the "Making a component" tutorial!

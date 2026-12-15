@@ -1,26 +1,18 @@
-local EventSequence = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Symbol = require(Modules.Symbol)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 
-EventSequence.__SEAM_OBJECT = Symbol.new("EventSequence")
-EventSequence.__SEAM_CAN_BE_SCOPED = true
-
-function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyframes : {Types.SequenceKeyframe}) : Types.EventSequenceInstance
+return function(sequenceKeyframes : {{any}}) : any
 	local CurrentTime = 0
 	local PlayedIndexes = {}
-	local EventSequenceInstance : Types.EventSequenceInstance = {} :: Types.EventSequenceInstance
+	local EventSequenceInstance = {}
 	local PlayingBucket = nil
-	local CurrentlyPaused = false
+	local IsPaused = false
 
 	for index, keyframe in sequenceKeyframes do
 		if typeof(index) ~= "number" then
-			error("Attmped to pass dictionary for sequence keyframes")
+			error("Attempted to pass dictionary for sequence keyframes")
 		end
 
 		if typeof(keyframe[1]) ~= "number" then
@@ -40,15 +32,15 @@ function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyfram
 			EventSequenceInstance.Stop()
 		end
 
-		CurrentlyPaused = false
+		IsPaused = false
 		PlayingBucket = Bucket.new()
 
-		PlayingBucket:Add(UpdateSignals.OnFrameUpdate:Connect(function(delta : number)
-			if CurrentlyPaused then
+		PlayingBucket:Add(UpdateSignals.OnFrameUpdate:Connect(function(deltaTime : number)
+			if IsPaused then
 				return
 			end
 
-			CurrentTime += delta
+			CurrentTime += deltaTime
 
 			for index, keyframe in sequenceKeyframes do
 				if PlayedIndexes[index] then
@@ -57,10 +49,8 @@ function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyfram
 
 				local PreviousTotalTime = 0
 
-				if index > 1 then
-					for previousIndex = 1, index - 1 do
-						PreviousTotalTime += sequenceKeyframes[previousIndex][1]
-					end
+				for previousIndex = 1, index - 1 do
+					PreviousTotalTime += sequenceKeyframes[previousIndex][1]
 				end
 
 				if CurrentTime >= keyframe[1] + PreviousTotalTime then
@@ -82,7 +72,7 @@ function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyfram
 		PlayingBucket:Add(function()
 			CurrentTime = 0
 			PlayingBucket = nil
-			CurrentlyPaused = false
+			IsPaused = false
 			PlayedIndexes = {}
 		end)
 	end
@@ -100,7 +90,7 @@ function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyfram
 			return
 		end
 
-		CurrentlyPaused = true
+		IsPaused = true
 	end
 
 	function EventSequenceInstance.Resume()
@@ -108,10 +98,11 @@ function EventSequence.__CALLBACK(_ : Types.ConstructorCompiled, sequenceKeyfram
 			return
 		end
 
-		CurrentlyPaused = false
+		IsPaused = false
 	end
+
+	-- Lets a scope or Bucket clean the sequence up
+	EventSequenceInstance.Destroy = EventSequenceInstance.Stop
 
 	return EventSequenceInstance
 end
-
-return Compiler.CompileConstructor(EventSequence) :: Types.EventSequence

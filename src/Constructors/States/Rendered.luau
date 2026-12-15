@@ -1,30 +1,22 @@
-local Rendered = {}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Batch = require(Modules.Batch)
+local Graph = require(Modules.Graph)
+local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
-local Symbol = require(Modules.Symbol)
 local UpdateSignals = require(Modules.UpdateSignals)
+local FrameLimiter = require(Modules.FrameLimiter)
 
-Rendered.__SEAM_INDEX = Symbol.new("Rendered")
-Rendered.__SEAM_CAN_BE_SCOPED = true
-
-function Rendered.__CALLBACK(_ : Types.ConstructorCompiled, callback : (number) -> any?)
-	-- This is MUCH simpler than computed, since it just force-updates every frame
+return function(callback : (number) -> any?)
+	-- The callback runs every frame. Listeners wake only when the value changes.
 	local BucketInstance = Bucket.new()
-	local ChangedSignal = Signal.new()
-	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
 	local IsInitialized = false
 	local LastFrame = os.clock()
-	local ActiveComputation : Types.ObjectCompiled
+	local Limiter = FrameLimiter.new("MaxRenderedFPS")
+	local ActiveComputation : any
 
-	local WrappedCallback = function()
+	local function WrappedCallback()
 		local DeltaTime = os.clock() - LastFrame
 		LastFrame = os.clock()
 
@@ -32,50 +24,46 @@ function Rendered.__CALLBACK(_ : Types.ConstructorCompiled, callback : (number) 
 	end
 
 	BucketInstance:Add(UpdateSignals.OnFramePreUpdate:Connect(function()
-		CurrentValue = WrappedCallback()
+		-- The callback's delta time covers every skipped frame, so it stays accurate
+		if not Limiter:IsStepDue() then
+			return
+		end
+
+		local Previous = CurrentValue
+		local NextValue = WrappedCallback()
+
+		CurrentValue = NextValue
 		IsInitialized = true
-		Batch.Fire(ChangedSignal, "Value", CurrentValue)
+
+		if not IsValueChanged(Previous, NextValue) then
+			return
+		end
+
+		Graph.Notify(ActiveComputation)
 	end))
 
-	local RenderedObject : Types.ObjectDecompiled = {
-		__SEAM_OBJECT = Symbol.new("RenderedInstance"),
-		Changed = ChangedSignal,
-		AttachedToInstance = AttachedSignal,
-	}
+	local function Get() : any
+		if not IsInitialized then
+			CurrentValue = WrappedCallback()
+			IsInitialized = true
+		end
 
-	function RenderedObject.Destroy()
+		return CurrentValue
+	end
+
+	local function Destroy()
 		BucketInstance:Destroy()
 	end
 
-	function RenderedObject.__CALLBACK(self : Types.ObjectCompiled, object : Instance, index : string)
-		AttachedSignal:Fire(object)
+	ActiveComputation = {
+		__SEAM_STATE = true,
+		__SEAM_OBJECT = "RenderedInstance",
+		__SEAM_BUCKET = BucketInstance,
+		Get = Get,
+		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
+		Destroy = Destroy,
+	}
 
-		BucketInstance:Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				return self.Value
-			end,
-			PropertyName = index,
-		}))
-
-		return ActiveComputation
-	end
-
-	function RenderedObject.__INDEX(_ : Types.ObjectCompiled, index : string)
-		if index == "Value" then
-			if not IsInitialized then
-				CurrentValue = WrappedCallback()
-				IsInitialized = true
-			end
-
-			return CurrentValue
-		end
-
-		return nil
-	end
-
-	ActiveComputation = Compiler.CompileObject(RenderedObject)
-
-	return ActiveComputation :: Types.RenderedInstance<any>
+	return ActiveComputation
 end
-
-return Compiler.CompileConstructor(Rendered) :: Types.RenderedConstructor<any>

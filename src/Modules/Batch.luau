@@ -6,12 +6,22 @@ type BatchedArguments = {
 	[number] : any,
 }
 
-export type Batch = ((callback : (...any) -> ...any, ...any) -> ...any)
+export type Batch = {
+	Begin : () -> (),
+	End : () -> (),
+	Fire : (changedSignal : any, ...any) -> (),
+	IsOpen : () -> boolean,
+	SetGraphFlush : (graphFlush : () -> ()) -> (),
+} & ((callback : (...any) -> ...any, ...any) -> ...any)
+
+-- Imports
+local Configuration = require(script.Parent.Configuration)
 
 -- Variables
 local ActiveDepth = 0
 local PendingSignals : {[any] : BatchedArguments} = {}
 local PendingOrder : {any} = {}
+local GraphFlush : (() -> ())? = nil
 
 local function FlushPendingSignals()
 	for _, changedSignal in PendingOrder do
@@ -41,15 +51,28 @@ function Batch.End()
 	ActiveDepth -= 1
 
 	if ActiveDepth == 0 then
+		if GraphFlush ~= nil then
+			GraphFlush()
+		end
+
 		FlushPendingSignals()
 	end
 end
 
--- Instead of direcly firing changed signals in Seam, we do it through batch.
+-- With AllowBatching off, a batch still counts its depth but never holds updates back
+function Batch.IsOpen() : boolean
+	return ActiveDepth > 0 and Configuration.Get("AllowBatching")
+end
+
+function Batch.SetGraphFlush(graphFlush : () -> ())
+	GraphFlush = graphFlush
+end
+
+-- Instead of directly firing changed signals in Seam, we do it through batch.
 -- If there is no active batch, then the signal fires normally.
 -- Otherwise, it adds it to pending signals.
 function Batch.Fire(changedSignal : any, ... : any)
-	if ActiveDepth <= 0 then
+	if not Batch.IsOpen() then
 		changedSignal:Fire(...)
 		return
 	end
@@ -61,7 +84,7 @@ function Batch.Fire(changedSignal : any, ... : any)
 	PendingSignals[changedSignal] = table.pack(...)
 end
 
-function Batch:__call(callback : (...any) -> ...any, ... : any)
+function Batch.__call(_, callback : (...any) -> ...any, ... : any)
 	Batch.Begin()
 
 	local Results = table.pack(pcall(callback, ...))
@@ -75,7 +98,7 @@ function Batch:__call(callback : (...any) -> ...any, ... : any)
 	return table.unpack(Results, 2, Results.n)
 end
 
-function Batch:__index(key : string)
+function Batch.__index(_, key : string)
 	if key == "__SEAM_CAN_BE_SCOPED" then
 		return false
 	end
