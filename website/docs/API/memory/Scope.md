@@ -18,11 +18,11 @@ Pass a table of Seam constructors (or the whole `Seam` module) to make those API
 
 ## Methods
 #### `New(Class, Properties) -> Instance`
-Scoped version of `Seam.New`. The scope is passed into components as their first argument.
+Scoped version of `Seam.New`.
 
 #### `Value(InitialValue) -> Value`
 #### `Computed(Callback) -> Computed`
-#### `ForPairs(TrackedValue, Callback) -> ForPairs`
+#### `ForPairs(TrackedValue, Callback, IsEqual?) -> ForPairs`
 #### `Resource(Callback) -> Resource`
 #### `Bezier(Alpha, Origin, Midpoint, Target) -> Bezier`
 #### `Spring(Target, Speed, Dampening) -> Spring`
