@@ -14,7 +14,7 @@ const MIDPOINTS = {
 	Vector2.new(0.5, 0.02),
 }
 const TRAVEL_INFO = TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-const TRAVEL_TIME = 2.2
+const TRAVEL_TIME = 2
 
 -- Services
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -105,7 +105,7 @@ function BezierPath.Play(scope : any, stage : Frame)
 		Midpoint:SetTarget(midpoint)
 		Timeline.Wait(0.8)
 		Alpha:SetTarget(index % 2)
-		Timeline.Wait(TRAVEL_TIME)
+		Timeline.WaitExact(TRAVEL_TIME)
 	end
 end
 

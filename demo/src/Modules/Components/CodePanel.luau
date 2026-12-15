@@ -5,7 +5,7 @@ export type Properties = {
 }
 
 -- Constants
-const CHARACTERS_PER_SECOND = 260
+const CHARACTERS_PER_SECOND = 420
 const PADDING = UDim.new(0, 48)
 const TEXT_COLOR = Color3.fromHex("#f8f8f2")
 

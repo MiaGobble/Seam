@@ -173,7 +173,7 @@ function ExpressiveButton.Play(scope : any, stage : Frame)
 	end)
 
 	scope:EventSequence(Keyframes):Play()
-	Timeline.Wait(SEQUENCE_LENGTH)
+	Timeline.WaitExact(SEQUENCE_LENGTH) -- The sequence keeps its own clock
 end
 
 return ExpressiveButton

@@ -13,7 +13,7 @@ export type Scene = {
 -- Constants
 const FADE_INFO = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 const FADE_TIME = 0.4
-const SCENE_HOLD = 2
+const SCENE_HOLD = 1.5
 const STAGE_WIDTH = 0.6
 const INPUT_PRIORITY = 2000
 const START_DELAY = 5 -- Lets the place finish loading so hiccups do not land in the recording
@@ -53,7 +53,7 @@ local function CloseScene()
 
 	SceneTransparency:Set(1)
 	BackgroundFade:Set(0)
-	Timeline.Wait(FADE_TIME)
+	Timeline.WaitExact(FADE_TIME)
 
 	SceneScope:Destroy()
 	SceneScope = nil

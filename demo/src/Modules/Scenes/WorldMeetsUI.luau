@@ -241,7 +241,7 @@ end
 
 local function MoveDrone(drone : Part, position : Vector3)
 	TweenService:Create(drone, DRONE_INFO, {Position = position}):Play()
-	Timeline.Wait(DRONE_INFO.Time + 0.15)
+	Timeline.WaitExact(DRONE_INFO.Time + 0.1)
 end
 
 local function SetHealth(dummy : Dummy, health : number)

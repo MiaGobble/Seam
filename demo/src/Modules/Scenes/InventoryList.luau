@@ -176,7 +176,7 @@ local function RemoveItem(scope : any, items : any, toasts : Frame, id : number)
 
 	Item.IsLeaving:Set(true)
 	ShowToast(scope, toasts, `- {Item.Name}`)
-	Timeline.Wait(LEAVE_TIME)
+	Timeline.WaitExact(LEAVE_TIME)
 
 	NextItems[id] = nil
 	items:Set(NextItems)

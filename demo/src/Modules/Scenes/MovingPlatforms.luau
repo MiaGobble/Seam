@@ -17,7 +17,7 @@ const FLOAT_SPEED = 1.6
 const FLOAT_HEIGHT = 2.5
 const SPIN_SPEED = 0.6
 const TRAVEL_INFO = TweenInfo.new(2.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-const TRAVEL_TIME = 2.8
+const TRAVEL_TIME = 2.4
 const CYCLES = 3
 const FOCUS = Vector3.new(0, 6, 0)
 const INTRO_EYE = Vector3.new(0, 100, 120)
@@ -170,7 +170,7 @@ function MovingPlatforms.Play(scope : any, _stage : Frame)
 		Midpoint:SetTarget(MIDPOINTS[cycle])
 		Alpha:SetTarget(if IsGoingOut then 1 else 0)
 		Height:SetTarget(if IsGoingOut then ELEVATOR_HEIGHT else 0)
-		Timeline.Wait(TRAVEL_TIME)
+		Timeline.WaitExact(TRAVEL_TIME)
 	end
 
 	Height:SetTarget(0)
