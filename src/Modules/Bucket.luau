@@ -56,7 +56,13 @@ local function GetMatchingCleanupCallback(object : any, cleanupMethodName : stri
 
 	if ThisType == "table" then
 		if cleanupMethodName then
-			return object[cleanupMethodName] :: (any) -> nil
+			local NamedCleanup = object[cleanupMethodName]
+
+			if typeof(NamedCleanup) ~= "function" then
+				error(`No cleanup method '{cleanupMethodName}' found for object: {object}`)
+			end
+
+			return NamedCleanup :: (any) -> nil
 		end
 
 		for _, genericCleanupName in TABLE_CLEANUP_METHODS do
@@ -97,11 +103,13 @@ function Bucket.Add(self : Bucket, object : any, cleanupMethodName : string?)
 		error("Cannot add an object to bucket during cleanup")
 	end
 
+	-- Resolve first: it throws for objects with no cleanup, and a half-written pair would misalign the queue.
+	local CleanupCallback = GetMatchingCleanupCallback(object, cleanupMethodName)
 	local Queue = self.CleanupQueue
 	local PairIndex = #Queue + 1
 
 	Queue[PairIndex] = object
-	Queue[PairIndex + 1] = GetMatchingCleanupCallback(object, cleanupMethodName)
+	Queue[PairIndex + 1] = CleanupCallback
 
 	return object
 end
