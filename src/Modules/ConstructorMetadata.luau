@@ -34,6 +34,8 @@ const METADATA_BY_KEY : {[string] : Metadata} = {
 	GetValue = {CanBeScoped = false, Type = nil},
 	SetValue = {CanBeScoped = false, Type = nil},
 	IsState = {CanBeScoped = false, Type = nil},
+	Strip = {CanBeScoped = false, Type = nil},
+	Configure = {CanBeScoped = false, Type = nil},
 	Inspect = {CanBeScoped = true, Type = nil},
 }
 
@@ -86,6 +88,8 @@ local function EnsureRegistered()
 		GetValue = require(Utilities.GetValue),
 		SetValue = require(Utilities.SetValue),
 		IsState = require(Utilities.IsState),
+		Strip = require(Utilities.Strip),
+		Configure = require(Utilities.Configure),
 		Inspect = require(Utilities.Inspect),
 	})
 
