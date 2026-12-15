@@ -223,3 +223,47 @@ it("sends every update right away with AllowBatching off", function()
 	end)
 	expect(seen).toEqual({ 2, 3, 5 })
 end)
+
+it("reopens a destroyed scope with AllowScopeReuse on", function()
+	expect(Configuration.Get("AllowScopeReuse")).toBe(false)
+
+	local scope = Seam.Scope(Seam)
+	local inner = scope:InnerScope()
+	scope:Destroy()
+
+	-- Off: a destroyed scope warns and does nothing
+	expect(scope:AddObject(function() end)).toBe(nil)
+	local warns = takeWarns()
+	expect(warns[#warns]).toContain("already destroyed")
+	local warnCount = #warns
+
+	Configure({ AllowScopeReuse = true })
+
+	local state = scope:Value(1)
+	expect(state:Get()).toBe(1)
+	expect(#takeWarns()).toBe(warnCount)
+
+	-- The reopened scope cleans up again, and destroying it twice is quiet
+	local cleaned = false
+	scope:AddObject(function()
+		cleaned = true
+	end)
+	scope:Destroy()
+	scope:Destroy()
+	expect(cleaned).toBe(true)
+	expect(#takeWarns()).toBe(warnCount)
+
+	-- An inner scope rejoins its parent when the parent is open
+	local parent = Seam.Scope(Seam)
+	local child = parent:InnerScope()
+	local childCleaned = false
+	child:Destroy()
+	child:AddObject(function()
+		childCleaned = true
+	end)
+	parent:Destroy()
+	expect(childCleaned).toBe(true)
+
+	inner:Destroy()
+	Configure({ AllowScopeReuse = false })
+end)

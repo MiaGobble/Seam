@@ -47,7 +47,7 @@ Removes an object from the scope bucket without destroying the scope.
 Destroys every nested scope created with `InnerScope` and removes them from the bucket.
 
 #### `Destroy()`
-Destroys the scope and cleans up everything in its bucket. Destroying an inner scope also removes it from its parent. Calling methods on a destroyed scope warns and no-ops.
+Destroys the scope and cleans up everything in its bucket. Destroying an inner scope also removes it from its parent. Calling methods on a destroyed scope warns and no-ops, unless [`AllowScopeReuse`](/docs/API/utilities/Configure#allowscopereuse-boolean) is on.
 
 ## Usage
 Create a scope with the constructors you need:

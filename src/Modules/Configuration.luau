@@ -7,6 +7,7 @@ const DEFAULTS = {
 	IgnoreValueType = false, -- Lets a Value change type after its first non-nil value
 	CloneTableValues = true, -- Values copy tables they are given, and copy along the path when edited
 	AllowBatching = true, -- Batches hold updates back until the outermost one ends
+	AllowScopeReuse = false, -- Lets a destroyed scope be used again instead of warning
 	-- AnimationSignal starts unset, which means PreRender on the client and Heartbeat on the server
 }
 

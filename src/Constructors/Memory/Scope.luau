@@ -2,11 +2,44 @@
 local Modules = script.Parent.Parent.Parent.Modules
 local Bucket = require(Modules.Bucket)
 local ConstructorMetadata = require(Modules.ConstructorMetadata)
+local Configuration = require(Modules.Configuration)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
+
+-- A scope is destroyed while it has no bucket. Read it raw, because indexing a missing key runs the scope's __index.
+local function IsScopeDestroyed(scope : any) : boolean
+	return rawget(scope, "Bucket") == nil
+end
+
+-- Gives a destroyed scope a fresh bucket, and puts it back in its old parent if that parent is still open
+local function ReopenScope(scope : any)
+	rawset(scope, "Bucket", Bucket.new())
+
+	local FormerParentScope = rawget(scope, "FormerParentScope")
+	rawset(scope, "FormerParentScope", nil)
+
+	if FormerParentScope ~= nil and not IsScopeDestroyed(FormerParentScope) then
+		rawset(scope, "ParentScope", FormerParentScope)
+		rawget(FormerParentScope, "Bucket"):Add(scope)
+	end
+end
+
+-- True when the scope can be used. With AllowScopeReuse on, a destroyed scope is reopened instead of refusing.
+local function CanUseScope(scope : any, action : string) : boolean
+	if not IsScopeDestroyed(scope) then
+		return true
+	end
+
+	if Configuration.Get("AllowScopeReuse") then
+		ReopenScope(scope)
+		return true
+	end
+
+	warn(`Attempted to {action} but scope is already destroyed: {CreateDeepTraceback()}`)
+	return false
+end
 
 -- Takes ownership of scopedObjects, so callers pass a table nobody else holds
 local function CreateScope(scopedObjects : {[string] : any})
-	local IsDestroyed = false
 	local Wrappers : {[string] : (...any) -> ...any} = {}
 	local InheritMetatable = nil -- Shared by every inner scope, created on the first InnerScope call
 
@@ -15,8 +48,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 	ScopeInstance.__SEAM_OBJECT = "Scope"
 
 	function ScopeInstance.InnerScope(self : any, newScopedObjects : {[string] : any}?)
-		if IsDestroyed then
-			warn(`Attempted to create inner scope but scope is already destroyed: {CreateDeepTraceback()}`)
+		if not CanUseScope(self, "create inner scope") then
 			return
 		end
 
@@ -29,36 +61,34 @@ local function CreateScope(scopedObjects : {[string] : any})
 		local NewScope = CreateScope(setmetatable(InnerScopedObjects, InheritMetatable))
 
 		NewScope.ParentScope = self
-		self.Bucket:Add(NewScope) -- Add the new sub-scope to the parent bucket
+		rawget(self, "Bucket"):Add(NewScope) -- Add the new sub-scope to the parent bucket
 
 		return NewScope
 	end
 
 	function ScopeInstance.AddObject<T>(self : any, object : T)
-		if IsDestroyed then
-			warn(`Attempted to add object to scope but scope is already destroyed: {CreateDeepTraceback()}`)
+		if not CanUseScope(self, "add object to scope") then
 			return
 		end
 
-		return self.Bucket:Add(object)
+		return rawget(self, "Bucket"):Add(object)
 	end
 
 	function ScopeInstance.RemoveObject(self : any, object : any)
-		if IsDestroyed then
-			warn(`Attempted to remove object from scope but scope is already destroyed: {CreateDeepTraceback()}`)
+		if not CanUseScope(self, "remove object from scope") then
 			return
 		end
 
-		self.Bucket:Remove(object)
+		rawget(self, "Bucket"):Remove(object)
 	end
 
 	function ScopeInstance.CleanInnerScopes(self : any)
-		if IsDestroyed then
-			warn(`Attempted to clean inner scopes but scope is already destroyed: {CreateDeepTraceback()}`)
+		if not CanUseScope(self, "clean inner scopes") then
 			return
 		end
 
-		local Queue = self.Bucket.CleanupQueue
+		local ScopeBucket = rawget(self, "Bucket")
+		local Queue = ScopeBucket.CleanupQueue
 
 		-- Backwards, because Remove swaps the last pair into the removed slot.
 		for index = #Queue - 1, 1, -2 do
@@ -66,20 +96,25 @@ local function CreateScope(scopedObjects : {[string] : any})
 
 			if typeof(Object) == "table" and Object.__SEAM_OBJECT == "Scope" then
 				Object:Destroy()
-				self.Bucket:Remove(Object)
+				ScopeBucket:Remove(Object)
 			end
 		end
 	end
 
 	function ScopeInstance.Destroy(self : any)
-		if IsDestroyed then
-			warn(`Attempted to destroy scope but scope is already destroyed: {CreateDeepTraceback()}`)
+		if IsScopeDestroyed(self) then
+			-- A reusable scope can be destroyed any number of times
+			if not Configuration.Get("AllowScopeReuse") then
+				warn(`Attempted to destroy scope but scope is already destroyed: {CreateDeepTraceback()}`)
+			end
+
 			return
 		end
 
-		IsDestroyed = true
-		self.Bucket:Destroy()
-		self.Bucket = nil
+		-- Cleared first, so the objects being cleaned up see this scope as destroyed
+		local ScopeBucket = rawget(self, "Bucket")
+		rawset(self, "Bucket", nil)
+		ScopeBucket:Destroy()
 
 		local ParentScope = rawget(self, "ParentScope")
 
@@ -92,12 +127,12 @@ local function CreateScope(scopedObjects : {[string] : any})
 			end
 
 			rawset(self, "ParentScope", nil)
+			rawset(self, "FormerParentScope", ParentScope) -- Remembered in case the scope is reused
 		end
 	end
 
 	local function IndexScope(self : any, key : string)
-		if IsDestroyed then
-			warn(`Attempted to index a scope with {key} but scope is already destroyed: {CreateDeepTraceback()}`)
+		if not CanUseScope(self, `index a scope with {key}`) then
 			return
 		end
 
@@ -132,8 +167,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 
 		-- Calls the object and adds whatever it returns to the scope's bucket
 		local function Wrapper(_, ...)
-			if not self.Bucket then -- If the bucket instance doesn't exist, the scope is likely destroyed
-				warn(`Attempted to use something in scope ({key}) but scope is already destroyed: {CreateDeepTraceback()}`)
+			if not CanUseScope(self, `use something in scope ({key})`) then
 				return
 			end
 
@@ -161,8 +195,10 @@ local function CreateScope(scopedObjects : {[string] : any})
 				return
 			end
 
+			local ScopeBucket = rawget(self, "Bucket")
+
 			for _, thisValue in Tuple do
-				self.Bucket:Add(thisValue)
+				ScopeBucket:Add(thisValue)
 			end
 
 			return table.unpack(Tuple)

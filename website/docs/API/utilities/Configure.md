@@ -71,6 +71,26 @@ This is unsafe for performance. A state that several changes feed into can recal
 
 :::
 
+#### `AllowScopeReuse : boolean`
+Whether a destroyed scope can be used again. Defaults to `false`, where using a destroyed scope warns and does nothing, and destroying it twice warns.
+
+When `true`, the first use of a destroyed scope reopens it with an empty bucket, and destroying it again does nothing. An inner scope that's reopened goes back into its parent, as long as the parent hasn't been destroyed.
+
+```lua
+Seam.Configure({AllowScopeReuse = true})
+
+local MenuScope = Seam.Scope(Seam)
+
+MenuScope:Destroy()
+local IsOpen = MenuScope:Value(false) -- Reopens MenuScope
+```
+
+:::warning
+
+This is unsafe. The warning for a destroyed scope usually points at a bug, like a callback that outlived its UI. With reuse on, that callback quietly creates objects in a reopened scope, and they stay around until something destroys the scope again.
+
+:::
+
 #### `AnimationSignal : RBXScriptSignal | Signal`
 The signal that springs and tweens update on. Each time it fires counts as one frame. When unset, Seam uses `PreRender` on the client and `Heartbeat` on the server.
 
