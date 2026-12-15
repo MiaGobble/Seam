@@ -10,7 +10,7 @@ A playable sequence of timed callbacks.
 |Declaration|0.3.4|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.EventSequence({
 	{ TimeDelta : number, Callback : () -> () },
 	-- ...
@@ -45,7 +45,7 @@ Same as `Stop()`. It exists so a scope can clean the sequence up, which makes `S
 ## Usage
 Times are **relative deltas**, summed with previous keyframes:
 
-```lua
+```luau
 local Sequence = Seam.EventSequence({
 	{1, function() -- After 1s
 		print("a")

@@ -10,12 +10,12 @@ Returns a copy of a dictionary without the listed properties.
 |Utility|2.0.0|No|
 
 ## Constructor
-```lua
+```luau
 Seam.Strip(Target : {[string] : any}, StrippedProps : {string}) -> {[string] : any}
 ```
 
 ## Usage
-```lua
+```luau
 local Properties = {
 	Text = "Play",
 	OnClick = StartGame,
@@ -30,7 +30,7 @@ local Stripped = Seam.Strip(Properties, {"OnClick"})
 
 It's handy in components, where you want to pass the caller's properties on to `Scope:New` but some of them are only meant for the component:
 
-```lua
+```luau
 local function Button(Scope, Properties)
 	local ButtonProperties = Seam.Strip(Properties, {"OnClick"})
 

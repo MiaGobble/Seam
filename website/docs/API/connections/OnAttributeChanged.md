@@ -10,7 +10,7 @@ Connects to changes of a specific instance attribute.
 |Connection|0.0.3|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.OnAttributeChanged(AttributeName : string) -> Binding
 
 -- Embedded:
@@ -25,7 +25,7 @@ Seam.OnAttributeChanged(AttributeName)(Instance, Callback) -> ()
 Disconnects all active connections created by this binding.
 
 ## Usage
-```lua
+```luau
 Seam.New(MyObject, {
 	[Seam.OnAttributeChanged "Lemons"] = function()
 		print(MyObject:GetAttribute("Lemons"))

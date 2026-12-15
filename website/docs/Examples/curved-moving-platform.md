@@ -11,7 +11,7 @@ It looks like this:
 
 And this is the code for it:
 
-```lua
+```luau
 local PLATFORM_MOVE_TIME = 3
 
 local ReplicatedFirst = game:GetService("ReplicatedFirst")

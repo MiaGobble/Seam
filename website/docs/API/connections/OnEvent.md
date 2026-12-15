@@ -10,7 +10,7 @@ Connects to a named Roblox instance event.
 |Connection|0.0.1|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.OnEvent(EventName : string) -> Binding
 
 -- Embedded:
@@ -25,7 +25,7 @@ Seam.OnEvent(EventName)(Instance, Callback) -> RBXScriptConnection
 Disconnects all active connections created by this binding.
 
 ## Usage
-```lua
+```luau
 Seam.New("ImageButton", {
 	[Seam.OnEvent "Activated"] = function()
 		print("clicked")

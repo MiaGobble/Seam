@@ -10,7 +10,7 @@ A core state representing a single mutable value.
 |State|0.0.1|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Value(InitialValue : any) -> Value
 ```
 
@@ -42,7 +42,7 @@ Permanently freezes the value. Later `Set` calls error, reads still work. Also d
 Cleans up the value and its bindings.
 
 ## Usage
-```lua
+```luau
 local MyValue = Seam.Value(0)
 print(MyValue:Get()) -- 0
 
@@ -51,7 +51,7 @@ MyValue:Set(1) -- Notifies listeners
 
 Pass a `Seam.Value` into animation states so updates retarget automatically:
 
-```lua
+```luau
 local Goal = Seam.Value(0)
 local Motion = Seam.Spring(Goal, 20, 1)
 
@@ -60,7 +60,7 @@ Goal:Set(1) -- Spring retargets
 
 Use table helpers for immutable nested updates:
 
-```lua
+```luau
 local Inventory = Seam.Value({
 	Weapons = {"Sword"},
 })

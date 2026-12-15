@@ -10,12 +10,12 @@ Calls `:Set()` when the input has one, and returns the new value.
 |Utility|0.3.1|No|
 
 ## Constructor
-```lua
+```luau
 Seam.SetValue(State : any?, NewValue : any?) -> any?
 ```
 
 ## Usage
-```lua
+```luau
 local MyValue = Seam.Value(1000)
 
 local Result = Seam.SetValue(MyValue, 1001)

@@ -10,12 +10,12 @@ Sets an instance attribute, optionally bound to a Seam state.
 |Declaration|0.0.3|No|
 
 ## Constructor
-```lua
+```luau
 [Seam.Attribute(AttributeName : string)] = any | State
 ```
 
 ## Usage
-```lua
+```luau
 Seam.New(MyObject, {
 	[Seam.Attribute "Lemons"] = 5,
 })
@@ -25,7 +25,7 @@ print(MyObject:GetAttribute("Lemons")) -- 5
 
 Pass a state to keep the attribute in sync:
 
-```lua
+```luau
 local Count = Seam.Value(0)
 
 Seam.New(MyObject, {

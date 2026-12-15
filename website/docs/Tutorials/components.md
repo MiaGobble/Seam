@@ -10,7 +10,7 @@ Components are how you make reusable things, like buttons, health bars, or movin
 ## Writing one
 Here is a button component:
 
-```lua
+```luau
 local function Button(Scope, Properties)
 	return Scope:New("TextButton", {
 		Size = UDim2.fromOffset(200, 50),
@@ -24,7 +24,7 @@ end
 
 Call it like any other function, giving it the scope it should live in:
 
-```lua
+```luau
 local MainScope = Seam.Scope(Seam)
 
 Button(MainScope, {
@@ -41,7 +41,7 @@ Since the button is made with `Scope:New`, it belongs to that scope. Destroy the
 ## Giving a component its own state
 States made inside the component belong to the same scope, so they're cleaned up with it too. This button grows when hovered:
 
-```lua
+```luau
 local function Button(Scope, Properties)
 	local IsHovered = Scope:Value(false)
 
@@ -72,7 +72,7 @@ Every button you make gets its own `IsHovered` and its own spring. Nothing is sh
 ## Calling it from the scope
 In [Using scopes](/docs/Tutorials/using-scopes), you saw that a scope can hold your own functions. Put your component in a scope and you can call it like a built-in, with the scope passed in for you:
 
-```lua
+```luau
 local MainScope = Seam.Scope(Seam):InnerScope({
 	Button = Button,
 })
@@ -88,7 +88,7 @@ MainScope:Button({
 ## Removing one component at a time
 Destroying a scope removes everything in it. If you only want to remove one button, give it an inner scope of its own:
 
-```lua
+```luau
 local ButtonScopes = {}
 
 for Index = 1, 3 do

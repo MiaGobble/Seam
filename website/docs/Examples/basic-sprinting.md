@@ -11,7 +11,7 @@ Below is what the result looks like:
 
 This the entire script for it:
 
-```lua
+```luau
 local WALK_SPEED = 16
 local SPRINT_SPEED = 35
 

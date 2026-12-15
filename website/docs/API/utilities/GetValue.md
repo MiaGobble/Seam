@@ -10,12 +10,12 @@ Calls `:Get()` on a Seam state, or returns the input as-is.
 |Utility|0.2.2|No|
 
 ## Constructor
-```lua
+```luau
 Seam.GetValue(Input : any?) -> any?
 ```
 
 ## Usage
-```lua
+```luau
 local MyValue = Seam.Value(5)
 
 print(Seam.GetValue(MyValue)) -- 5

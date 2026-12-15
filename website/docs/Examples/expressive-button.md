@@ -9,7 +9,7 @@ Keep in mind that this script is lengthy because we are making the gui and butto
 
 ![](/img/examples/expressive-button.gif)
 
-```lua
+```luau
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local PlayersService = game:GetService("Players")
 

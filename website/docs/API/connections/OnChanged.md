@@ -12,20 +12,20 @@ Connects to instance property changes, and to value changes on Seam states.
 ## Constructors
 Embedded in `Seam.New`:
 
-```lua
+```luau
 [Seam.OnChanged] = (PropertyName : string, NewValue : any) -> ()
 ```
 
 Standalone:
 
-```lua
+```luau
 Seam.OnChanged(Object : Instance | State, Callback : (PropertyName : string, NewValue : any) -> ()) -> RBXScriptConnection
 ```
 
 ## Usage
 Instances go through `Instance.Changed`. Seam states go through the graph: the callback receives `"Value"` and the result of `:Get()`.
 
-```lua
+```luau
 Seam.New("Frame", {
 	[Seam.OnChanged] = function(PropertyName, NewValue)
 		print(PropertyName, NewValue)
@@ -35,7 +35,7 @@ Seam.New("Frame", {
 
 Standalone on a state:
 
-```lua
+```luau
 local MyValue = Seam.Value(0)
 
 local Connection = Seam.OnChanged(MyValue, function(PropertyName, NewValue)

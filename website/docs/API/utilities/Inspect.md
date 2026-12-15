@@ -10,14 +10,14 @@ Prints a Seam state's current value whenever it changes.
 |Utility|0.3.3|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Inspect(State : State, DebugName : string) -> RBXScriptConnection
 ```
 
 `DebugName` is required.
 
 ## Usage
-```lua
+```luau
 local Test = Seam.Value("Started")
 
 local Connection = Seam.Inspect(Test, "Test")

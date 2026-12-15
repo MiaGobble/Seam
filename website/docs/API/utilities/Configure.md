@@ -10,12 +10,12 @@ Sets options for how Seam works internally.
 |Utility|2.0.0|No|
 
 ## Constructor
-```lua
+```luau
 Seam.Configure(Configuration : {[string] : any})
 ```
 
 ## Usage
-```lua
+```luau
 Seam.Configure({
 	MaxAnimationFPS = 30,
 })
@@ -76,7 +76,7 @@ Whether a destroyed scope can be used again. Defaults to `false`, where using a 
 
 When `true`, the first use of a destroyed scope reopens it with an empty bucket, and destroying it again does nothing. An inner scope that's reopened goes back into its parent, as long as the parent hasn't been destroyed.
 
-```lua
+```luau
 Seam.Configure({AllowScopeReuse = true})
 
 local MenuScope = Seam.Scope(Seam)
@@ -94,7 +94,7 @@ This is unsafe. The warning for a destroyed scope usually points at a bug, like 
 #### `AnimationSignal : RBXScriptSignal | Signal`
 The signal that springs and tweens update on. Each time it fires counts as one frame. When unset, Seam uses `PreRender` on the client and `Heartbeat` on the server.
 
-```lua
+```luau
 local RunService = game:GetService("RunService")
 
 -- After physics, so animations read where parts ended up this frame
@@ -105,7 +105,7 @@ Seam.Configure({
 
 Any `RunService` event works. So does a custom signal, as long as it has a `Connect` method and the connection it returns has `Disconnect`. That lets you drive animations from your own update loop, or pause them by not firing it:
 
-```lua
+```luau
 local GameLoop = Signal.new() -- Any signal library with Connect and Disconnect
 
 Seam.Configure({

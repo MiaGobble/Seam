@@ -10,12 +10,12 @@ Declares children of an instance when paired with `Seam.New`.
 |Declaration|0.0.1|No|
 
 ## Constructor
-```lua
+```luau
 [Seam.Children] = Instance | {Instance} | Computed
 ```
 
 ## Usage
-```lua
+```luau
 Seam.New("Frame", {
 	[Seam.Children] = {
 		Seam.New("TextLabel", {
@@ -27,7 +27,7 @@ Seam.New("Frame", {
 
 A single child can be passed without wrapping it in a table:
 
-```lua
+```luau
 Seam.New("Frame", {
 	[Seam.Children] = Seam.New("UICorner", {}),
 })
@@ -35,7 +35,7 @@ Seam.New("Frame", {
 
 Numeric keys in `Seam.New`'s property table are treated as implicit children with the same behavior:
 
-```lua
+```luau
 Seam.New("Frame", {
 	Size = UDim2.fromScale(1, 1),
 
@@ -49,7 +49,7 @@ Seam.New("Frame", {
 
 Pass a `Computed` that returns a table of instances. When the computed updates, removed children are destroyed and new ones are parented. Cleanup also runs when the parent is destroyed.
 
-```lua
+```luau
 local Names = Seam.Value({"Bob", "Rob", "Billy"})
 
 Seam.New(ExistingFrame, {

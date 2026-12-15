@@ -7,7 +7,7 @@ The heart of Seam is designed around reactive states. States take an input, and 
 
 Here is an example of a value in action:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local MyValue = Seam.Value("Kiwi")
@@ -23,7 +23,7 @@ You can connect to these changes by using `Seam.OnChanged`. This means you can h
 
 We can use the same example as above, but now introduce `Seam.OnChanged`:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local MyValue = Seam.Value("Kiwi")
@@ -43,7 +43,7 @@ MyValue:Set("Orange")
 
 Creating a computed value works like this:
 
-```lua
+```luau
 local Bar = Seam.Value("abc")
 local Where = Seam.Value("xyz")
 
@@ -71,7 +71,7 @@ So, as a result, by doing `return Foo .. What`, we are returning `"abcd" .. "wxy
 
 `Seam.OnChanged` also works on computed states, so let's do that in the context of our initial example:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local MyValue = Seam.Value("Kiwi")
@@ -96,7 +96,7 @@ In this case, we are taking `MyValue:Get()` and turning it into a final string t
 
 It works with any data type, including numbers, like this for example:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local MyValue = Seam.Value(0)
@@ -120,7 +120,7 @@ But what if we didn't want to just set a value, and instead wanted to animate it
 
 Both animation states are super simple to use. If we, in this example, represent `MyValue` as a static value that is only what you set it to (0 or 1 in this case), then we can have a tween state be the animated version of it, like this:
 
-```lua
+```luau
 local TweenedValue = Seam.Tween(MyValue, TweenInfo.new(1, Enum.EasingStyle.Linear))
 ```
 
@@ -128,7 +128,7 @@ You don't need to keep calling `Seam.Tween` to keep animating it; it will automa
 
 We can implment this into our previous example, and call `Use` in a computed value to instead react to the animated value:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local MyValue = Seam.Value(0)
@@ -152,7 +152,7 @@ MyValue:Set(1)
 
 It works exactly the same way for `Seam.Spring`, which is a different animation type. Here is an example using `Seam.Spring` as the animator:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local MyValue = Seam.Value(0)

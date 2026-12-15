@@ -8,7 +8,7 @@ This tutorial is a guided tour of Seam's higher-level tools. Each section stands
 ## StyleSheet
 `Seam.StyleSheet` lets you define reusable visual rules and apply them as a declaration. The declaration form is the primary way to use a theme in `Seam.New`.
 
-```lua
+```luau
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local Players = game:GetService("Players")
 
@@ -44,7 +44,7 @@ local ScreenGui = Seam.New("ScreenGui", {
 
 That declaration form is the normal way to theme something new. `Theme:Apply(root)` is still useful when the instance tree already exists and you want to style it after construction.
 
-```lua
+```luau
 -- Apply the same theme later to an existing root.
 Theme:Apply(ScreenGui)
 ```
@@ -56,7 +56,7 @@ Theme:Apply(ScreenGui)
 
 This example uses an HTTP request to fetch JSON data.
 
-```lua
+```luau
 local HttpService = game:GetService("HttpService")
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
@@ -82,7 +82,7 @@ Seam.Inspect(Profile, "Profile Resource")
 ## OnAttached
 A state's `OnAttached` method runs when a state is actually consumed by a reactive `Seam.New` usage. A plain read of the value does not count. That makes it good for lazy setup, telemetry, or one-time work that should only happen when something really uses the state.
 
-```lua
+```luau
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
 local Highlight = Seam.Value(Color3.fromRGB(255, 120, 120))
@@ -104,7 +104,7 @@ The callback receives the instance that triggered the attachment, so you can rea
 ## Batch
 `Seam.Batch` groups changed emissions so several state writes behave like one transaction window. That matters when multiple values should update together.
 
-```lua
+```luau
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
 local NameText = Seam.Value("Loading")
@@ -121,7 +121,7 @@ Use the callable form when you want the shortest version. `Seam.Batch.Begin()` a
 ## Locking a Value
 `Value:Lock()` is for a value that should stop being writable after setup. It disconnects the reactive backend and makes later writes error.
 
-```lua
+```luau
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
 local LayoutMode = Seam.Value("Compact")
@@ -138,7 +138,7 @@ This is useful for configuration values that should not drift after startup.
 ## Inspect
 `Seam.Inspect` is best thought of as a temporary trace hook. It does not change the state or make it reactive on its own. It only watches the state and prints when the value changes, which makes it easier to debug reactive behavior without adding custom print logic everywhere.
 
-```lua
+```luau
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
 local Counter = Seam.Value(0)

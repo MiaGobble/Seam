@@ -10,7 +10,7 @@ A reactive state that evaluates a quadratic Bezier curve from four driving input
 |State|v1.0.0|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Bezier(
 	Alpha : Value | any,
 	Origin : Value | any,
@@ -51,7 +51,7 @@ Runs `Callback` each time this state is bound to an instance property through `S
 Disconnects input listeners and cleans up.
 
 ## Usage
-```lua
+```luau
 local Progress = Seam.Value(0)
 local Start = Vector2.new(0, 0)
 local Control = Vector2.new(0.5, 1)

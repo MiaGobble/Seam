@@ -7,7 +7,7 @@ This is a simple example where we have a `Computed` represent a total value betw
 
 It looks like this:
 
-```lua
+```luau
 local Array = Scope:Value({})
 
 local TotalValue = Scope:Computed(function(Use)

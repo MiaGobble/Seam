@@ -10,7 +10,7 @@ An animation state that interpolates toward a target using `TweenInfo`.
 |State|0.0.1|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Tween(
 	Target : Value | any,
 	TweenInfo : Value | TweenInfo
@@ -40,7 +40,7 @@ Runs `Callback` each time this state is bound to an instance property through `S
 Stops simulation and cleans up.
 
 ## Usage
-```lua
+```luau
 local Goal = Seam.Value(0)
 local Motion = Seam.Tween(Goal, TweenInfo.new(0.5, Enum.EasingStyle.Quad))
 
@@ -52,7 +52,7 @@ Motion:SetTweenInfo(TweenInfo.new(1))
 
 Bind to properties:
 
-```lua
+```luau
 Seam.New("Frame", {
 	BackgroundTransparency = Seam.Tween(Goal, TweenInfo.new(0.3)),
 })

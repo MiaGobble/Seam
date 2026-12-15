@@ -10,7 +10,7 @@ A reactive state that recomputes when dependencies used inside its callback chan
 |State|0.0.1|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Computed(Callback : (Use : (State | any) -> any) -> any) -> Computed
 ```
 
@@ -29,7 +29,7 @@ Disconnects dependency listeners and cleans up the state.
 
 `Use(state)` both reads the current value and subscribes to that state. Passing a non-state through `Use` returns the value via `Seam.GetValue` without subscribing.
 
-```lua
+```luau
 local XPosition = Seam.Value(0)
 
 local Position = Seam.Computed(function(Use)
@@ -44,7 +44,7 @@ print(Position:Get()) -- UDim2.fromScale(0.5, 0)
 
 Bind it directly in `Seam.New`:
 
-```lua
+```luau
 Seam.New(MyFrame, {
 	Position = Seam.Computed(function(Use)
 		return UDim2.fromScale(Use(XPosition), 0)

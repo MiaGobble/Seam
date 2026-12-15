@@ -10,13 +10,13 @@ A reversible declaration for applying style rules to instances and descendants.
 |Declaration|v1.0.0|No|
 
 ## Constructors
-```lua
+```luau
 Seam.StyleSheet.new() -> StyleSheetInstance
 Seam.StyleSheet.group(Stylesheets : {[any]: StyleSheetInstance}) -> StyleSheetGroup
 ```
 
 ## Callable Form
-```lua
+```luau
 [Seam.StyleSheet] = StyleSheetInstance | { { Selector : string, Properties : {[any] : any} }, ... }
 [StyleSheetGroup] = Key
 ```
@@ -42,7 +42,7 @@ Unapplies from every root and clears rules.
 ## Usage
 Create reusable themes and attach them during `Seam.New`:
 
-```lua
+```luau
 local Theme = Seam.StyleSheet.new()
 
 Theme:Style("Frame")({
@@ -62,7 +62,7 @@ local ScreenGui = Seam.New("ScreenGui", {
 
 Inline rule arrays also work:
 
-```lua
+```luau
 Seam.New("ScreenGui", {
 	[Seam.StyleSheet] = {
 		{
@@ -77,7 +77,7 @@ Seam.New("ScreenGui", {
 
 Groups require an explicit key — do not pass a group through `[Seam.StyleSheet]`:
 
-```lua
+```luau
 local ThemeGroup = Seam.StyleSheet.group({
 	Base = BaseTheme,
 	Accent = AccentTheme,

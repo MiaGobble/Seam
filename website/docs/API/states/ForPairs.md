@@ -10,7 +10,7 @@ A reactive map over a table value that only recomputes entries whose keys change
 |State|0.4.3|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.ForPairs(
 	TrackedValue : Value,
 	Callback : (Use : (State | any) -> any, Index : any, EntryValue : any, EntryScope : Scope) -> any,
@@ -37,7 +37,7 @@ Cleans up the underlying computed state. When made with `Seam.ForPairs`, this al
 ## Usage
 `ForPairs` is built on `Computed`, but only re-runs the callback for indices whose source values changed. That makes it a better fit than a full `Computed` rebuild for inventories, grids, and other keyed collections.
 
-```lua
+```luau
 local Numbers = Seam.Value({1, 2, 3})
 
 local Doubled = Seam.ForPairs(Numbers, function(Use, Index, EntryValue)
@@ -72,7 +72,7 @@ The callback receives `Use` (same semantics as `Computed`), plus the current `In
 ### Cleaning up each entry
 Anything you make with `EntryScope` goes away with its entry. That's useful for instances, connections, and states that belong to one item:
 
-```lua
+```luau
 local Scope = Seam.Scope(Seam)
 local Items = Scope:Value({"Sword", "Shield"})
 
@@ -91,7 +91,7 @@ When ForPairs is made through a scope, each `EntryScope` is an inner scope of it
 ### Comparing entries yourself
 A `Value` holding a table gets new tables when you change it, so `==` treats every changed entry as new, even if it looks the same. Pass `IsEqual` to decide what counts as the same entry:
 
-```lua
+```luau
 local Inventory = Seam.Value({
 	Sword = {Count = 1},
 })

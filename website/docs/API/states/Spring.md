@@ -10,7 +10,7 @@ An animation state that approaches a target using spring physics.
 |State|0.0.1|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Spring(
 	Target : Value | any,
 	Speed : Value | number,
@@ -53,7 +53,7 @@ Runs `Callback` each time this state is bound to an instance property through `S
 Stops simulation and cleans up.
 
 ## Usage
-```lua
+```luau
 local Goal = Seam.Value(0)
 local Motion = Seam.Spring(Goal, 30, 0.8)
 
@@ -65,7 +65,7 @@ Motion:SetTarget(0)
 
 Bind to properties:
 
-```lua
+```luau
 Seam.New("Frame", {
 	Position = Seam.Spring(Goal, 25, 1),
 })

@@ -10,7 +10,7 @@ A memory manager that owns Seam objects and cleans them up together.
 |Memory|0.0.1|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Scope(ScopedObjects : {[string] : SeamScopableObject}) -> Scope
 ```
 
@@ -52,7 +52,7 @@ Destroys the scope and cleans up everything in its bucket. Destroying an inner s
 ## Usage
 Create a scope with the constructors you need:
 
-```lua
+```luau
 local MyScope = Seam.Scope({
 	New = Seam.New,
 	Value = Seam.Value,
@@ -63,13 +63,13 @@ local MyScope = Seam.Scope({
 
 Or inherit everything from Seam:
 
-```lua
+```luau
 local MyScope = Seam.Scope(Seam)
 ```
 
 Anything created through the scope is cleaned up when the scope is destroyed:
 
-```lua
+```luau
 local Gui = MyScope:New("ScreenGui", {
 	Parent = PlayerGui,
 })
@@ -90,7 +90,7 @@ MyScope:Destroy() -- Gui, Position, Springed, and connections are cleaned up
 
 Use `InnerScope` for temporary subgroups:
 
-```lua
+```luau
 local FramesScope = MyScope:InnerScope()
 
 FramesScope:New("Frame", {
@@ -104,7 +104,7 @@ MyScope:CleanInnerScopes() -- Destroys all inner scopes
 
 Plain functions placed in the scope table receive the scope as their first argument. Manual ownership is available when something was not created through a scoped method:
 
-```lua
+```luau
 MyScope:AddObject(SomeConnection)
 MyScope:RemoveObject(SomeConnection)
 ```

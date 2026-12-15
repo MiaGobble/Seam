@@ -10,7 +10,7 @@ Runs a callback right away, then again whenever a state it reads changes. Use it
 |State|2.0.0|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Effect(Callback : (Use : (State | any) -> any) -> ()) -> Effect
 ```
 
@@ -19,7 +19,7 @@ Seam.Effect(Callback : (Use : (State | any) -> any) -> ()) -> Effect
 Stops the effect. It won't run again, even if its states change.
 
 ## Usage
-```lua
+```luau
 local Health = Seam.Value(100)
 
 Seam.Effect(function(Use)
@@ -31,7 +31,7 @@ Health:Set(80) -- Prints "Health is now 80"
 
 `Use` works the same as in `Computed`. Reading a state through `Use` subscribes to it, and dependencies are tracked per run, so a branch that stops reading a state stops listening to it:
 
-```lua
+```luau
 local IsShowingGold = Seam.Value(true)
 local Gold = Seam.Value(10)
 local Gems = Seam.Value(2)
@@ -53,7 +53,7 @@ An effect isn't a state, so it has no `Get()` and can't be bound to a property. 
 
 Create it through a scope and it is destroyed with the scope:
 
-```lua
+```luau
 local MyScope = Seam.Scope(Seam)
 
 MyScope:Effect(function(Use)

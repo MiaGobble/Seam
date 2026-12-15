@@ -9,7 +9,7 @@ It looks like this:
 
 ![](/img/examples/profile-card.png)
 
-```lua
+```luau
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local Players = game:GetService("Players")
 

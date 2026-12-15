@@ -10,7 +10,7 @@ A state that recomputes every frame on Seam's pre-update signal.
 |State|0.0.3|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Rendered(Callback : (DeltaTime : number) -> any) -> Rendered
 ```
 
@@ -27,7 +27,7 @@ Disconnects the frame listener and cleans up.
 ## Usage
 Unlike `Computed`, `Rendered` is not dependency-driven. It runs every frame on Seam's pre-update loop (`PreRender` on the client, `Heartbeat` on the server). `DeltaTime` is measured with `os.clock()` between those callbacks.
 
-```lua
+```luau
 local Angle = 0
 
 Seam.New(MyPart, {

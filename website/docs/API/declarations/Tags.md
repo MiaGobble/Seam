@@ -10,12 +10,12 @@ Adds CollectionService tags to an instance.
 |Declaration|0.3.1|No|
 
 ## Constructor
-```lua
+```luau
 [Seam.Tags] = {string}
 ```
 
 ## Usage
-```lua
+```luau
 Seam.New(Object, {
 	[Seam.Tags] = {"X", "Y", "Z"},
 })

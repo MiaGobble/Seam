@@ -10,14 +10,14 @@ One-way sync from an instance property into a Seam value state.
 |Declaration|0.0.3|No|
 
 ## Constructor
-```lua
+```luau
 [Seam.FollowProperty(PropertyName : string)] = Value
 ```
 
 ## Usage
 When the named property changes on the instance, the provided `Value` is updated. Changes to the state do **not** write back to the property.
 
-```lua
+```luau
 local CurrentColor = Seam.Value(Color3.fromRGB(255, 255, 255))
 
 Seam.New(MyPart, {

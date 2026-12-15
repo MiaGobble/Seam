@@ -16,7 +16,7 @@ The most important declaration is `Seam.New`, which creates an instance.
 
 Let's use it in an example to show you how it works. To begin, let's create a part in workspace, and then create a smiling face decal in that part:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 -- A 5x5x5 part, parented to workspace
@@ -48,7 +48,7 @@ local MyDecal = Seam.New("Decal", {
 
 A way to simplify our above example is to use `Seam.Children`. Something to note is that property indexes of `Seam.New` can be another Seam declaration. So for example, instead of doing:
 
-```lua
+```luau
 local X = Seam.New("Instance", {
     -- ...
 })
@@ -61,7 +61,7 @@ local Y = Seam.New("Instance", {
 
 We can do:
 
-```lua
+```luau
 local X = Seam.New("Instance", {
     [Seam.Children] = {
         Seam.New("Instance", {
@@ -77,7 +77,7 @@ local X = Seam.New("Instance", {
 
 So, let's do this for our first example:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 -- A 5x5x5 part, parented to workspace
@@ -108,7 +108,7 @@ This produces the exact same result as before, so whether or not you use this is
 
 Just like property indexes, and you can also set a property value to a Seam object. For example, we can animate the position of the part to float up and down using a spring state!
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local PartPosition = Seam.Value(Vector3.new(0, 5, 0))
@@ -146,7 +146,7 @@ Another declaration we can try is `Seam.FollowProperty`, which tracks a property
 
 Here is an example using this for the part's color (and printing the change):
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local CurrentColor = Seam.Value(Color3.fromRGB(0, 0, 0))
@@ -180,7 +180,7 @@ Similar to this is `Seam.FollowAttribute`, which instead tracks an attribute in 
 
 Here is an example using both:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local CurrentAttributeValue = Seam.Value("")
@@ -215,7 +215,7 @@ The final declaration is `Seam.Lifetime`, which is super simple. This just tells
 
 In this example, we despawn the created part after 5 seconds:
 
-```lua
+```luau
 local Seam = require(ReplicatedFirst.Seam)
 
 local MyPart = Seam.New("Part", {

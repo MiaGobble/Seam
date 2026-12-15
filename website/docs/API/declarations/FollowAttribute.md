@@ -10,14 +10,14 @@ One-way sync from an instance attribute into a Seam value state.
 |Declaration|0.0.3|No|
 
 ## Constructor
-```lua
+```luau
 [Seam.FollowAttribute(AttributeName : string)] = Value
 ```
 
 ## Usage
 When the named attribute changes, the provided `Value` is updated. Changes to the state do **not** write back to the attribute.
 
-```lua
+```luau
 local NumApples = Seam.Value(0)
 
 Seam.New(MyObject, {

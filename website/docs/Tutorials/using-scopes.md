@@ -9,7 +9,7 @@ This concept is presented in Seam using "scopes". A scope allows you to group in
 
 To start, require Seam and call `Seam.Scope`. Pass the Seam module so the scope can create the same objects, and destroying the scope cleans them up together:
 
-```lua
+```luau
 local Seam = require(Path.To.Seam)
 
 local MainScope = Seam.Scope(Seam)
@@ -19,7 +19,7 @@ Now, you can use Seam stuff in a special environment!
 
 Let's use scopes from a previous example. Remember when we did the floating block in a previous tutorial? We can do the same thing, but under a scope:
 
-```lua
+```luau
 local MainScope = Seam.Scope(Seam)
 
 local PartPosition = MainScope:Value(Vector3.new(0, 5, 0))
@@ -52,7 +52,7 @@ Notice that we put `MainScope:` prior to anything that makes something. This is 
 
 For example, we could make 10 parts in a `for` loop:
 
-```lua
+```luau
 for _ = 1, 10 do
 	local MyPart = MainScope:New("Part", {
 		Size = Vector3.new(5, 5, 5),
@@ -73,7 +73,7 @@ end
 
 And then destroy them all with this:
 
-```lua
+```luau
 MainScope:Destroy() -- Destroys all 10 parts made, as well as the value and spring
 ```
 
@@ -81,7 +81,7 @@ We can also create "inner scopes" to each scope for a sort of branching. In our 
 
 Create an inner scope like this:
 
-```lua
+```luau
 local MainScope = Seam.Scope(Seam)
 
 -- Making a branch of the main scope
@@ -90,7 +90,7 @@ local DecalsScope = MainScope:InnerScope()
 
 We can then edit the 10 part creator to use the decals inner scope for only the decals:
 
-```lua
+```luau
 for _ = 1, 10 do
 	local MyPart = MainScope:New("Part", {
 		Size = Vector3.new(5, 5, 5),
@@ -113,14 +113,14 @@ end
 
 And we can also destroy the inner scope separately from the main scope:
 
-```lua
+```luau
 -- Destroys the decals, but not the parts
 DecalsScope:Destroy()
 ```
 
 Or, if we wanted, we can *still* destroy everything at once:
 
-```lua
+```luau
 -- Destroys the parts AND the decals
 MainScope:Destroy()
 ```
@@ -129,7 +129,7 @@ Destroying a parent scope destroys all inner scopes, but not vice-versa.
 
 We can also create custom scopes by declaring a table instead of inputting Seam, like so:
 
-```lua
+```luau
 local function MakeSomething(Scope)
 	return Seam.New("Frame", {
 		-- Properties...
@@ -143,7 +143,7 @@ local MainScope = Seam.Scope({
 
 Anything made with functions in these scopes, if they return the instance created, will be automatically cleaned up:
 
-```lua
+```luau
 for _ = 1, 100 do
 	MainScope:MakeSomething() -- Makes our thing by calling the function
 end

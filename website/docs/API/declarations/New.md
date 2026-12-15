@@ -10,7 +10,7 @@ Constructs a Roblox instance or hydrates an existing one.
 |Declaration|0.0.1|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.New(
 	Class : string | Instance,
 	Properties : {[any] : any},
@@ -23,7 +23,7 @@ Seam.New(
 
 ### Create or hydrate
 
-```lua
+```luau
 local Frame = Seam.New("Frame", {
 	Size = UDim2.fromScale(0.5, 0.5),
 })
@@ -44,7 +44,7 @@ Seam.New(Existing, {
 | Table key with `__SEAM_INDEX` | Runs a declaration such as `Children`, `Attribute`, `OnEvent`, `StyleSheet`, `Lifetime` |
 | Numeric key | Treated as an implicit child (`Children`) |
 
-```lua
+```luau
 Seam.New("TextButton", {
 	-- Plain assignment
 	Text = "Click",
@@ -67,7 +67,7 @@ Seam.New("TextButton", {
 
 ### Scoped usage
 
-```lua
+```luau
 local MyScope = Seam.Scope(Seam)
 
 local Gui = MyScope:New("ScreenGui", {

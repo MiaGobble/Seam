@@ -10,12 +10,12 @@ Runs a callback when an instance created or hydrated with `Seam.New` is destroye
 |Declaration|0.3.3|No|
 
 ## Constructor
-```lua
+```luau
 [Seam.Destroyed] = () -> ()
 ```
 
 ## Usage
-```lua
+```luau
 local Object = Seam.New("ScreenGui", {
 	[Seam.Destroyed] = function()
 		print("I've been destroyed!")

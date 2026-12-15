@@ -7,7 +7,7 @@ Using `Seam.New`, you can construct instances by passing in a string representin
 
 However, having to make new instances for everything is really annoying sometimes! Fortunately, you can also pass an existing instance to `Seam.New`, like in this example to change a baseplate color:
 
-```lua
+```luau
 local Baseplate = Seam.New(workspace.Baseplate, {
 	Color = Color3.fromRGB(255, 0, 0)
 })

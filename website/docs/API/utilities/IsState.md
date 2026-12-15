@@ -10,7 +10,7 @@ Returns whether a value is a recognized Seam state.
 |Utility|0.3.3|No|
 
 ## Constructor
-```lua
+```luau
 Seam.IsState(CheckedValue : any?) -> boolean
 ```
 
@@ -19,7 +19,7 @@ Recognized symbols: `Value`, `Spring`, `Tween`, `Bezier`, `Resource`, `ComputedI
 
 `ForPairs` instances are `ComputedInstance` under the hood, so they return `true`.
 
-```lua
+```luau
 print(Seam.IsState(Seam.Value(100))) -- true
 print(Seam.IsState(200)) -- false
 ```

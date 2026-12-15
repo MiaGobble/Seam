@@ -10,7 +10,7 @@ A reactive state for asynchronously loaded values with an explicit load status.
 |State|v1.0.0|Yes|
 
 ## Constructor
-```lua
+```luau
 Seam.Resource(Callback : () -> T) -> Resource
 ```
 
@@ -41,7 +41,7 @@ Starts a new load. Increments an internal request id so stale async completions 
 Cleans up the resource.
 
 ## Usage
-```lua
+```luau
 local Profile = Seam.Resource(function()
 	return ReplicatedStorage.GetProfile:InvokeServer()
 end)
