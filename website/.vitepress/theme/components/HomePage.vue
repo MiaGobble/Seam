@@ -1,18 +1,13 @@
-<script setup lang="ts">
-import {useData} from 'vitepress'
-
-const {site} = useData()
-</script>
-
 <template>
   <main class="hero">
     <div class="inner">
-      <h1 class="tagline">{{ site.description }}</h1>
+      <img src="/img/seam.png" alt="Seam" class="logo" />
+      <h1 class="tagline">Code really can be beautiful.</h1>
 
       <section class="features">
         <div class="feature">
           <h3>Easy to learn</h3>
-          <p>A simple and flexible API allows you to do less learning and more developing.</p>
+          <p>Seam borrows the easiest parts from other libraries while still being feature-rich and production-ready.</p>
         </div>
         <div class="feature">
           <h3>Flexible and scalable</h3>
@@ -20,17 +15,17 @@ const {site} = useData()
         </div>
         <div class="feature">
           <h3>Great for animation</h3>
-          <p>Smooth animations that feel natural and responsive are built-in to this library.</p>
+          <p>Seam comes with spring, tween, and bezier states, alongside other tools to make animation easy in UI and gameplay</p>
         </div>
         <div class="feature">
           <h3>Light as feathers</h3>
-          <p>Seam has a small footprint with excellent performance, even when compared to other state managers.</p>
+          <p>Seam is provably lightweight, being able to handle lots of states and animation at once without a sweat.</p>
         </div>
       </section>
 
       <section class="cta">
-        <h3>It's time to make games better</h3>
-        <p>It's open-source and free, so give it a spin and see what you think. You can always get support here: https://discord.gg/k5MaZEU8sm</p>
+        <h3>It takes just a moment to try</h3>
+        <p>It's open-source, free, and easy to use... why not see how much you like it?</p>
       </section>
 
       <div class="buttons">
@@ -53,6 +48,13 @@ const {site} = useData()
   max-width: 1100px;
 }
 
+.logo {
+  display: block;
+  width: 320px;
+  max-width: 80%;
+  margin: 0 auto 2rem;
+}
+
 .tagline {
   margin-bottom: 1.5rem;
   color: var(--vp-c-text-2);
@@ -68,9 +70,11 @@ const {site} = useData()
   margin-top: 1rem;
 }
 
-.feature,
-.cta {
+.feature {
+  padding: 1.5rem;
   text-align: left;
+  background-color: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
 }
 
 .feature h3,
@@ -95,6 +99,7 @@ const {site} = useData()
 .buttons {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
   margin-bottom: 2.5rem;
   padding-top: 0.8rem;
