@@ -17,7 +17,7 @@ Seam.EventSequence({
 }) -> EventSequence
 ```
 
-Keyframes must be an array. Each entry is `{number, function}` — first the relative delay in seconds, then the callback. Dictionary keys error.
+Keyframes must be an array. Each entry is `{number, function}`: first the relative delay in seconds, then the callback. Dictionary keys error.
 
 ## Properties
 #### `Looped : boolean`

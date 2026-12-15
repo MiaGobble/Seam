@@ -80,14 +80,14 @@ Seam.Inspect(Profile, "Profile Resource")
 `Seam.Inspect` is a debugging aid here. It prints the state's changes for you, which is useful while you are checking that the request succeeds, the decoded value looks right, and later updates still behave correctly.
 
 ## OnAttached
-A state's `OnAttached` method runs when a state is actually consumed by a reactive `Seam.New` usage. A plain read of the value does not count. That makes it good for lazy setup, telemetry, or one-time work that should only happen when something really uses the state.
+A state's `OnAttached` method runs when `Seam.New` applies the state to a property. A plain read of the value does not count. That makes it good for lazy setup, telemetry, or one-time work that should only happen when something really uses the state.
 
 ```luau
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
 local Highlight = Seam.Value(Color3.fromRGB(255, 120, 120))
 
--- This callback runs only when Highlight is consumed by a reactive Seam.New call.
+-- This callback runs only when Seam.New applies Highlight to a property.
 Highlight:OnAttached(function(AttachedInstance)
 	print("Highlight was attached to", AttachedInstance.Name)
 end)
@@ -99,10 +99,10 @@ local Button = Seam.New("TextButton", {
 })
 ```
 
-The callback receives the instance that triggered the attachment, so you can react to the actual consumer instead of the state object alone. If nothing uses the state in `Seam.New`, the callback never runs.
+The callback receives the instance that triggered the attachment, so you can react to the actual consumer instead of the state object alone. If `Seam.New` never applies the state, the callback never runs. Animation states also count their target, so `Seam.Spring(Highlight, 20, 1)` runs the callback and passes the spring instead of an instance.
 
 ## Batch
-`Seam.Batch` groups changed emissions so several state writes behave like one transaction window. That matters when multiple values should update together.
+`Seam.Batch` holds state updates back until several writes are done, so everything that depends on them updates once. That matters when multiple values should update together.
 
 ```luau
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
@@ -119,7 +119,7 @@ end)
 Use the callable form when you want the shortest version. `Seam.Batch.Begin()` and `Seam.Batch.End()` are the manual form when you need to span a larger block.
 
 ## Locking a Value
-`Value:Lock()` is for a value that should stop being writable after setup. It disconnects the reactive backend and makes later writes error.
+`Value:Lock()` is for a value that should stop being writable after setup. It stops updating any instances the value was applied to, and makes later writes error.
 
 ```luau
 local Seam = require(game:GetService("ReplicatedFirst").Seam)

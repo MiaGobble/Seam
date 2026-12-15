@@ -13,8 +13,7 @@ Constructs a Roblox instance or hydrates an existing one.
 ```luau
 Seam.New(
 	Class : string | Instance,
-	Properties : {[any] : any},
-	Scope : Scope? -- Passed automatically by Scope:New
+	Properties : {[any] : any}
 ) -> Instance
 ```
 
@@ -40,7 +39,7 @@ Seam.New(Existing, {
 | Key / value shape | Behavior |
 |-------------------|----------|
 | String key + plain value | Assigns `instance[key] = value` |
-| String key + Seam state | Binds the state to that property (Value, Computed, Spring, etc.) |
+| String key + Seam state | Keeps that property set to the state (Value, Computed, Spring, etc.) |
 | Table key with `__SEAM_INDEX` | Runs a declaration such as `Children`, `Attribute`, `OnEvent`, `StyleSheet`, `Lifetime` |
 | Numeric key | Treated as an implicit child (`Children`) |
 
@@ -49,7 +48,7 @@ Seam.New("TextButton", {
 	-- Plain assignment
 	Text = "Click",
 
-	-- State binding
+	-- State
 	BackgroundColor3 = Seam.Spring(HoverColor, 25, 1),
 
 	-- Declaration

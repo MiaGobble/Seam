@@ -19,7 +19,7 @@ Seam.Rendered(Callback : (DeltaTime : number) -> any) -> Rendered
 Latest callback result. Read-only. The first read forces one compute if the frame loop has not run yet.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Disconnects the frame listener and cleans up.

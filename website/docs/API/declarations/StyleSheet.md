@@ -7,7 +7,7 @@ A reversible declaration for applying style rules to instances and descendants.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|Declaration|v1.0.0|No|
+|Declaration|1.0.0|No|
 
 ## Constructors
 ```luau
@@ -24,11 +24,11 @@ Seam.StyleSheet.group(Stylesheets : {[any]: StyleSheetInstance}) -> StyleSheetGr
 ## Methods (`StyleSheetInstance`)
 #### `Style(Selector : string)(Properties : {[any] : any})`
 Adds a rule. Selector forms:
-- `"Frame"` — class name
-- `"@Name"` — exact instance name
-- `"#Tag"` — CollectionService tag
-- `"$Prefix"` — name starts with prefix
-- `"Suffix$"` — name ends with suffix
+- `"Frame"`: class name
+- `"@Name"`: exact instance name
+- `"#Tag"`: CollectionService tag
+- `"$Prefix"`: name starts with prefix
+- `"Suffix$"`: name ends with suffix
 
 #### `Apply(Root : Instance)`
 Applies rules to `Root` and descendants. Replaces any previously active stylesheet on that root. Auto-unapplies when the root is destroyed. Tracks newly added descendants.
@@ -75,7 +75,7 @@ Seam.New("ScreenGui", {
 })
 ```
 
-Groups require an explicit key — do not pass a group through `[Seam.StyleSheet]`:
+Groups need an explicit key. Don't pass a group through `[Seam.StyleSheet]`:
 
 ```luau
 local ThemeGroup = Seam.StyleSheet.group({

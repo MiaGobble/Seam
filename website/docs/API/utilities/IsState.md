@@ -15,9 +15,7 @@ Seam.IsState(CheckedValue : any?) -> boolean
 ```
 
 ## Usage
-Recognized symbols: `Value`, `Spring`, `Tween`, `Bezier`, `Resource`, `ComputedInstance`, `RenderedInstance`.
-
-`ForPairs` instances are `ComputedInstance` under the hood, so they return `true`.
+Returns `true` for every Seam state: `Value`, `Computed`, `ForPairs`, `Spring`, `Tween`, `Bezier`, `Resource`, and `Rendered`. Effects and event sequences aren't states, so they return `false`.
 
 ```luau
 print(Seam.IsState(Seam.Value(100))) -- true

@@ -82,7 +82,7 @@ local MyComputed = Seam.Computed(function(Use)
 	return `The current value is: {CurrentValue}`
 end)
 
-OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
+Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
 	print(NewValue)
 end)
 
@@ -107,7 +107,7 @@ local MyComputed = Seam.Computed(function(Use)
 	return `Current value: {CurrentValue}`
 end)
 
-OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
+Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
 	print(NewValue)
 end)
 
@@ -141,7 +141,7 @@ local MyComputed = Seam.Computed(function(Use)
 	return `Current value: {CurrentValue}`
 end)
 
-OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
+Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
 	print(NewValue)
 end)
 
@@ -165,7 +165,7 @@ local MyComputed = Seam.Computed(function(Use)
 	return `Current value: {CurrentValue}`
 end)
 
-OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
+Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
 	print(NewValue)
 end)
 

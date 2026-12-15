@@ -24,7 +24,7 @@ Returns the current value.
 Writes a new value. After the first non-nil write, the value's type is locked; a different type errors. Turn that off with [`IgnoreValueType`](/docs/API/utilities/Configure#ignorevaluetype-boolean). A write that does not change the value does not notify listeners.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `TableSet(NewTargetValue : any, Path : {any}?)`
 Replaces a nested table entry by cloning the path to that entry, then assigning. An empty or omitted path replaces the entire value, same as `Set`.
@@ -36,10 +36,10 @@ Inserts into a nested table after cloning the path.
 Removes an array index from a nested table after cloning the path.
 
 #### `Lock()`
-Permanently freezes the value. Later `Set` calls error, reads still work. Also destroys the value's bindings. Locking is irreversible.
+Permanently freezes the value. Later `Set` calls error, reads still work. Also stops updating any instances `Seam.New` applied it to. Locking is irreversible.
 
 #### `Destroy()`
-Cleans up the value and its bindings.
+Cleans up the value and anything it is updating.
 
 ## Usage
 ```luau
@@ -71,7 +71,5 @@ print(Inventory:Get().Weapons[2]) -- "Shield"
 Inventory:TableSet("Bow", {"Weapons", 1})
 Inventory:TableRemove(2, {"Weapons"})
 ```
-
-When bound through `Seam.New`, table values are cloned onto the instance so consumers do not share the internal table reference.
 
 `MyValue:Lock()` permanently freezes writes and destroys the reactive backend for that value.

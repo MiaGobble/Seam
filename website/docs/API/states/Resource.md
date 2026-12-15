@@ -7,7 +7,7 @@ A reactive state for asynchronously loaded values with an explicit load status.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|v1.0.0|Yes|
+|State|1.0.0|Yes|
 
 ## Constructor
 ```luau
@@ -32,7 +32,7 @@ Current load status.
 Error from the last failed callback, if any.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Refresh()`
 Starts a new load. Increments an internal request id so stale async completions are ignored.
@@ -61,4 +61,4 @@ task.delay(5, function()
 end)
 ```
 
-Flow: construct → `"Loading"` → `"Ready"` or `"Error"`. `"Idle"` is only present briefly before the first refresh begins.
+Flow: construct → `"Loading"` → `"Ready"` or `"Error"`. The constructor starts the first load, so `"Idle"` is never seen from outside.

@@ -27,4 +27,4 @@ Seam.New(MyObject, {
 MyObject:SetAttribute("Apples", 5) -- NumApples becomes 5
 ```
 
-There is no initial sync on attach — only subsequent attribute-changed signals update the state. Returns a cleanup function; the binding also has `Destroy()`.
+It doesn't sync when attached. Only later attribute changes update the state. Call `Destroy()` on the declaration to stop following on every instance it was used on.

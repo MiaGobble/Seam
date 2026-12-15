@@ -19,11 +19,11 @@ Embedded in `Seam.New`:
 Standalone:
 
 ```luau
-Seam.OnChanged(Object : Instance | State, Callback : (PropertyName : string, NewValue : any) -> ()) -> RBXScriptConnection
+Seam.OnChanged(Object : Instance | State, Callback : (PropertyName : string, NewValue : any) -> ()) -> RBXScriptConnection | Connection
 ```
 
 ## Usage
-Instances go through `Instance.Changed`. Seam states go through the graph: the callback receives `"Value"` and the result of `:Get()`.
+Instances go through `Instance.Changed` and return an `RBXScriptConnection`. Seam states go through the graph: the callback receives `"Value"` and the result of `:Get()`, and you get back a Seam connection with `Connected` and `Disconnect()`.
 
 ```luau
 Seam.New("Frame", {

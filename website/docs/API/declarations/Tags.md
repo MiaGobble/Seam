@@ -21,4 +21,4 @@ Seam.New(Object, {
 })
 ```
 
-Equivalent to calling `Instance:AddTag` for each string. Returns a cleanup function that removes those tags again when hydration/scope teardown runs the returned cleanup.
+Equivalent to calling `Instance:AddTag` for each string. The tags stay on the instance. Destroying a scope doesn't remove them.

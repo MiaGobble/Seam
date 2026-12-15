@@ -34,7 +34,7 @@ Starts a new tween toward `NewTarget` from the current position. There is no get
 The active tween information. The getter returns whatever was passed in, including a state.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Stops simulation and cleans up.
@@ -50,7 +50,7 @@ Motion:SetTarget(0)
 Motion:SetTweenInfo(TweenInfo.new(1))
 ```
 
-Bind to properties:
+Use it in `Seam.New`:
 
 ```luau
 Seam.New("Frame", {

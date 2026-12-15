@@ -11,18 +11,14 @@ Connects to a named Roblox instance event.
 
 ## Constructor
 ```luau
-Seam.OnEvent(EventName : string) -> Binding
+Seam.OnEvent(EventName : string)
 
--- Embedded:
 [Seam.OnEvent(EventName)] = (...any) -> ()
-
--- Standalone:
-Seam.OnEvent(EventName)(Instance, Callback) -> RBXScriptConnection
 ```
 
-## Methods (`Binding`)
+## Methods
 #### `Destroy()`
-Disconnects all active connections created by this binding.
+Disconnects all active connections created by this declaration.
 
 ## Usage
 ```luau
@@ -37,4 +33,4 @@ Seam.New("ImageButton", {
 })
 ```
 
-Equivalent to `Instance[EventName]:Connect(Callback)`. Rebinding the same event on the same instance replaces the previous connection. Call `Destroy()` on the binding to disconnect everything it owns.
+Equivalent to `Instance[EventName]:Connect(Callback)`. Using the same event on the same instance again replaces the previous connection. Call `Destroy()` on the returned object to disconnect everything it owns.

@@ -27,4 +27,4 @@ Seam.New(MyPart, {
 MyPart.Color = Color3.fromRGB(50, 50, 50) -- CurrentColor updates
 ```
 
-There is no initial sync on attach — only subsequent property-changed signals update the state. Returns a cleanup function; the binding also has `Destroy()` to disconnect all tracked instances.
+It doesn't sync when attached. Only later property changes update the state. Call `Destroy()` on the declaration to stop following on every instance it was used on.

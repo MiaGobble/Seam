@@ -1,5 +1,5 @@
 # What is Seam?
-Seam is here to help you write your UI/UX and gameplay in a declarative way. This means your write things as how they *should be*, not as *how we get there*.
+Seam is here to help you write your UI/UX and gameplay in a declarative way. This means you write things as how they *should be*, not as *how we get there*.
 
 For example, what if you wanted to animate a button in Roblox? Natively, you would need to use `TweenService` and re-call the `Tween` action every time you do something. You also have to manage all of the in-between steps, such as transitions between hover and press.
 
@@ -19,9 +19,9 @@ But you can expect more with this library!
 
 With Seam, you're also getting some cool stuff, including:
 * Bezier states, which is handy for curved animation
-* Effect sequences, making it easy to create a series of events that can be looped and replayed
+* Event sequences, making it easy to create a series of events that can be looped and replayed
 * Style sheets, for making your interface consistent
-* Resource states, which is great for handing async behavior
+* Resource states, which is great for handling async behavior
 * Tons of utilities, such as inspecting, locking, safe setting and getting, etc
 * Timed cleanup with "lifetime" declaration
 * And much more!

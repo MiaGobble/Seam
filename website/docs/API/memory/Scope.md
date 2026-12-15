@@ -14,7 +14,7 @@ A memory manager that owns Seam objects and cleans them up together.
 Seam.Scope(ScopedObjects : {[string] : SeamScopableObject}) -> Scope
 ```
 
-Pass a table of Seam constructors (or the whole `Seam` module) to make those APIs available on the scope as methods. Only objects marked as scopable can be included.
+Pass a table of Seam constructors (or the whole `Seam` module) to make those APIs available on the scope as methods. Calling something through the scope that can't be scoped, like `Strip` or `Configure`, errors.
 
 ## Methods
 #### `New(Class, Properties) -> Instance`
@@ -22,15 +22,18 @@ Scoped version of `Seam.New`.
 
 #### `Value(InitialValue) -> Value`
 #### `Computed(Callback) -> Computed`
+#### `Effect(Callback) -> Effect`
 #### `ForPairs(TrackedValue, Callback, IsEqual?) -> ForPairs`
 #### `Resource(Callback) -> Resource`
 #### `Bezier(Alpha, Origin, Midpoint, Target) -> Bezier`
 #### `Spring(Target, Speed, Dampening) -> Spring`
 #### `Tween(Target, TweenInfo) -> Tween`
 #### `Rendered(Callback) -> Rendered`
-#### `OnChanged(Object, Callback) -> RBXScriptConnection`
-#### `OnAttributeChanged(AttributeName) -> Binding`
-#### `OnEvent(EventName) -> Binding`
+#### `EventSequence(Keyframes) -> EventSequence`
+#### `OnChanged(Object, Callback) -> RBXScriptConnection | Connection`
+#### `OnAttributeChanged(AttributeName)`
+#### `OnEvent(EventName)`
+#### `Inspect(State, DebugName) -> Connection`
 
 Each of the above mirrors the global API. Return values are registered on the scope and destroyed with it.
 
@@ -79,7 +82,7 @@ local Springed = MyScope:Spring(Position, 20, 1)
 
 MyScope:New("Frame", {
 	Parent = Gui,
-	Position = Seam.Computed(function(Use)
+	Position = MyScope:Computed(function(Use)
 		return UDim2.fromScale(Use(Springed), 0)
 	end),
 })

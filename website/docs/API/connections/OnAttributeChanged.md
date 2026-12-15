@@ -11,18 +11,14 @@ Connects to changes of a specific instance attribute.
 
 ## Constructor
 ```luau
-Seam.OnAttributeChanged(AttributeName : string) -> Binding
+Seam.OnAttributeChanged(AttributeName : string)
 
--- Embedded:
 [Seam.OnAttributeChanged(AttributeName)] = () -> ()
-
--- Standalone:
-Seam.OnAttributeChanged(AttributeName)(Instance, Callback) -> ()
 ```
 
-## Methods (`Binding`)
+## Methods
 #### `Destroy()`
-Disconnects all active connections created by this binding.
+Disconnects all active connections created by this declaration.
 
 ## Usage
 ```luau

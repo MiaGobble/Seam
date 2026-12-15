@@ -7,7 +7,7 @@ A reactive state that evaluates a quadratic Bezier curve from four driving input
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|v1.0.0|Yes|
+|State|1.0.0|Yes|
 
 ## Constructor
 ```luau
@@ -30,22 +30,22 @@ Sets origin, midpoint, and target to the same input. This does not write the com
 
 #### `GetAlpha() -> any`
 #### `SetAlpha(NewAlpha : any)`
-Interpolation progress. The getter returns the original input. The setter rebinds a constant or a state.
+Interpolation progress. The getter returns the original input. The setter replaces it with a constant or a state.
 
 #### `GetOrigin() -> any`
 #### `SetOrigin(NewOrigin : any)`
-Curve start. Same read and rebind rules as alpha.
+Curve start. Same read and replace rules as alpha.
 
 #### `GetMidpoint() -> any`
 #### `SetMidpoint(NewMidpoint : any)`
-Control point. Same read and rebind rules as alpha.
+Control point. Same read and replace rules as alpha.
 
 #### `GetTarget() -> any`
 #### `SetTarget(NewTarget : any)`
-Curve end. Same read and rebind rules as alpha.
+Curve end. Same read and replace rules as alpha.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Disconnects input listeners and cleans up.

@@ -12,7 +12,7 @@ A reactive map over a table value that only recomputes entries whose keys change
 ## Constructor
 ```luau
 Seam.ForPairs(
-	TrackedValue : Value,
+	TrackedValue : State | {[any] : any},
 	Callback : (Use : (State | any) -> any, Index : any, EntryValue : any, EntryScope : Scope) -> any,
 	IsEqual : ((OldValue : any, NewValue : any) -> boolean)?
 ) -> ForPairs
@@ -29,7 +29,7 @@ Seam.ForPairs(
 A table of per-key results. Read-only. Unchanged keys reuse their previous outputs.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Cleans up the underlying computed state. When made with `Seam.ForPairs`, this also destroys every entry's scope. When made through a scope, that scope cleans the entries up instead.
@@ -67,7 +67,13 @@ Prefer `ForPairs` over `Computed` when only some keys in a table change. A plain
 
 :::
 
-The callback receives `Use` (same semantics as `Computed`), plus the current `Index` and `EntryValue` for that key, and the `EntryScope` for that entry.
+The callback receives `Use`, plus the current `Index` and `EntryValue` for that key, and the `EntryScope` for that entry.
+
+:::warning
+
+An entry is only rebuilt when its value in `TrackedValue` changes. Reading another state through `Use` in the callback gives you its current value, but a later change to that state won't rebuild the entry. To react to another state, return a `Computed` from the callback instead. Make it with `EntryScope:Computed` when ForPairs was made through a scope, so it's cleaned up with its entry.
+
+:::
 
 ### Cleaning up each entry
 Anything you make with `EntryScope` goes away with its entry. That's useful for instances, connections, and states that belong to one item:

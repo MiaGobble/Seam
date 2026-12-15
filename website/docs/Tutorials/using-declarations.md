@@ -38,11 +38,11 @@ local MyDecal = Seam.New("Decal", {
 
 ![](/img/tutorials/states-and-connections/making-part.png)
 
-`Seam.New` takes two parameters. The first tells it what to create (as a string, existing instance, or component), and the second is a dictionary of properties and values for the properties. In the above example, we create a part with the respective properties, and a decal with the other respective properties.
+`Seam.New` takes two parameters. The first tells it what to create (a class name or an existing instance), and the second is a dictionary of properties and values for the properties. In the above example, we create a part with the respective properties, and a decal with the other respective properties.
 
 :::info
 
-**The first parameter matters.** Since it takes any of three types, we are just going to use a string, which just declares what instance type to make. If you put in an instance, it will "hydrate" that instance with your new properties, and if you put in a component, it will create an instance of that component. Read about hydration and components in the documentation!
+**The first parameter matters.** We're going to use a string, which says what type of instance to make. If you put in an instance instead, it will "hydrate" that instance with your new properties. Read about hydration in "Using existing instances"!
 
 :::
 
@@ -158,7 +158,7 @@ local MyPart = Seam.New("Part", {
 	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
 	
-	[Seam.FollowProperty "Color"] = CurrentColor, -- Now, CurrentColor will always be the part color
+	[Seam.FollowProperty "Color"] = CurrentColor, -- CurrentColor updates whenever the part's color changes
 
 	[Seam.Children] = {
 		Seam.New("Decal", {
@@ -193,7 +193,7 @@ local MyPart = Seam.New("Part", {
 	Color = Color3.fromRGB(255, 100, 100),
 	
 	[Seam.Attribute "TestAttribute"] = "Swaggy", -- Make TestAttribute attribute start with the "Swaggy" value
-	[Seam.FollowAttribute "TestAttribute"] = CurrentAttributeValue, -- Now, CurrentAttributeValue will always be the attribute value
+	[Seam.FollowAttribute "TestAttribute"] = CurrentAttributeValue, -- CurrentAttributeValue updates whenever the attribute changes
 
 	[Seam.Children] = {
 		Seam.New("Decal", {
@@ -204,14 +204,14 @@ local MyPart = Seam.New("Part", {
 })
 
 Seam.OnChanged(CurrentAttributeValue, function(PropertyChanged : string, NewValue : string)
-	warn("The attribute` changed! Here is the new value:")
+	warn("The attribute changed! Here is the new value:")
 	print(NewValue)
 end)
 ```
 
 ![](/img/tutorials/states-and-connections/follow-attribute.gif)
 
-The final declaration is `Seam.Lifetime`, which is super simple. This just tells Seam to despawn something after a defined number of seconds. This must take a number, in seconds.
+The last declaration we'll cover here is `Seam.Lifetime`, which is super simple. This just tells Seam to despawn something after a defined number of seconds. This must take a number, in seconds.
 
 In this example, we despawn the created part after 5 seconds:
 
@@ -238,4 +238,4 @@ local MyPart = Seam.New("Part", {
 
 ![](/img/tutorials/states-and-connections/lifetime.gif)
 
-And that wraps up the complete set of information regarding declarations. Learn how to use `Seam.New` and components in the "Making a component" tutorial!
+That covers the main declarations. The rest, like `Tags`, `Destroyed`, and `StyleSheet`, are in the API docs. Learn how to use `Seam.New` and components in the "Making a component" tutorial!

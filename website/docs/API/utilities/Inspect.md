@@ -11,10 +11,10 @@ Prints a Seam state's current value whenever it changes.
 
 ## Constructor
 ```luau
-Seam.Inspect(State : State, DebugName : string) -> RBXScriptConnection
+Seam.Inspect(State : State, DebugName : string) -> Connection
 ```
 
-`DebugName` is required.
+`DebugName` is required. Disconnect the returned connection to stop printing.
 
 ## Usage
 ```luau

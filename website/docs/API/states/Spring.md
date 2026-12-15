@@ -47,7 +47,7 @@ Damping ratio. Same read and write rules as speed.
 - Greater than `1`: overdamped
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Stops simulation and cleans up.
@@ -63,7 +63,7 @@ Goal:Set(1) -- Retargets the spring
 Motion:SetTarget(0)
 ```
 
-Bind to properties:
+Use it in `Seam.New`:
 
 ```luau
 Seam.New("Frame", {
@@ -71,4 +71,4 @@ Seam.New("Frame", {
 })
 ```
 
-Multi-component types such as `Vector3`, `UDim2`, and `Color3` are unpacked into per-channel springs. When settled within a small epsilon, the spring sleeps until the target or parameters change.
+Multi-component types such as `Vector3`, `UDim2`, and `Color3` are unpacked into per-channel springs. When settled within a small epsilon, the spring sleeps until its target, position, or velocity changes.

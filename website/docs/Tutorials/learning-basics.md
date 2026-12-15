@@ -208,8 +208,12 @@ After cleaning up the code to remove unused variables, our script should now loo
 ```luau
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local UserInputService = game:GetService("UserInputService")
+local PlayersService = game:GetService("Players")
 
 local Seam = require(ReplicatedFirst.Seam) -- For the sake of this tutorial, this is where Seam is
+
+local Player = PlayersService.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
 
 local Gui = Seam.New("ScreenGui", {
 	ResetOnSpawn = false,
@@ -256,8 +260,12 @@ In this case, we only have a single instance to parent to the GUI: our chasing s
 ```luau
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local UserInputService = game:GetService("UserInputService")
+local PlayersService = game:GetService("Players")
 
 local Seam = require(ReplicatedFirst.Seam)
+
+local Player = PlayersService.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
 
 local Gui = Seam.New("ScreenGui", {
 	ResetOnSpawn = false,

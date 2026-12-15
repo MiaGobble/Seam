@@ -59,8 +59,6 @@ local ScreenGui = Seam.New("ScreenGui", {
 	IgnoreGuiInset = true,
 	Parent = PlayerGui,
 
-	-- Apply the stylesheet while the UI is being created.
-	[Seam.StyleSheet] = Theme,
 })
 
 local Backdrop = Seam.New("Frame", {
@@ -147,4 +145,8 @@ Seam.New("TextLabel", {
 	TextSize = 15,
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
+
+-- Applied last, so every tag is in place before the rules are matched.
+-- Seam.New sets properties in no fixed order, so a frame can be parented before its tag is added.
+Theme:Apply(ScreenGui)
 ```

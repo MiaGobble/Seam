@@ -69,4 +69,16 @@ Seam.New(ExistingFrame, {
 Names:Set({"Jon"}) -- Old labels destroyed; one new label created
 ```
 
-Only `Computed` instances are treated as reactive children (not arbitrary states). Prefer `ForPairs` when mapping keyed collections, then wrap or compose as needed for child tables.
+Only `Computed` states are treated as reactive children, not other states. `ForPairs` is built on `Computed`, so it works here too, and only rebuilds the children whose entries changed:
+
+```luau
+local Names = Seam.Value({"Bob", "Rob"})
+
+Seam.New(ExistingFrame, {
+	[Seam.Children] = Seam.ForPairs(Names, function(Use, Index, Name)
+		return Seam.New("TextLabel", {
+			Text = Name,
+		})
+	end),
+})
+```
