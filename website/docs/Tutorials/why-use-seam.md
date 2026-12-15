@@ -35,6 +35,4 @@ With Seam, you're also getting some cool stuff, including:
 ## Performance benchmarks
 Seam is incredibly performant, making it a competitive option for your UI and gameplay work.
 
-Here are some reactivity benchmarks to see where Seam lies compared to other major libraries:
-
-TBD
+You can view the benchmarks on the GitHub page: https://github.com/MiaGobble/Seam
