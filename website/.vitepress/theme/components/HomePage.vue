@@ -23,6 +23,17 @@
         </div>
       </section>
 
+      <section class="demo fade-in">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/QdBQnq1L9f8?autoplay=1&mute=1&loop=1&playlist=QdBQnq1L9f8&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3"
+          title="Seam demo"
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen
+        ></iframe>
+      </section>
+
       <section class="cta fade-in">
         <h3>It takes just a moment to try</h3>
         <p>It's open-source, free, and easy to use... why not see how much you like it?</p>
@@ -91,6 +102,21 @@
   margin: 0;
   color: var(--vp-c-text-2);
   font-size: 0.95rem;
+}
+
+.demo {
+  margin-top: 1.5rem;
+  border: 1px solid var(--vp-c-divider);
+  background-color: var(--vp-c-bg-soft);
+}
+
+.demo iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  /* Plays like a background video: no hover overlay, no click to pause */
+  pointer-events: none;
 }
 
 .cta {
