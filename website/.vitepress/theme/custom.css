@@ -84,6 +84,11 @@ button {
   color: var(--vp-c-text-1);
 }
 
+/* Padding on every row keeps text aligned whether or not it is highlighted */
+.VPSidebarItem > .item {
+  padding: 0 0.75rem;
+}
+
 .VPSidebarItem.is-active > .item {
   background-color: var(--vp-c-brand-soft);
 }
