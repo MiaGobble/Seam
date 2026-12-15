@@ -163,7 +163,7 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	local IsSuccess, ErrorMessage = pcall(UpdateFunction)
 
 	if not IsSuccess then
-		task.spawn(error, ErrorMessage, 0)
+		warn(ErrorMessage)
 	end
 
 	return BucketInstance
