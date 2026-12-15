@@ -11,7 +11,7 @@ A reactive state that recomputes when dependencies used inside its callback chan
 
 ## Constructor
 ```lua
-Computed(Callback : (Use : (State | any) -> any) -> any) -> Computed
+Seam.Computed(Callback : (Use : (State | any) -> any) -> any) -> Computed
 ```
 
 ## Events
@@ -23,7 +23,7 @@ Fired when the computed result changes. Connecting to `Changed` also triggers th
 The latest computed result. Read-only. The first read runs the callback if it has not run yet.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Disconnects dependency listeners and cleans up the state.
@@ -31,12 +31,12 @@ Disconnects dependency listeners and cleans up the state.
 ## Usage
 `Computed` does **not** update every frame. It recomputes when a dependency you read through `Use` fires `Changed`.
 
-`Use(state)` both reads the current value and subscribes to that state. Passing a non-state through `Use` returns the value via `GetValue` without subscribing.
+`Use(state)` both reads the current value and subscribes to that state. Passing a non-state through `Use` returns the value via `Seam.GetValue` without subscribing.
 
 ```lua
-local XPosition = Value(0)
+local XPosition = Seam.Value(0)
 
-local Position = Computed(function(Use)
+local Position = Seam.Computed(function(Use)
 	return UDim2.fromScale(Use(XPosition), 0)
 end)
 
@@ -46,11 +46,11 @@ XPosition:Set(0.5) -- Position recomputes
 print(Position:Get()) -- UDim2.fromScale(0.5, 0)
 ```
 
-Bind it directly in `New`:
+Bind it directly in `Seam.New`:
 
 ```lua
-New(MyFrame, {
-	Position = Computed(function(Use)
+Seam.New(MyFrame, {
+	Position = Seam.Computed(function(Use)
 		return UDim2.fromScale(Use(XPosition), 0)
 	end),
 })

@@ -11,13 +11,13 @@ Adds CollectionService tags to an instance.
 
 ## Constructor
 ```lua
-[Tags] = {string}
+[Seam.Tags] = {string}
 ```
 
 ## Usage
 ```lua
-New(Object, {
-	[Tags] = {"X", "Y", "Z"},
+Seam.New(Object, {
+	[Seam.Tags] = {"X", "Y", "Z"},
 })
 ```
 

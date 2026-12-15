@@ -11,13 +11,13 @@ Connects to a named Roblox instance event.
 
 ## Constructor
 ```lua
-OnEvent(EventName : string) -> Binding
+Seam.OnEvent(EventName : string) -> Binding
 
 -- Embedded:
-[OnEvent(EventName)] = (...any) -> ()
+[Seam.OnEvent(EventName)] = (...any) -> ()
 
 -- Standalone:
-OnEvent(EventName)(Instance, Callback) -> RBXScriptConnection
+Seam.OnEvent(EventName)(Instance, Callback) -> RBXScriptConnection
 ```
 
 ## Methods (`Binding`)
@@ -26,12 +26,12 @@ Disconnects all active connections created by this binding.
 
 ## Usage
 ```lua
-New("ImageButton", {
-	[OnEvent "Activated"] = function()
+Seam.New("ImageButton", {
+	[Seam.OnEvent "Activated"] = function()
 		print("clicked")
 	end,
 
-	[OnEvent "MouseEnter"] = function()
+	[Seam.OnEvent "MouseEnter"] = function()
 		print("enter")
 	end,
 })

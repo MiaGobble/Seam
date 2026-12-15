@@ -11,13 +11,13 @@ Sets an instance attribute, optionally bound to a Seam state.
 
 ## Constructor
 ```lua
-[Attribute(AttributeName : string)] = any | State
+[Seam.Attribute(AttributeName : string)] = any | State
 ```
 
 ## Usage
 ```lua
-New(MyObject, {
-	[Attribute "Lemons"] = 5,
+Seam.New(MyObject, {
+	[Seam.Attribute "Lemons"] = 5,
 })
 
 print(MyObject:GetAttribute("Lemons")) -- 5
@@ -26,10 +26,10 @@ print(MyObject:GetAttribute("Lemons")) -- 5
 Pass a state to keep the attribute in sync:
 
 ```lua
-local Count = Value(0)
+local Count = Seam.Value(0)
 
-New(MyObject, {
-	[Attribute "Lemons"] = Count,
+Seam.New(MyObject, {
+	[Seam.Attribute "Lemons"] = Count,
 })
 
 Count:Set(3) -- Attribute updates to 3

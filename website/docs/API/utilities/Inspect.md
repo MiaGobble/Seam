@@ -11,16 +11,16 @@ Prints a Seam state's current value whenever it changes.
 
 ## Constructor
 ```lua
-Inspect(State : State, DebugName : string) -> RBXScriptConnection
+Seam.Inspect(State : State, DebugName : string) -> RBXScriptConnection
 ```
 
 `DebugName` is required.
 
 ## Usage
 ```lua
-local Test = Value("Started")
+local Test = Seam.Value("Started")
 
-local Connection = Inspect(Test, "Test")
+local Connection = Seam.Inspect(Test, "Test")
 
 Test:Set("Ended")
 -- Prints: SEAM_Test = Ended

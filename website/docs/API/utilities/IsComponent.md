@@ -3,7 +3,7 @@ sidebar_position: 4
 ---
 
 # IsComponent
-Returns whether a value is a Seam component created with `Component`.
+Returns whether a value is a Seam component created with `Seam.Component`.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -11,14 +11,14 @@ Returns whether a value is a Seam component created with `Component`.
 
 ## Constructor
 ```lua
-IsComponent(CheckedValue : any?) -> boolean
+Seam.IsComponent(CheckedValue : any?) -> boolean
 ```
 
 ## Usage
 ```lua
-local MyComponent = require(Path.To.Component) -- returned from Component(...)
+local MyComponent = require(Path.To.Component) -- returned from Seam.Component(...)
 local NotComponent = {Foo = "Hi!"}
 
-print(IsComponent(MyComponent)) -- true
-print(IsComponent(NotComponent)) -- false
+print(Seam.IsComponent(MyComponent)) -- true
+print(Seam.IsComponent(NotComponent)) -- false
 ```

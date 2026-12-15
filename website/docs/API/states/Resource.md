@@ -11,7 +11,7 @@ A reactive state for asynchronously loaded values with an explicit load status.
 
 ## Constructor
 ```lua
-Resource(Callback : () -> T) -> Resource
+Seam.Resource(Callback : () -> T) -> Resource
 ```
 
 Starts loading immediately on construction.
@@ -36,7 +36,7 @@ Current load status.
 Error from the last failed callback, if any.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Refresh()`
 Starts a new load. Increments an internal request id so stale async completions are ignored.
@@ -46,13 +46,13 @@ Cleans up the resource.
 
 ## Usage
 ```lua
-local Profile = Resource(function()
+local Profile = Seam.Resource(function()
 	return ReplicatedStorage.GetProfile:InvokeServer()
 end)
 
 print(Profile:GetStatus()) -- "Loading"
 
-OnChanged(Profile, function()
+Seam.OnChanged(Profile, function()
 	if Profile:GetStatus() == "Ready" then
 		print(Profile:Get())
 	elseif Profile:GetStatus() == "Error" then

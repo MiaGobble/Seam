@@ -19,7 +19,7 @@ local OtherInstance = Scope:New(MyComponent, {
 })
 ```
 
-Previously, you learned you can input a string or instance into the first parameter of `New`. However, there is compatibility for a third option, that being a component you design.
+Previously, you learned you can input a string or instance into the first parameter of `Seam.New`. However, there is compatibility for a third option, that being a component you design.
 
 The above example is using a module called *MyComponent*, which is a colored part. It looks like this:
 
@@ -103,4 +103,4 @@ local OtherInstance = Scope:New(MyComponent, {
 }) -- Prints "My secret number is 10!"
 ```
 
-And that's about it with components! You can read more in the API docs regarding `New` and `Component`.
+And that's about it with components! You can read more in the API docs regarding `Seam.New` and `Seam.Component`.

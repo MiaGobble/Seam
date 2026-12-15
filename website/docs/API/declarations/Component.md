@@ -3,7 +3,7 @@ sidebar_position: 3
 ---
 
 # Component
-Turns a module table into a Seam component usable with `New`.
+Turns a module table into a Seam component usable with `Seam.New`.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -11,7 +11,7 @@ Turns a module table into a Seam component usable with `New`.
 
 ## Constructor
 ```lua
-Component(Module : {
+Seam.Component(Module : {
 	Init : (self, Scope : Scope?, Properties : {[string] : any}) -> (),
 	Construct : (self, Scope : Scope?, Properties : {[string] : any}) -> any,
 	...
@@ -32,7 +32,7 @@ function ButtonComponent:Construct(Scope, Properties)
 	return Scope:New("TextButton", {
 		Text = Properties.Text,
 
-		[OnEvent "Activated"] = function()
+		[Seam.OnEvent "Activated"] = function()
 			self:Click()
 		end,
 	})
@@ -42,17 +42,17 @@ function ButtonComponent:Click()
 	self.Clicks += 1
 end
 
-return Component(ButtonComponent)
+return Seam.Component(ButtonComponent)
 ```
 
-Use the returned component with `New`:
+Use the returned component with `Seam.New`:
 
 ```lua
 local Button = require(Path.To.ButtonComponent)
 
-New(Button, {
+Seam.New(Button, {
 	Text = "Save",
 })
 ```
 
-When created through `Scope:New`, that scope is passed as the first argument to `Init` and `Construct`. When created with global `New`, `Scope` may be `nil` — design components accordingly, or always construct them through a scope.
+When created through `Scope:New`, that scope is passed as the first argument to `Init` and `Construct`. When created with `Seam.New`, `Scope` may be `nil`. Design components accordingly, or always construct them through a scope.

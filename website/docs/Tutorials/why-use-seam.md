@@ -15,7 +15,7 @@ Seam is one of the many declarative and reactive state libraries out there. Aski
 To begin, it has all of the stuff you would expect out of it, including:
 * Source states ("Value") and reaction states (e.g. "Computed" or "Effect")
 * Core animation states (Spring and Tween)
-* Creation and hydration via `New` to make your states give objects life
+* Creation and hydration via `Seam.New` to make your states give objects life
 * Extra declarative tools, like `Attribute`, `Tags`, `Children`, and more
 * Scopes for memory management (scopes in Seam are optional too)
 

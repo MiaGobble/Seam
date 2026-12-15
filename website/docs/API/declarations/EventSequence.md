@@ -11,7 +11,7 @@ A playable sequence of timed callbacks.
 
 ## Constructor
 ```lua
-EventSequence({
+Seam.EventSequence({
 	{ TimeDelta : number, Callback : () -> () },
 	-- ...
 }) -> EventSequence

@@ -10,24 +10,24 @@ Connects to instance property changes, and to value changes on Seam states.
 |Connection|0.0.1|Yes|
 
 ## Constructors
-Embedded in `New`:
+Embedded in `Seam.New`:
 
 ```lua
-[OnChanged] = (PropertyName : string, NewValue : any) -> ()
+[Seam.OnChanged] = (PropertyName : string, NewValue : any) -> ()
 ```
 
 Standalone:
 
 ```lua
-OnChanged(Object : Instance | State, Callback : (PropertyName : string, NewValue : any) -> ()) -> RBXScriptConnection
+Seam.OnChanged(Object : Instance | State, Callback : (PropertyName : string, NewValue : any) -> ()) -> RBXScriptConnection
 ```
 
 ## Usage
 Instances go through `Instance.Changed`. Seam states go through the graph: the callback receives `"Value"` and the result of `:Get()`.
 
 ```lua
-New("Frame", {
-	[OnChanged] = function(PropertyName, NewValue)
+Seam.New("Frame", {
+	[Seam.OnChanged] = function(PropertyName, NewValue)
 		print(PropertyName, NewValue)
 	end,
 })
@@ -36,9 +36,9 @@ New("Frame", {
 Standalone on a state:
 
 ```lua
-local MyValue = Value(0)
+local MyValue = Seam.Value(0)
 
-local Connection = OnChanged(MyValue, function(PropertyName, NewValue)
+local Connection = Seam.OnChanged(MyValue, function(PropertyName, NewValue)
 	print(PropertyName, NewValue) -- "Value", 1
 end)
 

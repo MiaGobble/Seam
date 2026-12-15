@@ -11,7 +11,7 @@ An animation state that approaches a target using spring physics.
 
 ## Constructor
 ```lua
-Spring(
+Seam.Spring(
 	Target : Value | any,
 	Speed : Value | number,
 	Dampening : Value | number
@@ -51,15 +51,15 @@ Damping ratio. Same read and write rules as speed.
 - Greater than `1`: overdamped
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Stops simulation and cleans up.
 
 ## Usage
 ```lua
-local Goal = Value(0)
-local Motion = Spring(Goal, 30, 0.8)
+local Goal = Seam.Value(0)
+local Motion = Seam.Spring(Goal, 30, 0.8)
 
 Goal:Set(1) -- Retargets the spring
 
@@ -70,8 +70,8 @@ Motion:SetTarget(0)
 Bind to properties:
 
 ```lua
-New("Frame", {
-	Position = Spring(Goal, 25, 1),
+Seam.New("Frame", {
+	Position = Seam.Spring(Goal, 25, 1),
 })
 ```
 

@@ -3,7 +3,7 @@ sidebar_position: 11
 ---
 
 # Destroyed
-Runs a callback when an instance created or hydrated with `New` is destroyed.
+Runs a callback when an instance created or hydrated with `Seam.New` is destroyed.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -11,13 +11,13 @@ Runs a callback when an instance created or hydrated with `New` is destroyed.
 
 ## Constructor
 ```lua
-[Destroyed] = () -> ()
+[Seam.Destroyed] = () -> ()
 ```
 
 ## Usage
 ```lua
-local Object = New("ScreenGui", {
-	[Destroyed] = function()
+local Object = Seam.New("ScreenGui", {
+	[Seam.Destroyed] = function()
 		print("I've been destroyed!")
 	end,
 })

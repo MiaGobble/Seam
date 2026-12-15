@@ -11,7 +11,7 @@ A state that recomputes every frame on Seam's pre-update signal.
 
 ## Constructor
 ```lua
-Rendered(Callback : (DeltaTime : number) -> any) -> Rendered
+Seam.Rendered(Callback : (DeltaTime : number) -> any) -> Rendered
 ```
 
 ## Events
@@ -23,7 +23,7 @@ Fired each frame after the callback runs (when the value updates through the bat
 Latest callback result. Read-only. The first read forces one compute if the frame loop has not run yet.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Disconnects the frame listener and cleans up.
@@ -34,8 +34,8 @@ Unlike `Computed`, `Rendered` is not dependency-driven. It runs every frame on S
 ```lua
 local Angle = 0
 
-New(MyPart, {
-	CFrame = Rendered(function(DeltaTime)
+Seam.New(MyPart, {
+	CFrame = Seam.Rendered(function(DeltaTime)
 		Angle += DeltaTime
 		return CFrame.Angles(0, Angle, 0)
 	end),

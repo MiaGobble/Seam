@@ -11,13 +11,13 @@ A reversible declaration for applying style rules to instances and descendants.
 
 ## Constructors
 ```lua
-StyleSheet.new() -> StyleSheetInstance
-StyleSheet.group(Stylesheets : {[any]: StyleSheetInstance}) -> StyleSheetGroup
+Seam.StyleSheet.new() -> StyleSheetInstance
+Seam.StyleSheet.group(Stylesheets : {[any]: StyleSheetInstance}) -> StyleSheetGroup
 ```
 
 ## Callable Form
 ```lua
-[StyleSheet] = StyleSheetInstance | { { Selector : string, Properties : {[any] : any} }, ... }
+[Seam.StyleSheet] = StyleSheetInstance | { { Selector : string, Properties : {[any] : any} }, ... }
 [StyleSheetGroup] = Key
 ```
 
@@ -40,7 +40,7 @@ Removes the stylesheet from the root and restores tracked property values.
 Unapplies from every root and clears rules.
 
 ## Usage
-Create reusable themes and attach them during `New`:
+Create reusable themes and attach them during `Seam.New`:
 
 ```lua
 local Theme = Seam.StyleSheet.new()
@@ -54,7 +54,7 @@ Theme:Style("@Title")({
 	TextColor3 = Color3.fromRGB(255, 255, 255),
 })
 
-local ScreenGui = New("ScreenGui", {
+local ScreenGui = Seam.New("ScreenGui", {
 	Parent = PlayerGui,
 	[Seam.StyleSheet] = Theme,
 })
@@ -63,7 +63,7 @@ local ScreenGui = New("ScreenGui", {
 Inline rule arrays also work:
 
 ```lua
-New("ScreenGui", {
+Seam.New("ScreenGui", {
 	[Seam.StyleSheet] = {
 		{
 			Selector = "TextLabel",
@@ -83,7 +83,7 @@ local ThemeGroup = Seam.StyleSheet.group({
 	Accent = AccentTheme,
 })
 
-New(ScreenGui, {
+Seam.New(ScreenGui, {
 	[ThemeGroup] = "Base", -- Key must exist in the group table
 })
 ```

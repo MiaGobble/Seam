@@ -3,15 +3,14 @@ sidebar_position: 3
 ---
 
 # Using states and connections
-The heart of Seam is designed around reactive states. States take an input, and extract an output. The most basic form of a state in Seam is `Value`. A value does one thing: hold a value.
+The heart of Seam is designed around reactive states. States take an input, and extract an output. The most basic form of a state in Seam is `Seam.Value`. A value does one thing: hold a value.
 
 Here is an example of a value in action:
 
 ```lua
 local Seam = require(ReplicatedFirst.Seam)
-local Value = Seam.Value
 
-local MyValue = Value("Kiwi")
+local MyValue = Seam.Value("Kiwi")
 
 task.wait(1)
 
@@ -20,18 +19,16 @@ MyValue:Set("Orange")
 
 `MyValue` is initialized with the value "Kiwi", and it will remain that way until it's manually changed. This means if you were to print `MyValue:Get()`, you would get "Kiwi". In the example code, we wait one second and change it with `MyValue:Set("Orange")`. Once changed, it remains that way until changed again, meaning that reading it until then will give you "Orange".
 
-You can connect to these changes by using `OnChanged` from Seam. This means you can have a basic reaction -- changing `MyValue` will do something!
+You can connect to these changes by using `Seam.OnChanged`. This means you can have a basic reaction. Changing `MyValue` will do something!
 
-We can use the same example as above, but now introduce `OnChanged`:
+We can use the same example as above, but now introduce `Seam.OnChanged`:
 
 ```lua
 local Seam = require(ReplicatedFirst.Seam)
-local Value = Seam.Value
-local OnChanged = Seam.OnChanged
 
-local MyValue = Value("Kiwi")
+local MyValue = Seam.Value("Kiwi")
 
-OnChanged(MyValue, function(PropertyChanged : string, NewValue : string)
+Seam.OnChanged(MyValue, function(PropertyChanged : string, NewValue : string)
 	print(`My value changed! It's now: {NewValue}`)
 end)
 
@@ -40,17 +37,17 @@ task.wait(1)
 MyValue:Set("Orange")
 ```
 
-`OnChanged` takes two parameters: the value being tracked (`MyValue`, in this case), and the function to be called back when reacting. For a Seam state, that callback receives `"Value"` and the new value. When using it in this example, we print "My value changed, it's now xyz", where *xyz* is whatever the value is. In this case, it will print "My value changed! It's now Orange". It won't print Kiwi because it was connected *after* the value was created.
+`Seam.OnChanged` takes two parameters: the value being tracked (`MyValue`, in this case), and the function to be called back when reacting. For a Seam state, that callback receives `"Value"` and the new value. When using it in this example, we print "My value changed, it's now xyz", where *xyz* is whatever the value is. In this case, it will print "My value changed! It's now Orange". It won't print Kiwi because it was connected *after* the value was created.
 
-`OnChanged` isn't a state, rather a connection. But what if we wanted one state to react to another? Say hi to `Computed`, a state that takes one or more other states and spits out one resulting value.
+`Seam.OnChanged` isn't a state, rather a connection. But what if we wanted one state to react to another? Say hi to `Seam.Computed`, a state that takes one or more other states and spits out one resulting value.
 
 Creating a computed value works like this:
 
 ```lua
-local Bar = Value("abc")
-local Where = Value("xyz")
+local Bar = Seam.Value("abc")
+local Where = Seam.Value("xyz")
 
-local MyComputed = Computed(function(Use)
+local MyComputed = Seam.Computed(function(Use)
     local Foo = Use(Bar)
     local What = Use(Where)
 
@@ -72,17 +69,14 @@ Calling `Use` on a state will return the value of that state, so `Foo` is `Bar`'
 
 So, as a result, by doing `return Foo .. What`, we are returning `"abcd" .. "wxyz"`. This means that if you were to read `MyComputed:Get()`, you would get `"abcdwxyz"`.
 
-`OnChanged` also works on computed states, so let's do that in the context of our initial example:
+`Seam.OnChanged` also works on computed states, so let's do that in the context of our initial example:
 
 ```lua
 local Seam = require(ReplicatedFirst.Seam)
-local Value = Seam.Value
-local OnChanged = Seam.OnChanged
-local Computed = Seam.Computed
 
-local MyValue = Value("Kiwi")
+local MyValue = Seam.Value("Kiwi")
 
-local MyComputed = Computed(function(Use)
+local MyComputed = Seam.Computed(function(Use)
 	local CurrentValue = Use(MyValue)
 	
 	return `The current value is: {CurrentValue}`
@@ -104,13 +98,10 @@ It works with any data type, including numbers, like this for example:
 
 ```lua
 local Seam = require(ReplicatedFirst.Seam)
-local Value = Seam.Value
-local OnChanged = Seam.OnChanged
-local Computed = Seam.Computed
 
-local MyValue = Value(0)
+local MyValue = Seam.Value(0)
 
-local MyComputed = Computed(function(Use)
+local MyComputed = Seam.Computed(function(Use)
 	local CurrentValue = Use(MyValue)
 	
 	return `Current value: {CurrentValue}`
@@ -125,30 +116,26 @@ task.wait(1)
 MyValue:Set(1)
 ```
 
-But what if we didn't want to just set a value, and instead wanted to animate it with a tween or spring? In this case, we can use `Tween` or `Spring` states, respectively.
+But what if we didn't want to just set a value, and instead wanted to animate it with a tween or spring? In this case, we can use `Seam.Tween` or `Seam.Spring`, respectively.
 
 Both animation states are super simple to use. If we, in this example, represent `MyValue` as a static value that is only what you set it to (0 or 1 in this case), then we can have a tween state be the animated version of it, like this:
 
 ```lua
-local TweenedValue = Tween(MyValue, TweenInfo.new(1, Enum.EasingStyle.Linear))
+local TweenedValue = Seam.Tween(MyValue, TweenInfo.new(1, Enum.EasingStyle.Linear))
 ```
 
-You don't need to keep calling `Tween` to keep animating it; it will automatically animate any changes to `MyValue` when `MyValue` is changed. You can read this animated value at any time like any other state, such as checking `TweenedValue:Get()` for example.
+You don't need to keep calling `Seam.Tween` to keep animating it; it will automatically animate any changes to `MyValue` when `MyValue` is changed. You can read this animated value at any time like any other state, such as checking `TweenedValue:Get()` for example.
 
 We can implment this into our previous example, and call `Use` in a computed value to instead react to the animated value:
 
 ```lua
 local Seam = require(ReplicatedFirst.Seam)
-local Value = Seam.Value
-local OnChanged = Seam.OnChanged
-local Computed = Seam.Computed
-local Tween = Seam.Tween
 
-local MyValue = Value(0)
+local MyValue = Seam.Value(0)
 
-local TweenedValue = Tween(MyValue, TweenInfo.new(1, Enum.EasingStyle.Linear))
+local TweenedValue = Seam.Tween(MyValue, TweenInfo.new(1, Enum.EasingStyle.Linear))
 
-local MyComputed = Computed(function(Use)
+local MyComputed = Seam.Computed(function(Use)
 	local CurrentValue = Use(TweenedValue)
 
 	return `Current value: {CurrentValue}`
@@ -163,20 +150,16 @@ task.wait(1)
 MyValue:Set(1)
 ```
 
-It works exactly the same way for `Spring`, which is a different animation type. Here is example using `Spring` as the animator:
+It works exactly the same way for `Seam.Spring`, which is a different animation type. Here is an example using `Seam.Spring` as the animator:
 
 ```lua
 local Seam = require(ReplicatedFirst.Seam)
-local Value = Seam.Value
-local OnChanged = Seam.OnChanged
-local Computed = Seam.Computed
-local Spring = Seam.Spring
 
-local MyValue = Value(0)
+local MyValue = Seam.Value(0)
 
-local SpringedValue = Spring(MyValue, 30, 1) -- 30 speed, 1 dampening
+local SpringedValue = Seam.Spring(MyValue, 30, 1) -- 30 speed, 1 dampening
 
-local MyComputed = Computed(function(Use)
+local MyComputed = Seam.Computed(function(Use)
 	local CurrentValue = Use(SpringedValue)
 
 	return `Current value: {CurrentValue}`

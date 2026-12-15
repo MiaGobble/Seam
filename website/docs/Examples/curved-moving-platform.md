@@ -18,7 +18,6 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 
 local Seam = require(ReplicatedFirst.Seam)
 local Scope = Seam.Scope(Seam)
-local EventSequence = Seam.EventSequence
 
 local StartPoint = workspace:WaitForChild("StartPoint") -- An existing part in workspace
 local MidPoint = workspace:WaitForChild("MidPoint") -- An existing part in workspace
@@ -32,7 +31,7 @@ local Platform = Scope:New(workspace:WaitForChild("Platform"), {
 	Position = Bezier,
 }) -- An existing part in workspace
 
-local Animation = EventSequence({
+local Animation = Seam.EventSequence({
 	{5, function()
 		AlphaTarget:Set(1)
 	end},

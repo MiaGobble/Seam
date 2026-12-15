@@ -11,14 +11,14 @@ Calls `:Set()` when the input has one, and returns the new value.
 
 ## Constructor
 ```lua
-SetValue(State : any?, NewValue : any?) -> any?
+Seam.SetValue(State : any?, NewValue : any?) -> any?
 ```
 
 ## Usage
 ```lua
-local MyValue = Value(1000)
+local MyValue = Seam.Value(1000)
 
-local Result = SetValue(MyValue, 1001)
+local Result = Seam.SetValue(MyValue, 1001)
 -- Result == 1001, MyValue:Get() == 1001
 ```
 

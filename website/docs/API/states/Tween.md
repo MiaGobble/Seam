@@ -11,7 +11,7 @@ An animation state that interpolates toward a target using `TweenInfo`.
 
 ## Constructor
 ```lua
-Tween(
+Seam.Tween(
 	Target : Value | any,
 	TweenInfo : Value | TweenInfo
 ) -> Tween
@@ -38,15 +38,15 @@ Starts a new tween toward `NewTarget` from the current position. There is no get
 The active tween information. The getter returns whatever was passed in, including a state.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Stops simulation and cleans up.
 
 ## Usage
 ```lua
-local Goal = Value(0)
-local Motion = Tween(Goal, TweenInfo.new(0.5, Enum.EasingStyle.Quad))
+local Goal = Seam.Value(0)
+local Motion = Seam.Tween(Goal, TweenInfo.new(0.5, Enum.EasingStyle.Quad))
 
 Goal:Set(1) -- Retargets the tween
 
@@ -57,8 +57,8 @@ Motion:SetTweenInfo(TweenInfo.new(1))
 Bind to properties:
 
 ```lua
-New("Frame", {
-	BackgroundTransparency = Tween(Goal, TweenInfo.new(0.3)),
+Seam.New("Frame", {
+	BackgroundTransparency = Seam.Tween(Goal, TweenInfo.new(0.3)),
 })
 ```
 

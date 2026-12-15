@@ -11,7 +11,7 @@ A reactive state that evaluates a quadratic Bezier curve from four driving input
 
 ## Constructor
 ```lua
-Bezier(
+Seam.Bezier(
 	Alpha : Value | any,
 	Origin : Value | any,
 	Midpoint : Value | any,
@@ -49,19 +49,19 @@ Control point. Same read and rebind rules as alpha.
 Curve end. Same read and rebind rules as alpha.
 
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
-Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Destroy()`
 Disconnects input listeners and cleans up.
 
 ## Usage
 ```lua
-local Progress = Value(0)
+local Progress = Seam.Value(0)
 local Start = Vector2.new(0, 0)
 local Control = Vector2.new(0.5, 1)
 local Finish = Vector2.new(1, 0)
 
-local Curve = Bezier(Progress, Start, Control, Finish)
+local Curve = Seam.Bezier(Progress, Start, Control, Finish)
 
 Progress:Set(0.5)
 print(Curve:Get())
