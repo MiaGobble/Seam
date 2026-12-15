@@ -14,3 +14,41 @@ it("keeps settings that a later call leaves out", function()
 	expect(Configuration.Get("FirstTestSetting")).toBe("a")
 	expect(Configuration.Get("SecondTestSetting")).toBe("c")
 end)
+
+it("defaults MaxAnimationFPS to no limit", function()
+	expect(Configuration.Get("MaxAnimationFPS")).toBe(math.huge)
+end)
+
+it("limits how often tweens update with MaxAnimationFPS", function()
+	Configure({ MaxAnimationFPS = 10 })
+
+	local tween = Seam.Tween(0, { Time = 1 })
+	tween:SetTarget(10)
+
+	advance(0.5)
+	step(0)
+	expect(tween:Get()).toBeCloseTo(5)
+
+	advance(0.05) -- Too soon for the next frame at 10 FPS
+	step(0)
+	expect(tween:Get()).toBeCloseTo(5)
+
+	advance(0.05) -- The tween keeps its speed, it just updates less often
+	step(0)
+	expect(tween:Get()).toBeCloseTo(6)
+
+	Configure({ MaxAnimationFPS = math.huge })
+	tween:Destroy()
+end)
+
+it("rejects a MaxAnimationFPS that is not a positive number", function()
+	expect(function()
+		Configure({ MaxAnimationFPS = 0 })
+	end).toThrow("must be above 0")
+
+	expect(function()
+		Configure({ MaxAnimationFPS = "fast" })
+	end).toThrow("must be a number")
+
+	expect(Configuration.Get("MaxAnimationFPS")).toBe(math.huge)
+end)

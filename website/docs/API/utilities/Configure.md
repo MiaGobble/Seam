@@ -17,14 +17,18 @@ Seam.Configure(Configuration : {[string] : any})
 ## Usage
 ```lua
 Seam.Configure({
-	SomeOption = true,
+	MaxAnimationFPS = 30,
 })
 ```
 
-Each call only changes the keys you pass. Options from earlier calls that you leave out keep their value. Settings apply to all of Seam, so call it once, early, before creating states.
+Each call only changes the keys you pass. Options from earlier calls that you leave out keep their value. Settings apply to all of Seam.
 
-:::info
+A setting with the wrong type errors, and nothing from that call is applied.
 
-There are no options yet. `Configure` stores what you give it, but nothing in Seam reads it so far. Options will be listed here as they're added.
+## Options
+#### `MaxAnimationFPS : number`
+How many times a second springs and tweens update. Defaults to `math.huge`, which means every frame.
 
-:::
+Lower it for a choppier, stop-motion look, or to save work when lots of things animate at once. Animations keep their speed and still finish on time, they just move in fewer steps. For example, at `10` a one-second tween updates 10 times instead of 60.
+
+Must be above `0`. It can be changed at any time, and running animations pick it up on their next frame. `Rendered` states are not limited by it, since they run your own code every frame.

@@ -5,12 +5,14 @@ type Step = () -> boolean
 
 -- Imports
 local Batch = require(script.Parent.Batch)
+local Configuration = require(script.Parent.Configuration)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 
 -- Variables
 local Active : {Step} = {}
 local IndexOf : {[Step] : number} = {}
 local FrameConnection : RBXScriptConnection? = nil
+local LastStepTime = -math.huge
 
 -- Swap-remove, so the step that moves keeps a valid index.
 local function RemoveAt(index : number)
@@ -24,7 +26,30 @@ local function RemoveAt(index : number)
 	IndexOf[Removed] = nil
 end
 
+-- Skips frames to keep to MaxAnimationFPS. Springs and tweens are timed by the clock, so they keep their speed.
+local function IsStepDue() : boolean
+	local Interval = 1 / Configuration.Get("MaxAnimationFPS")
+	local Now = os.clock()
+
+	if Now - LastStepTime < Interval then
+		return false
+	end
+
+	-- Moves on by whole intervals, so the rate averages out to the limit. After a long gap, it starts over from now.
+	if Now - LastStepTime >= Interval * 2 then
+		LastStepTime = Now
+	else
+		LastStepTime += Interval
+	end
+
+	return true
+end
+
 local function OnFrame()
+	if not IsStepDue() then
+		return
+	end
+
 	Batch.Begin()
 
 	-- Backwards, so a swap-remove only ever moves a step that already ran this frame.
