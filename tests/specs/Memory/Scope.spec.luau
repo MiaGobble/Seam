@@ -11,6 +11,37 @@ return function(context)
 	local New = Seam.New
 
 	describe("Scope", function()
+		it("cleans every inner scope and keeps its other objects", function()
+			local scope = Scope({})
+			local innerCleanups = 0
+			local ownCleanups = 0
+
+			scope:AddObject(function()
+				ownCleanups += 1
+			end)
+
+			for _ = 1, 4 do
+				local inner = scope:InnerScope()
+
+				inner:AddObject(function()
+					innerCleanups += 1
+				end)
+			end
+
+			scope:AddObject(function()
+				ownCleanups += 1
+			end)
+
+			scope:CleanInnerScopes()
+			context.task.wait()
+			expect(innerCleanups).toBe(4)
+			expect(ownCleanups).toBe(0)
+
+			scope:Destroy()
+			context.task.wait()
+			expect(ownCleanups).toBe(2)
+		end)
+
 		it("constructs scoped values and destroys them with the scope", function()
 			local destroyed = 0
 			local scope = Scope({
