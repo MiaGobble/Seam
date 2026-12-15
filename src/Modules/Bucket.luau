@@ -167,20 +167,22 @@ function Bucket.Destroy(self : Bucket)
 
 	self.IsCleaning = true
 
-	for object : any, cleanupCallback : (any) -> nil in self.CleanupQueue do
-		-- Engine cleanups never yield, so they run in place instead of costing a thread each.
-		if cleanupCallback == DestroyInstance or cleanupCallback == DisconnectConnection then
-			local IsSuccess, ErrorMessage = pcall(cleanupCallback, object)
-
-			if not IsSuccess then
-				warn(ErrorMessage)
+	task.spawn(function()
+		for object : any, cleanupCallback : (any) -> nil in self.CleanupQueue do
+			-- Engine cleanups never yield, so they run in place instead of costing a thread each.
+			if cleanupCallback == DestroyInstance or cleanupCallback == DisconnectConnection then
+				local IsSuccess, ErrorMessage = pcall(cleanupCallback, object)
+	
+				if not IsSuccess then
+					warn(ErrorMessage)
+				end
+			else
+				cleanupCallback(object)
 			end
-		else
-			task.spawn(cleanupCallback, object)
+	
+			self.CleanupQueue[object] = nil
 		end
-
-		self.CleanupQueue[object] = nil
-	end
+	end)
 
 	table.clear(self :: any)
 end
