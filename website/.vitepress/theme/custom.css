@@ -97,3 +97,96 @@ button {
   outline: 2px solid rgba(230, 230, 230, 0.14);
   outline-offset: 2px;
 }
+
+/* API pages: readable reference layout, set up in apiMarkdown.ts */
+.api-page .vp-doc p,
+.api-page .vp-doc li {
+  line-height: 1.75;
+}
+
+.api-page .vp-doc h2 {
+  margin-top: 3rem;
+}
+
+/* Type, Since, and Scoped as one row of facts under the title */
+.api-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0 2rem;
+}
+
+.api-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.35rem 0.75rem;
+  background-color: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+}
+
+.api-fact-label {
+  color: #7a7a7a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.api-fact-value {
+  color: var(--vp-c-text-1);
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.85rem;
+}
+
+/* Each method or property is a block, with getter and setter pairs kept together */
+.api-member {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  background-color: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+}
+
+.api-member > :last-child {
+  margin-bottom: 0;
+}
+
+.api-page .vp-doc .api-member h4 {
+  margin: 0;
+  padding: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.api-page .vp-doc .api-member h4 + h4 {
+  margin-top: 0.15rem;
+}
+
+.api-page .vp-doc .api-member h4 + :not(h4) {
+  margin-top: 0.6rem;
+}
+
+.api-page .vp-doc .api-member h4 .header-anchor {
+  top: 0;
+}
+
+/* Name bright, parameters normal, return type dim */
+.vp-doc .api-signature {
+  padding: 0;
+  background: none;
+  font-size: 0.95rem;
+  word-break: break-word;
+}
+
+.api-name {
+  color: var(--vp-c-text-1);
+  font-weight: 700;
+}
+
+.api-parameters {
+  color: var(--vp-c-text-2);
+}
+
+.api-returns {
+  color: #8a8a8a;
+}

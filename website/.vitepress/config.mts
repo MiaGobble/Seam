@@ -1,4 +1,5 @@
 import {defineConfig} from 'vitepress'
+import {apiMarkdown} from './apiMarkdown'
 import {buildFeed} from './feed'
 import {apiSidebar, blogSidebar, tutorialsSidebar} from './sidebar'
 
@@ -20,6 +21,19 @@ export default defineConfig({
 
   markdown: {
     theme: 'dracula',
+    config: (md) => {
+      md.use(apiMarkdown)
+    },
+  },
+
+  // API pages get their own styling, and list every method in the page outline
+  transformPageData(pageData) {
+    if (!pageData.relativePath.startsWith('docs/API/')) {
+      return
+    }
+
+    pageData.frontmatter.pageClass = 'api-page'
+    pageData.frontmatter.outline ??= [2, 4]
   },
 
   themeConfig: {
