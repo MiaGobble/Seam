@@ -1,0 +1,29 @@
+---
+name: seam-specs
+globals:
+  describe:
+    any: true
+  it:
+    any: true
+  expect:
+    any: true
+  Seam:
+    any: true
+  requirePath:
+    any: true
+  step:
+    any: true
+  advance:
+    any: true
+  changeProperty:
+    any: true
+  setAttribute:
+    any: true
+  destroyInstance:
+    any: true
+  fireEvent:
+    any: true
+  takePrints:
+    any: true
+  takeWarns:
+    any: true

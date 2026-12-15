@@ -3,7 +3,7 @@ sidebar_position: 2
 ---
 
 # Children
-Declares children of an instance when paired with `New`.
+Declares children of an instance when paired with `Seam.New`.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -11,14 +11,14 @@ Declares children of an instance when paired with `New`.
 
 ## Constructor
 ```lua
-[Children] = Instance | {Instance} | Computed
+[Seam.Children] = Instance | {Instance} | Computed
 ```
 
 ## Usage
 ```lua
-New("Frame", {
-	[Children] = {
-		New("TextLabel", {
+Seam.New("Frame", {
+	[Seam.Children] = {
+		Seam.New("TextLabel", {
 			Text = "Hello",
 		}),
 	},
@@ -28,18 +28,18 @@ New("Frame", {
 A single child can be passed without wrapping it in a table:
 
 ```lua
-New("Frame", {
-	[Children] = New("UICorner", {}),
+Seam.New("Frame", {
+	[Seam.Children] = Seam.New("UICorner", {}),
 })
 ```
 
-Numeric keys in `New`'s property table are treated as implicit children with the same behavior:
+Numeric keys in `Seam.New`'s property table are treated as implicit children with the same behavior:
 
 ```lua
-New("Frame", {
+Seam.New("Frame", {
 	Size = UDim2.fromScale(1, 1),
 
-	New("TextLabel", {
+	Seam.New("TextLabel", {
 		Text = "Hello",
 	}),
 })
@@ -50,14 +50,14 @@ New("Frame", {
 Pass a `Computed` that returns a table of instances. When the computed updates, removed children are destroyed and new ones are parented. Cleanup also runs when the parent is destroyed.
 
 ```lua
-local Names = Value({"Bob", "Rob", "Billy"})
+local Names = Seam.Value({"Bob", "Rob", "Billy"})
 
-New(ExistingFrame, {
-	[Children] = Computed(function(Use)
+Seam.New(ExistingFrame, {
+	[Seam.Children] = Seam.Computed(function(Use)
 		local Labels = {}
 
 		for _, Name in Use(Names) do
-			table.insert(Labels, New("TextLabel", {
+			table.insert(Labels, Seam.New("TextLabel", {
 				Text = Name,
 			}))
 		end
@@ -66,7 +66,7 @@ New(ExistingFrame, {
 	end),
 })
 
-Names.Value = {"Jon"} -- Old labels destroyed; one new label created
+Names:Set({"Jon"}) -- Old labels destroyed; one new label created
 ```
 
 Only `Computed` instances are treated as reactive children (not arbitrary states). Prefer `ForPairs` when mapping keyed collections, then wrap or compose as needed for child tables.

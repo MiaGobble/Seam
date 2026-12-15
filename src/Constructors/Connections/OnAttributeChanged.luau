@@ -1,24 +1,17 @@
-local OnAttributeChanged = {}
-
 -- Types
-type EventBinding = {Destroy : () -> nil,} & typeof(setmetatable({}, {__call = function(_, object : Instance, callback : (...any?) -> nil) end,}))
+type EventBinding = {
+	Destroy : (self : EventBinding) -> (),
+	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> (),
+}
 
--- Imports
-local Modules = script.Parent.Parent.Parent.Modules
-local Types = require(Modules.Types)
-local Compiler = require(Modules.Compiler)
-local Symbol = require(Modules.Symbol)
+return function(attributeName : string)
+	local EventBinding = {} :: EventBinding
+	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
-OnAttributeChanged.__SEAM_CAN_BE_SCOPED = true
-
-function OnAttributeChanged.__CALLBACK(self : Types.ConstructorCompiled, attributeName : string)
-	local EventBinding : Types.ObjectDecompiled = {}
-	local ActiveConnections = setmetatable({}, {__mode = "k",})
-
-	EventBinding.__SEAM_INDEX = Symbol.new("OnAttributeChanged")
+	EventBinding.__SEAM_INDEX = "OnAttributeChanged"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
-	function EventBinding.Destroy(self : EventBinding)
+	function EventBinding.Destroy(_ : EventBinding)
 		for object, connection in ActiveConnections do
 			if connection.Connected then
 				connection:Disconnect()
@@ -28,7 +21,7 @@ function OnAttributeChanged.__CALLBACK(self : Types.ConstructorCompiled, attribu
 		end
 	end
 
-	function EventBinding.__CALLBACK(self : EventBinding, object : Instance, callback : (...any?) -> nil)
+	function EventBinding.Bind(_ : EventBinding, object : Instance, callback : (...any?) -> nil)
 		local ExistingConnection = ActiveConnections[object]
 
 		if ExistingConnection and ExistingConnection.Connected then
@@ -39,7 +32,5 @@ function OnAttributeChanged.__CALLBACK(self : Types.ConstructorCompiled, attribu
 		ActiveConnections[object] = Connection
 	end
 
-	return Compiler.CompileObject(EventBinding) :: EventBinding
+	return EventBinding
 end
-
-return Compiler.CompileConstructor(OnAttributeChanged) :: Types.OnAttributeChanged

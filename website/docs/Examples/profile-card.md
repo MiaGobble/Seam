@@ -7,15 +7,13 @@ This example shows how to build a clean profile card UI with `StyleSheet`. The s
 
 It looks like this:
 
-![](../../static/img/examples/profile-card.png)
+![](/img/examples/profile-card.png)
 
 ```lua
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local Players = game:GetService("Players")
 
 local Seam = require(ReplicatedFirst.Seam)
-local New = Seam.New
-local Tags = Seam.Tags
 
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
@@ -56,7 +54,7 @@ Theme:Style("TextLabel")({
 	TextColor3 = Color3.fromRGB(43, 49, 66),
 })
 
-local ScreenGui = New("ScreenGui", {
+local ScreenGui = Seam.New("ScreenGui", {
 	ResetOnSpawn = false,
 	IgnoreGuiInset = true,
 	Parent = PlayerGui,
@@ -65,44 +63,44 @@ local ScreenGui = New("ScreenGui", {
 	[Seam.StyleSheet] = Theme,
 })
 
-local Backdrop = New("Frame", {
+local Backdrop = Seam.New("Frame", {
 	Parent = ScreenGui,
 	Size = UDim2.fromScale(1, 1),
-	[Tags] = {"Backdrop"},
+	[Seam.Tags] = {"Backdrop"},
 })
 
-local Card = New("Frame", {
+local Card = Seam.New("Frame", {
 	Parent = ScreenGui,
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
 	Size = UDim2.fromOffset(380, 210),
-	[Tags] = {"Card"},
+	[Seam.Tags] = {"Card"},
 })
 
-New("UICorner", {
+Seam.New("UICorner", {
 	Parent = Card,
 	CornerRadius = UDim.new(0, 22),
 })
 
-New("UIStroke", {
+Seam.New("UIStroke", {
 	Parent = Card,
 	Color = Color3.fromRGB(224, 228, 236),
 	Thickness = 1,
 })
 
-local Accent = New("Frame", {
+local Accent = Seam.New("Frame", {
 	Parent = Card,
 	Position = UDim2.fromOffset(20, 20),
 	Size = UDim2.fromOffset(56, 56),
-	[Tags] = {"Accent"},
+	[Seam.Tags] = {"Accent"},
 })
 
-New("UICorner", {
+Seam.New("UICorner", {
 	Parent = Accent,
 	CornerRadius = UDim.new(1, 0),
 })
 
-New("TextLabel", {
+Seam.New("TextLabel", {
 	Parent = Card,
 	Position = UDim2.fromOffset(92, 18),
 	Size = UDim2.fromOffset(220, 30),
@@ -111,7 +109,7 @@ New("TextLabel", {
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 
-New("TextLabel", {
+Seam.New("TextLabel", {
 	Parent = Card,
 	Position = UDim2.fromOffset(92, 50),
 	Size = UDim2.fromOffset(220, 22),
@@ -120,19 +118,19 @@ New("TextLabel", {
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 
-local Badge = New("Frame", {
+local Badge = Seam.New("Frame", {
 	Parent = Card,
 	Position = UDim2.fromOffset(20, 98),
 	Size = UDim2.fromOffset(96, 32),
-	[Tags] = {"Badge"},
+	[Seam.Tags] = {"Badge"},
 })
 
-New("UICorner", {
+Seam.New("UICorner", {
 	Parent = Badge,
 	CornerRadius = UDim.new(1, 0),
 })
 
-New("TextLabel", {
+Seam.New("TextLabel", {
 	Parent = Badge,
 	Size = UDim2.fromScale(1, 1),
 	Text = "Available",
@@ -140,7 +138,7 @@ New("TextLabel", {
 	TextXAlignment = Enum.TextXAlignment.Center,
 })
 
-New("TextLabel", {
+Seam.New("TextLabel", {
 	Parent = Card,
 	Position = UDim2.fromOffset(20, 142),
 	Size = UDim2.fromOffset(300, 34),

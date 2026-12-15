@@ -3,7 +3,7 @@ sidebar_position: 2
 ---
 
 # GetValue
-Reads `.Value` from a Seam state, or returns the input as-is.
+Calls `:Get()` on a Seam state, or returns the input as-is.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -11,16 +11,16 @@ Reads `.Value` from a Seam state, or returns the input as-is.
 
 ## Constructor
 ```lua
-GetValue(Input : any?) -> any?
+Seam.GetValue(Input : any?) -> any?
 ```
 
 ## Usage
 ```lua
-local MyValue = Value(5)
+local MyValue = Seam.Value(5)
 
-print(GetValue(MyValue)) -- 5
-print(GetValue("Banana")) -- "Banana"
-print(GetValue(nil)) -- nil
+print(Seam.GetValue(MyValue)) -- 5
+print(Seam.GetValue("Banana")) -- "Banana"
+print(Seam.GetValue(nil)) -- nil
 ```
 
 Safe when the input might be either a state or a plain value.

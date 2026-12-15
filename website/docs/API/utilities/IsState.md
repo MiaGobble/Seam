@@ -11,7 +11,7 @@ Returns whether a value is a recognized Seam state.
 
 ## Constructor
 ```lua
-IsState(CheckedValue : any?) -> boolean
+Seam.IsState(CheckedValue : any?) -> boolean
 ```
 
 ## Usage
@@ -20,6 +20,6 @@ Recognized symbols: `Value`, `Spring`, `Tween`, `Bezier`, `Resource`, `ComputedI
 `ForPairs` instances are `ComputedInstance` under the hood, so they return `true`.
 
 ```lua
-print(IsState(Value(100))) -- true
-print(IsState(200)) -- false
+print(Seam.IsState(Seam.Value(100))) -- true
+print(Seam.IsState(200)) -- false
 ```

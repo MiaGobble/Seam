@@ -11,17 +11,17 @@ One-way sync from an instance attribute into a Seam value state.
 
 ## Constructor
 ```lua
-[FollowAttribute(AttributeName : string)] = Value
+[Seam.FollowAttribute(AttributeName : string)] = Value
 ```
 
 ## Usage
 When the named attribute changes, the provided `Value` is updated. Changes to the state do **not** write back to the attribute.
 
 ```lua
-local NumApples = Value(0)
+local NumApples = Seam.Value(0)
 
-New(MyObject, {
-	[FollowAttribute "Apples"] = NumApples,
+Seam.New(MyObject, {
+	[Seam.FollowAttribute "Apples"] = NumApples,
 })
 
 MyObject:SetAttribute("Apples", 5) -- NumApples becomes 5

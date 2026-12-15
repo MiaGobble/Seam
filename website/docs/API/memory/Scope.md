@@ -11,14 +11,14 @@ A memory manager that owns Seam objects and cleans them up together.
 
 ## Constructor
 ```lua
-Scope(ScopedObjects : {[string] : SeamScopableObject}) -> Scope
+Seam.Scope(ScopedObjects : {[string] : SeamScopableObject}) -> Scope
 ```
 
 Pass a table of Seam constructors (or the whole `Seam` module) to make those APIs available on the scope as methods. Only objects marked as scopable can be included.
 
 ## Methods
 #### `New(Class, Properties) -> Instance`
-Scoped version of `New`. The scope is passed into components as their first argument.
+Scoped version of `Seam.New`. The scope is passed into components as their first argument.
 
 #### `Value(InitialValue) -> Value`
 #### `Computed(Callback) -> Computed`
@@ -31,7 +31,6 @@ Scoped version of `New`. The scope is passed into components as their first argu
 #### `OnChanged(Object, Callback) -> RBXScriptConnection`
 #### `OnAttributeChanged(AttributeName) -> Binding`
 #### `OnEvent(EventName) -> Binding`
-#### `OnAttached(Object, Callback) -> RBXScriptConnection`
 
 Each of the above mirrors the global API. Return values are registered on the scope and destroyed with it.
 
@@ -54,18 +53,18 @@ Destroys the scope and cleans up everything in its bucket. Destroying an inner s
 Create a scope with the constructors you need:
 
 ```lua
-local MyScope = Scope {
-	New = New,
-	Value = Value,
-	Computed = Computed,
-	Spring = Spring,
-}
+local MyScope = Seam.Scope({
+	New = Seam.New,
+	Value = Seam.Value,
+	Computed = Seam.Computed,
+	Spring = Seam.Spring,
+})
 ```
 
 Or inherit everything from Seam:
 
 ```lua
-local MyScope = Scope(Seam)
+local MyScope = Seam.Scope(Seam)
 ```
 
 Anything created through the scope is cleaned up when the scope is destroyed:
@@ -80,7 +79,7 @@ local Springed = MyScope:Spring(Position, 20, 1)
 
 MyScope:New("Frame", {
 	Parent = Gui,
-	Position = Computed(function(Use)
+	Position = Seam.Computed(function(Use)
 		return UDim2.fromScale(Use(Springed), 0)
 	end),
 })

@@ -11,7 +11,7 @@ A playable sequence of timed callbacks.
 
 ## Constructor
 ```lua
-EventSequence({
+Seam.EventSequence({
 	{ TimeDelta : number, Callback : () -> () },
 	-- ...
 }) -> EventSequence
@@ -38,6 +38,9 @@ Pauses while playing. No-op if not playing.
 
 #### `Resume()`
 Resumes a paused sequence. No-op if not playing.
+
+#### `Destroy()`
+Same as `Stop()`. It exists so a scope can clean the sequence up, which makes `Scope:EventSequence(...)` work.
 
 ## Usage
 Times are **relative deltas**, summed with previous keyframes:

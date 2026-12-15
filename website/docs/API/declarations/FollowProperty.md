@@ -11,17 +11,17 @@ One-way sync from an instance property into a Seam value state.
 
 ## Constructor
 ```lua
-[FollowProperty(PropertyName : string)] = Value
+[Seam.FollowProperty(PropertyName : string)] = Value
 ```
 
 ## Usage
 When the named property changes on the instance, the provided `Value` is updated. Changes to the state do **not** write back to the property.
 
 ```lua
-local CurrentColor = Value(Color3.fromRGB(255, 255, 255))
+local CurrentColor = Seam.Value(Color3.fromRGB(255, 255, 255))
 
-New(MyPart, {
-	[FollowProperty "Color"] = CurrentColor,
+Seam.New(MyPart, {
+	[Seam.FollowProperty "Color"] = CurrentColor,
 })
 
 MyPart.Color = Color3.fromRGB(50, 50, 50) -- CurrentColor updates

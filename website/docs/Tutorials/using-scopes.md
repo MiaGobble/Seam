@@ -7,19 +7,12 @@ As you begin to use Seam, you might be wondering if there is a built-in way to m
 
 This concept is presented in Seam using "scopes". A scope allows you to group instances that should be cleaned up with each other.
 
-To start, let's make a new script declaring Seam's scope declaration:
+To start, require Seam and call `Seam.Scope`. Pass the Seam module so the scope can create the same objects, and destroying the scope cleans them up together:
 
 ```lua
 local Seam = require(Path.To.Seam)
-local Scope = Seam.Scope
-```
 
-Making a scope is super easy. By default, you could call `Scope`, inputting the entirety of Seam's library to use under a cleanup group.
-
-You do it like so:
-
-```lua
-local MainScope = Scope(Seam)
+local MainScope = Seam.Scope(Seam)
 ```
 
 Now, you can use Seam stuff in a special environment!
@@ -27,7 +20,7 @@ Now, you can use Seam stuff in a special environment!
 Let's use scopes from a previous example. Remember when we did the floating block in a previous tutorial? We can do the same thing, but under a scope:
 
 ```lua
-local MainScope = Scope(Seam)
+local MainScope = Seam.Scope(Seam)
 
 local PartPosition = MainScope:Value(Vector3.new(0, 5, 0))
 local AnimatedPartPosition = MainScope:Spring(PartPosition, 2, 0.1)
@@ -39,7 +32,7 @@ local MyPart = MainScope:New("Part", {
 	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
 
-	[Children] = {
+	[Seam.Children] = {
 		MainScope:New("Decal", {
 			Texture = "rbxassetid://32012505",
 			Face = "Front",
@@ -49,9 +42,9 @@ local MyPart = MainScope:New("Part", {
 
 while true do
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 6, 0)
+	PartPosition:Set(Vector3.new(0, 6, 0))
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 5, 0)
+	PartPosition:Set(Vector3.new(0, 5, 0))
 end
 ```
 
@@ -68,7 +61,7 @@ for _ = 1, 10 do
 		Parent = workspace,
 		Color = Color3.fromRGB(255, 100, 100),
 
-		[Children] = {
+		[Seam.Children] = {
 			MainScope:New("Decal", {
 				Texture = "rbxassetid://32012505",
 				Face = "Front",
@@ -89,7 +82,7 @@ We can also create "inner scopes" to each scope for a sort of branching. In our 
 Create an inner scope like this:
 
 ```lua
-local MainScope = Scope(Seam)
+local MainScope = Seam.Scope(Seam)
 
 -- Making a branch of the main scope
 local DecalsScope = MainScope:InnerScope()
@@ -106,7 +99,7 @@ for _ = 1, 10 do
 		Parent = workspace,
 		Color = Color3.fromRGB(255, 100, 100),
 
-		[Children] = {
+		[Seam.Children] = {
 			-- We changed the below scope from MainScope to DecalsScope
 			
 			DecalsScope:New("Decal", { -- ❗
@@ -138,12 +131,12 @@ We can also create custom scopes by declaring a table instead of inputting Seam,
 
 ```lua
 local function MakeSomething(Scope)
-	return New("Frame", {
+	return Seam.New("Frame", {
 		-- Properties...
 	})
 end
 
-local MainScope = Scope({
+local MainScope = Seam.Scope({
 	MakeSomething = MakeSomething
 })
 ```

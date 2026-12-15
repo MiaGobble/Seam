@@ -1,98 +1,108 @@
-return function(context)
-	local describe = context.describe
-	local it = context.it
-	local expect = context.expect
-	local Seam = context.Seam
+local EventSequence = Seam.EventSequence
+local Scope = Seam.Scope
 
-	local EventSequence = Seam.EventSequence
+it("plays keyframes in order and can pause, resume, restart, and stop", function()
+	local hits = {}
+	local sequence = EventSequence({
+		{
+			0.2,
+			function()
+				table.insert(hits, "first")
+			end,
+		},
+		{
+			0.2,
+			function()
+				table.insert(hits, "second")
+			end,
+		},
+	})
 
-	describe("EventSequence", function()
-		it("plays keyframes in order and can pause, resume, restart, and stop", function()
-			local hits = {}
-			local sequence = EventSequence({
-				{
-					0.2,
-					function()
-						table.insert(hits, "first")
-					end,
-				},
-				{
-					0.2,
-					function()
-						table.insert(hits, "second")
-					end,
-				},
-			})
+	sequence:Pause()
+	sequence:Resume()
+	sequence:Stop()
+	expect(hits).toEqual({})
 
-			sequence:Pause()
-			sequence:Resume()
-			sequence:Stop()
-			expect(hits).toEqual({})
+	sequence:Play()
+	sequence:Pause()
+	step(1)
+	expect(hits).toEqual({})
 
-			sequence:Play()
-			sequence:Pause()
-			context.step(1)
-			expect(hits).toEqual({})
+	sequence:Resume()
+	step(0.2)
+	expect(hits).toEqual({ "first" })
+	step(0.2)
+	expect(hits).toEqual({ "first", "second" })
 
-			sequence:Resume()
-			context.step(0.2)
-			expect(hits).toEqual({ "first" })
-			context.step(0.2)
-			expect(hits).toEqual({ "first", "second" })
+	sequence:Play()
+	step(0.4)
+	expect(hits).toEqual({ "first", "second", "first", "second" })
 
-			sequence:Play()
-			context.step(0.4)
-			expect(hits).toEqual({ "first", "second", "first", "second" })
+	local count = #hits
+	sequence:Stop()
+	step(1)
+	expect(#hits).toBe(count)
+end)
 
-			local count = #hits
-			sequence:Stop()
-			context.step(1)
-			expect(#hits).toBe(count)
-		end)
+it("loops after the delay", function()
+	local hits = 0
+	local sequence = EventSequence({
+		{
+			0,
+			function()
+				hits += 1
+			end,
+		},
+	})
+	sequence.Looped = true
+	sequence.LoopDelayTime = 0.5
 
-		it("loops after the delay", function()
-			local hits = 0
-			local sequence = EventSequence({
-				{
-					0,
-					function()
-						hits += 1
-					end,
-				},
-			})
-			sequence.Looped = true
-			sequence.LoopDelayTime = 0.5
+	sequence:Play()
+	step(0)
+	expect(hits).toBe(1)
 
-			sequence:Play()
-			context.step(0)
-			expect(hits).toBe(1)
+	step(0.4)
+	expect(hits).toBe(1)
 
-			context.step(0.4)
-			expect(hits).toBe(1)
+	step(0.2)
+	expect(hits).toBe(2)
+end)
 
-			context.step(0.2)
-			expect(hits).toBe(2)
-			sequence:Stop()
-		end)
+it("stops when its scope is destroyed", function()
+	local hits = 0
+	local scope = Scope({ EventSequence = EventSequence })
+	local sequence = scope:EventSequence({
+		{
+			0.5,
+			function()
+				hits += 1
+			end,
+		},
+	})
 
-		it("rejects malformed keyframes", function()
-			expect(function()
-				EventSequence({
-					now = { 0, function() end },
-				})
-			end).toThrow("dictionary")
+	sequence:Play()
+	scope:Destroy()
+	task.wait()
+	step(1)
+	expect(hits).toBe(0)
+end)
 
-			expect(function()
-				EventSequence({
-					{ "0", function() end },
-				})
-			end).toThrow("needs a time")
+it("rejects malformed keyframes", function()
+	expect(function()
+		EventSequence({
+			now = { 0, function() end },
+		})
+	end).toThrow("dictionary")
 
-			expect(function()
-				EventSequence({
-					{ 0, "go" },
-				})
-			end).toThrow("needs callback")
-		end)
-	end)
-end
+	expect(function()
+		EventSequence({
+			{ "0", function() end },
+		})
+	end).toThrow("needs a time")
+
+	expect(function()
+		EventSequence({
+			{ 0, "go" },
+		})
+	end).toThrow("needs callback")
+end)

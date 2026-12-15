@@ -11,7 +11,7 @@ A reactive map over a table value that only recomputes entries whose keys change
 
 ## Constructor
 ```lua
-ForPairs(
+Seam.ForPairs(
 	TrackedValue : Value,
 	Callback : (Use : (State | any) -> any, Index : any, EntryValue : any) -> any
 ) -> ForPairs
@@ -19,18 +19,13 @@ ForPairs(
 
 `TrackedValue` must resolve to a table.
 
-## Properties
-#### `Value : {[any] : any}`
+## Methods
+#### `Get() -> {[any] : any}`
 A table of per-key results. Read-only. Unchanged keys reuse their previous outputs.
 
-## Events
-#### `Changed`
-Fired when the mapped table changes. Inherited from the inner `Computed`.
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `Seam.New` or `:Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
-#### `AttachedToInstance`
-Fired when bound to an instance property through `New`.
-
-## Methods
 #### `Destroy()`
 Cleans up the underlying computed state.
 
@@ -38,22 +33,22 @@ Cleans up the underlying computed state.
 `ForPairs` is built on `Computed`, but only re-runs the callback for indices whose source values changed. That makes it a better fit than a full `Computed` rebuild for inventories, grids, and other keyed collections.
 
 ```lua
-local Numbers = Value({1, 2, 3})
+local Numbers = Seam.Value({1, 2, 3})
 
-local Doubled = ForPairs(Numbers, function(Use, Index, EntryValue)
+local Doubled = Seam.ForPairs(Numbers, function(Use, Index, EntryValue)
 	return `{Index} = {EntryValue * 2}`
 end)
 
-print(Doubled.Value)
+print(Doubled:Get())
 -- {
 --   [1] = "1 = 2",
 --   [2] = "2 = 4",
 --   [3] = "3 = 6",
 -- }
 
-Numbers.Value = {4, 5, 6}
+Numbers:Set({4, 5, 6})
 
-print(Doubled.Value)
+print(Doubled:Get())
 -- {
 --   [1] = "1 = 8",
 --   [2] = "2 = 10",

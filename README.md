@@ -19,7 +19,7 @@ Rather than states being managed by a central location, states self-sustain and 
 
 When you are updating many states at the same time, it's recommended you use `Batch` to bulk-update states. This prevents a lot of stress that would've been put on the dependency graph.
 
-There is a moderate impact on memory, since every state and most other things in Seam run on metatables. This is done to simplify the codebase and allow a flattened structure. Because metatables are used as both tables and functions to separate backend and frontend behavior, you should be able to remove most parts of Seam without breaking it should you choose to make a fork. For example, if you don't need most utilities, states, and declarations, you can remove what you need to improve on memory overhead.
+There is a moderate impact on memory, since every state is its own table. States expose their data through methods (`:Get()`, `:Set()`, and named pairs such as `:SetTarget()`). If you fork Seam and don't need most utilities, states, or declarations, you can remove them to cut that overhead.
 
 ## Contribute to Seam!
 Contributions are welcome and usually put into production. I'm always looking for useful features, bug fixes, typechecking improvements, and backend improvements. Should you choose to contribute, make sure you create a pull request into the `dev` branch, not `main`.
