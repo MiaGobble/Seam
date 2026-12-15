@@ -1,5 +1,5 @@
 -- Imports
-const InstanceTypeMap = require(script.Parent.InstanceTypeMap)
+local InstanceTypeMap = require(script.Parent.InstanceTypeMap)
 
 -- Primitives
 export type BaseState<T> = {

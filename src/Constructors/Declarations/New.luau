@@ -1,8 +1,8 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Children = require(script.Parent.Children)
 local ConstructorMetadata = require(Modules.ConstructorMetadata)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
-local Children = require(script.Parent.Children)
 local Types = require(Modules.Types)
 
 local function ApplyIndexBinding(indexBinding : any, object : Instance, property : any)
@@ -31,13 +31,7 @@ local function New(class : string | Instance, properties : {[any] : any})
 			-- A seam index is something like Attribute, Children, or Lifetime
 			ApplyIndexBinding(index, Object, property)
 		elseif typeof(index) == "table" then
-			local LegacyIndexType = ConstructorMetadata.GetType(index)
-
-			if LegacyIndexType == "index" then
-				ApplyIndexBinding(index, Object, property)
-			else
-				error(`Object hydration recieved invalid index type! Expected Seam object or string, got table ({Object:GetFullName()}); {CreateDeepTraceback()}`)
-			end
+			error(`Object hydration received invalid index type! Expected Seam object or string, got table ({Object:GetFullName()}); {CreateDeepTraceback()}`)
 		elseif typeof(index) == "number" then -- Allows for implicit
 			Children(Object, property)
 		elseif typeof(property) == "table" or typeof(property) == "function" then

@@ -1,8 +1,9 @@
 -- Imports
 local Constructors = script.Parent.Parent.Parent
+local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
+local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
-local GetValue = require(Constructors.Utilities.GetValue)
 local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
@@ -230,7 +231,7 @@ return function(value : any, speed : any, dampening : any)
 		local UnpackedNewValue = ValuePacker.UnpackValue(newVelocity, ValueType)
 
 		for index, thisSpring in UnpackedSprings do
-			local Position, _ = GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, GetValue(dampening), GetValue(speed), thisSpring.StartingTime)
+			local Position = GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, GetValue(dampening), GetValue(speed), thisSpring.StartingTime)
 
 			thisSpring.Velocity = UnpackedNewValue[index]
 			thisSpring.StartingPosition = Position

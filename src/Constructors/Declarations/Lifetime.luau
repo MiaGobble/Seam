@@ -1,5 +1,5 @@
 -- Services
-local DebrisService = game:GetService("Debris")
+const DebrisService = game:GetService("Debris")
 
 return function(object : Instance, cleanupTime : number)
 	-- This is really simple, but the reason I use Debris service

@@ -14,7 +14,7 @@ export type Bucket = typeof(setmetatable({} :: {
 }, Bucket))
 
 -- Constants
-local TABLE_CLEANUP_METHODS = {
+const TABLE_CLEANUP_METHODS = {
 	"Destroy",
 	"Disconnect",
 	"Cleanup",
@@ -31,9 +31,9 @@ local function DisconnectConnection(connection : RBXScriptConnection)
 end
 
 -- Shared callbacks, so adding an instance does not read its Destroy method through the engine.
-local ENGINE_CLEANUP_CALLBACKS = {
-	["Instance"] = DestroyInstance,
-	["RBXScriptConnection"] = DisconnectConnection,
+const ENGINE_CLEANUP_CALLBACKS = {
+	Instance = DestroyInstance,
+	RBXScriptConnection = DisconnectConnection,
 }
 
 local function GetMatchingCleanupCallback(object : any, cleanupMethodName : string?) : ((() -> (nil)) | ((any) -> (nil)))
@@ -80,7 +80,7 @@ local function GetMatchingCleanupCallback(object : any, cleanupMethodName : stri
 end
 
 local function AssertPromiseValidity(object : any)
-	if type(object) ~= "table"
+	if typeof(object) ~= "table"
 		or typeof(object.getStatus) ~= "function"
 		or typeof(object.finally) ~= "function"
 		or typeof(object.cancel) ~= "function"

@@ -4,14 +4,14 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> RBXScriptConnection,
 }
 
-return function(eventName : string) : RBXScriptConnection
+return function(eventName : string) : EventBinding
 	local EventBinding = {} :: EventBinding
-	local ActiveConnections = setmetatable({}, {__mode = "k",})
+	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
 	EventBinding.__SEAM_INDEX = "OnEvent"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
-	function EventBinding.Destroy(self : EventBinding)
+	function EventBinding.Destroy(_ : EventBinding)
 		for object, connection in ActiveConnections do
 			if connection.Connected then
 				connection:Disconnect()
@@ -21,8 +21,9 @@ return function(eventName : string) : RBXScriptConnection
 		end
 	end
 
-	function EventBinding.Bind(self : EventBinding, object : Instance, callback : (...any?) -> nil)
+	function EventBinding.Bind(_ : EventBinding, object : Instance, callback : (...any?) -> nil)
 		local ExistingConnection = ActiveConnections[object]
+
 		if ExistingConnection and ExistingConnection.Connected then
 			ExistingConnection:Disconnect()
 		end

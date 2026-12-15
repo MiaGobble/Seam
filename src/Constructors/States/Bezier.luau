@@ -1,9 +1,10 @@
 -- Imports
 local Constructors = script.Parent.Parent
+local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
 local Computed = require(script.Parent.Computed)
 local Value = require(script.Parent.Value)
-local GetValue = require(Constructors.Utilities.GetValue)
+local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
@@ -108,12 +109,8 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 	local function RebindInput(key : string, source : any, targetState : any)
 		local CurrentConnection = BoundInputConnections[key]
 
-		if CurrentConnection ~= nil then
-			if CurrentConnection.Connected then
-				CurrentConnection:Disconnect()
-			end
-
-			BoundInputConnections[key] = nil
+		if CurrentConnection ~= nil and CurrentConnection.Connected then
+			CurrentConnection:Disconnect()
 		end
 
 		BoundInputConnections[key] = BindInput(source, targetState)

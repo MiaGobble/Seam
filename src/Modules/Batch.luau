@@ -64,7 +64,7 @@ function Batch.SetGraphFlush(graphFlush : () -> ())
 	GraphFlush = graphFlush
 end
 
--- Instead of direcly firing changed signals in Seam, we do it through batch.
+-- Instead of directly firing changed signals in Seam, we do it through batch.
 -- If there is no active batch, then the signal fires normally.
 -- Otherwise, it adds it to pending signals.
 function Batch.Fire(changedSignal : any, ... : any)
@@ -80,7 +80,7 @@ function Batch.Fire(changedSignal : any, ... : any)
 	PendingSignals[changedSignal] = table.pack(...)
 end
 
-function Batch:__call(callback : (...any) -> ...any, ... : any)
+function Batch.__call(_, callback : (...any) -> ...any, ... : any)
 	Batch.Begin()
 
 	local Results = table.pack(pcall(callback, ...))
@@ -94,7 +94,7 @@ function Batch:__call(callback : (...any) -> ...any, ... : any)
 	return table.unpack(Results, 2, Results.n)
 end
 
-function Batch:__index(key : string)
+function Batch.__index(_, key : string)
 	if key == "__SEAM_CAN_BE_SCOPED" then
 		return false
 	end

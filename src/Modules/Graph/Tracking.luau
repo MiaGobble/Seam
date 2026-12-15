@@ -26,13 +26,9 @@ local IsState = require(Utilities.IsState)
 
 -- Variables
 local Reader : Node = nil -- The node whose callback is running
-
--- Nodes between Evaluate and Commit, innermost last. Pull clears their flags if a read throws.
-local Evaluating : {Node} = {}
+local Evaluating : {Node} = {} -- Nodes between Evaluate and Commit, innermost last. Pull clears their flags if a read throws
 local EvaluatingCount = 0
-
--- Reads collected after a run stops matching, one reusable list per nesting depth.
-local NewReadsByDepth : {{any}} = {}
+local NewReadsByDepth : {{any}} = {} -- Reads collected after a run stops matching, one reusable list per nesting depth
 
 local function WasReadBefore(node : Node, source : any, endIndex : number) : boolean
 	for index = 1, endIndex - 2, 2 do
@@ -53,35 +49,6 @@ local function GetNewReads() : {any}
 	end
 
 	return NewReads
-end
-
-function Tracking.Use(value : any)
-	if not IsState(value) then
-		return value
-	end
-
-	local Node = Reader
-	local Cursor = Node.ReadIndex
-
-	if Node.IsReadStable then
-		-- Same source as last run, in the same place.
-		if Node[Cursor] == value then
-			Node.ReadIndex = Cursor + 2
-			return value:Get()
-		end
-
-		-- A second read of a source already seen this run.
-		if WasReadBefore(Node, value, Cursor) then
-			return value:Get()
-		end
-
-		Node.IsReadStable = false
-	elseif WasReadBefore(Node, value, Cursor) or table.find(GetNewReads(), value) then
-		return value:Get()
-	end
-
-	table.insert(GetNewReads(), value)
-	return value:Get()
 end
 
 -- Makes the node's source pairs match this run: the matching prefix, then the new reads, in read order.
@@ -130,6 +97,35 @@ local function Relink(node : Node)
 			node[Found + 1], node[Target + 1] = node[Target + 1], node[Found + 1]
 		end
 	end
+end
+
+function Tracking.Use(value : any)
+	if not IsState(value) then
+		return value
+	end
+
+	local Node = Reader
+	local Cursor = Node.ReadIndex
+
+	if Node.IsReadStable then
+		-- Same source as last run, in the same place.
+		if Node[Cursor] == value then
+			Node.ReadIndex = Cursor + 2
+			return value:Get()
+		end
+
+		-- A second read of a source already seen this run.
+		if WasReadBefore(Node, value, Cursor) then
+			return value:Get()
+		end
+
+		Node.IsReadStable = false
+	elseif WasReadBefore(Node, value, Cursor) or table.find(GetNewReads(), value) then
+		return value:Get()
+	end
+
+	table.insert(GetNewReads(), value)
+	return value:Get()
 end
 
 -- Runs the callback and tracks its reads. The node stays marked as evaluating until Commit.

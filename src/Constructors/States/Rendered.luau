@@ -14,7 +14,7 @@ return function(callback : (number) -> any?)
 	local LastFrame = os.clock()
 	local ActiveComputation : any
 
-	local WrappedCallback = function()
+	local function WrappedCallback()
 		local DeltaTime = os.clock() - LastFrame
 		LastFrame = os.clock()
 

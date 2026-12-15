@@ -1,5 +1,5 @@
 return function(object : Instance, addedTags : {string})
-	for _, tag in addedTags do -- Super simple iteration through strings
+	for _, tag in addedTags do
 		object:AddTag(tag)
 	end
 

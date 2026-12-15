@@ -10,8 +10,8 @@ export type Connection = Connection.Connection
 export type Signal<T...> = {
 	Fire : (self : Signal<T...>, T...) -> (),
 	FireDeferred : (self : Signal<T...>, T...) -> (),
-	Connect : (self : Signal<T...>, fn : (T...) -> ()) -> Connection,
-	Once : (self : Signal<T...>, fn : (T...) -> ()) -> Connection,
+	Connect : (self : Signal<T...>, callback : (T...) -> ()) -> Connection,
+	Once : (self : Signal<T...>, callback : (T...) -> ()) -> Connection,
 	DisconnectAll : (self : Signal<T...>) -> (),
 	GetConnections : (self : Signal<T...>) -> {Connection},
 	Destroy : (self : Signal<T...>) -> (),
@@ -21,12 +21,12 @@ export type Signal<T...> = {
 -- Variables
 local FreeRunnerThread : thread? = nil
 
-local function AcquireRunnerThreadAndCallEventHandler(fn, ...)
+local function AcquireRunnerThreadAndCallEventHandler(callback, ...)
 	local AcquiredRunnerThread = FreeRunnerThread
+
 	FreeRunnerThread = nil
-	fn(...)
-	-- The handler finished running, this runner thread is free again.
-	FreeRunnerThread = AcquiredRunnerThread
+	callback(...)
+	FreeRunnerThread = AcquiredRunnerThread -- The handler finished running, so this runner thread is free again
 end
 
 local function RunEventHandlerInFreeThread(...)
@@ -37,14 +37,20 @@ local function RunEventHandlerInFreeThread(...)
 	end
 end
 
-function Signal.new<T...>() : Signal<T...>
-	local self = setmetatable({
-		_HandlerListHead = false,
-		_ProxyHandler = nil,
-		_YieldedThreads = nil,
-	}, Signal)
+local function ErrorOnInvalidGet(_, key : any)
+	error(`Attempt to get Signal::{key} (not a valid member)`, 2)
+end
 
-	return self :: any
+local function ErrorOnInvalidSet(_, key : any)
+	error(`Attempt to set Signal::{key} (not a valid member)`, 2)
+end
+
+function Signal.new<T...>() : Signal<T...>
+	local self = setmetatable({}, Signal) :: any
+
+	self._HandlerListHead = false
+
+	return self
 end
 
 function Signal.Wrap<T...>(rbxScriptSignal : RBXScriptSignal) : Signal<T...>
@@ -53,6 +59,7 @@ function Signal.Wrap<T...>(rbxScriptSignal : RBXScriptSignal) : Signal<T...>
 	end
 
 	local ThisSignal = Signal.new() :: any
+
 	ThisSignal._ProxyHandler = rbxScriptSignal:Connect(function(...)
 		ThisSignal:Fire(...)
 	end)
@@ -60,44 +67,39 @@ function Signal.Wrap<T...>(rbxScriptSignal : RBXScriptSignal) : Signal<T...>
 	return ThisSignal
 end
 
-function Signal.Is(obj : any) : boolean
-	return type(obj) == "table" and getmetatable(obj) == Signal
+function Signal.Is(object : any) : boolean
+	return typeof(object) == "table" and getmetatable(object) == Signal
 end
 
-function Signal.Connect<T...>(self : Signal<T...>, fn)
-	local ThisConnection = setmetatable({
-		Connected = true,
-		_Signal = self,
-		_Fn = fn,
-		_Next = false,
-	}, Connection) :: any
+function Signal.Connect<T...>(self : Signal<T...>, callback)
+	local SignalObject = self :: any
+	local ThisConnection = setmetatable({}, Connection) :: any
 
-	if (self :: any)._HandlerListHead then
-		ThisConnection._Next = (self :: any)._HandlerListHead;
-		(self :: any)._HandlerListHead = ThisConnection
-	else
-		(self :: any)._HandlerListHead = ThisConnection
-	end
+	ThisConnection.Connected = true
+	ThisConnection._Signal = self
+	ThisConnection._Callback = callback
+	ThisConnection._Next = SignalObject._HandlerListHead
+	SignalObject._HandlerListHead = ThisConnection
 
 	return ThisConnection
 end
 
-function Signal.ConnectOnce<T...>(self : Signal<T...>, fn)
-	return self:Once(fn)
+function Signal.ConnectOnce<T...>(self : Signal<T...>, callback)
+	return self:Once(callback)
 end
 
-function Signal.Once<T...>(self : Signal<T...>, fn)
+function Signal.Once<T...>(self : Signal<T...>, callback)
 	local ThisConnection : Connection
-	local Done = false
+	local IsDone = false
 
 	ThisConnection = self:Connect(function(...)
-		if Done then
+		if IsDone then
 			return
 		end
 
-		Done = true
+		IsDone = true
 		ThisConnection:Disconnect()
-		fn(...)
+		callback(...)
 	end)
 
 	return ThisConnection
@@ -105,8 +107,8 @@ end
 
 function Signal.GetConnections<T...>(self : Signal<T...>)
 	local Items = {}
-
 	local Item = (self :: any)._HandlerListHead
+
 	while Item do
 		table.insert(Items, Item)
 		Item = Item._Next
@@ -116,66 +118,73 @@ function Signal.GetConnections<T...>(self : Signal<T...>)
 end
 
 function Signal.DisconnectAll<T...>(self : Signal<T...>)
-	local Item = (self :: any)._HandlerListHead
+	local SignalObject = self :: any
+	local Item = SignalObject._HandlerListHead
+
 	while Item do
 		Item.Connected = false
 		Item = Item._Next
 	end
-	(self :: any)._HandlerListHead = false
 
-	local YieldedThreads = rawget(self :: any, "_YieldedThreads") :: {[thread] : unknown}?
-	if YieldedThreads then
-		for thread in YieldedThreads do
-			if coroutine.status(thread) == "suspended" then
-				warn(debug.traceback(thread, "signal disconnected; yielded thread cancelled", 2))
-				task.cancel(thread)
-			end
-		end
-		table.clear((self :: any)._YieldedThreads)
+	SignalObject._HandlerListHead = false
+
+	local YieldedThreads = rawget(SignalObject, "_YieldedThreads") :: {[thread] : unknown}?
+
+	if not YieldedThreads then
+		return
 	end
+
+	for thread in YieldedThreads do
+		if coroutine.status(thread) == "suspended" then
+			warn(debug.traceback(thread, "signal disconnected; yielded thread cancelled", 2))
+			task.cancel(thread)
+		end
+	end
+
+	table.clear(YieldedThreads)
 end
 
 function Signal.Fire<T...>(self : Signal<T...>, ...)
 	local Item = (self :: any)._HandlerListHead
+
 	while Item do
 		if Item.Connected then
-			-- Fix: We must check the status of the cached thread before attempting to reuse it, as it could have been
-			-- closed externally, and that would break dispatch.
+			-- The cached thread could have been closed externally, which would break dispatch, so check it before reusing it.
 			if not FreeRunnerThread or coroutine.status(FreeRunnerThread :: thread) ~= "suspended" then
 				FreeRunnerThread = coroutine.create(RunEventHandlerInFreeThread)
 			end
-			task.spawn(FreeRunnerThread :: thread, Item._Fn, ...)
+
+			task.spawn(FreeRunnerThread :: thread, Item._Callback, ...)
 		end
+
 		Item = Item._Next
 	end
 end
 
 function Signal.FireDeferred<T...>(self : Signal<T...>, ...)
 	local Item = (self :: any)._HandlerListHead
+
 	while Item do
-		local Conn = Item
+		local ThisConnection = Item
+
 		task.defer(function(...)
-			if Conn.Connected then
-				Conn._Fn(...)
+			if ThisConnection.Connected then
+				ThisConnection._Callback(...)
 			end
 		end, ...)
+
 		Item = Item._Next
 	end
 end
 
 function Signal.Wait<T...>(self : Signal<T...>)
-	local YieldedThreads = rawget(self :: any, "_YieldedThreads") :: {[thread] : unknown}?
-	if not YieldedThreads then
-		YieldedThreads = {} :: {[thread] : unknown}?
-		rawset(self :: any, "_YieldedThreads", YieldedThreads)
-	end
-
-	local _ : typeof(assert(YieldedThreads))
+	local YieldedThreads : {[thread] : unknown} = rawget(self :: any, "_YieldedThreads") or {}
 	local Thread = coroutine.running()
+
+	rawset(self :: any, "_YieldedThreads", YieldedThreads)
 	YieldedThreads[Thread] = true
 
 	self:Once(function(...)
-		local _ : typeof(assert(YieldedThreads))
 		YieldedThreads[Thread] = nil
 
 		if coroutine.status(Thread) == "suspended" then
@@ -190,18 +199,15 @@ function Signal.Destroy<T...>(self : Signal<T...>)
 	self:DisconnectAll()
 
 	local ProxyHandler = rawget(self :: any, "_ProxyHandler")
+
 	if ProxyHandler then
 		ProxyHandler:Disconnect()
 	end
 end
 
 setmetatable(Signal, {
-	__index = function(_tb, key)
-		error(`Attempt to get Signal::{key} (not a valid member)`, 2)
-	end,
-	__newindex = function(_tb, key, _value)
-		error(`Attempt to set Signal::{key} (not a valid member)`, 2)
-	end,
+	__index = ErrorOnInvalidGet,
+	__newindex = ErrorOnInvalidSet,
 })
 
 return Signal

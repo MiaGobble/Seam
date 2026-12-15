@@ -8,6 +8,14 @@ export type Connection = {
 	Connected : boolean,
 }
 
+local function ErrorOnInvalidGet(_, key : any)
+	error(`Attempt to get Connection::{key} (not a valid member)`, 2)
+end
+
+local function ErrorOnInvalidSet(_, key : any)
+	error(`Attempt to set Connection::{key} (not a valid member)`, 2)
+end
+
 function Connection.Disconnect(self : Connection)
 	if not self.Connected then
 		return
@@ -20,14 +28,14 @@ function Connection.Disconnect(self : Connection)
 	if SignalObject._HandlerListHead == self then
 		SignalObject._HandlerListHead = (self :: any)._Next
 	else
-		local Prev = SignalObject._HandlerListHead
+		local Previous = SignalObject._HandlerListHead
 
-		while Prev and Prev._Next ~= self do
-			Prev = Prev._Next
+		while Previous and Previous._Next ~= self do
+			Previous = Previous._Next
 		end
 
-		if Prev then
-			Prev._Next = (self :: any)._Next
+		if Previous then
+			Previous._Next = (self :: any)._Next
 		end
 	end
 end
@@ -35,12 +43,8 @@ end
 Connection.Destroy = Connection.Disconnect
 
 setmetatable(Connection, {
-	__index = function(_tb, key)
-		error(`Attempt to get Connection::{key} (not a valid member)`, 2)
-	end,
-	__newindex = function(_tb, key, _value)
-		error(`Attempt to set Connection::{key} (not a valid member)`, 2)
-	end,
+	__index = ErrorOnInvalidGet,
+	__newindex = ErrorOnInvalidSet,
 })
 
 return Connection

@@ -1,3 +1,4 @@
+-- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 
@@ -10,16 +11,12 @@ local function ApplyChildren(parent : Instance, children : {any} | any)
 	-- every thing in there to the determined parent.
 
 	local ChildrenCreated = {}
-	local NormalizedChildren : {any}
+	local NormalizedChildren : {any} = children
 
-	if typeof(children) ~= "table" then
-		if typeof(children) == "Instance" then
-			NormalizedChildren = {children}
-		else
-			error(`Invalid children type! Expected table or instance, got {typeof(children)}`)
-		end
-	else
-		NormalizedChildren = children
+	if typeof(children) == "Instance" then
+		NormalizedChildren = {children}
+	elseif typeof(children) ~= "table" then
+		error(`Invalid children type! Expected table or instance, got {typeof(children)}`)
 	end
 
 	for _, child in NormalizedChildren do
@@ -27,9 +24,9 @@ local function ApplyChildren(parent : Instance, children : {any} | any)
 			error(`Invalid child type! Expected Instance, got {typeof(child)}`)
 		end
 
-		local Success = child.Parent == parent or pcall(SetParent, child, parent)
+		local IsParented = child.Parent == parent or pcall(SetParent, child, parent)
 
-		if Success then
+		if IsParented then
 			table.insert(ChildrenCreated, child)
 		end
 	end
@@ -54,54 +51,49 @@ local function GetOldChildren(oldChildren : {Instance}, newChildren : {Instance}
 	return DifferenceSet
 end
 
-return function(object : Instance, children : any) : {Destroy : () -> nil} | {Instance}
-	if typeof(children) == "table" then
-		if children.__SEAM_OBJECT == "ComputedInstance" then
-			local ActiveChildren = ApplyChildren(object, children:Get())
-
-			local Connection = Graph.Listen(children, function()
-				-- When computed updates, update the children
-
-				local DifferenceSet = GetOldChildren(ActiveChildren, children:Get())
-
-				for _, child in DifferenceSet do
-					child:Destroy()
-				end
-
-				ActiveChildren = ApplyChildren(object, children:Get())
-			end)
-
-			-- Also make sure we clean things up when the parent is destroyed
-			local DestroyingConnection = object.Destroying:Connect(function()
-				Connection:Disconnect()
-
-				for _, child in ActiveChildren do
-					child:Destroy()
-				end
-			end)
-
-			return {
-				Destroy = function()
-					if Connection.Connected then
-						Connection:Disconnect()
-					end
-
-					if DestroyingConnection.Connected then
-						DestroyingConnection:Disconnect()
-					end
-
-					for _, child in ActiveChildren do
-						pcall(function()
-							child:Destroy()
-						end)
-					end
-
-					table.clear(ActiveChildren)
-				end,
-			}
-		end
+return function(object : Instance, children : any) : {Destroy : () -> ()} | {Instance}
+	if typeof(children) ~= "table" or children.__SEAM_OBJECT ~= "ComputedInstance" then
+		return ApplyChildren(object, children)
 	end
 
-	-- If it's not a computed instance, just apply the array of children to the parent
-	return ApplyChildren(object, children)
+	local ActiveChildren = ApplyChildren(object, children:Get())
+
+	-- When the computed updates, destroy the children it dropped and parent the new ones
+	local Connection = Graph.Listen(children, function()
+		local DifferenceSet = GetOldChildren(ActiveChildren, children:Get())
+
+		for _, child in DifferenceSet do
+			child:Destroy()
+		end
+
+		ActiveChildren = ApplyChildren(object, children:Get())
+	end)
+
+	local DestroyingConnection = object.Destroying:Connect(function()
+		Connection:Disconnect()
+
+		for _, child in ActiveChildren do
+			child:Destroy()
+		end
+	end)
+
+	local Cleanup = {}
+
+	function Cleanup.Destroy()
+		if Connection.Connected then
+			Connection:Disconnect()
+		end
+
+		if DestroyingConnection.Connected then
+			DestroyingConnection:Disconnect()
+		end
+
+		for _, child in ActiveChildren do
+			pcall(child.Destroy, child)
+		end
+
+		table.clear(ActiveChildren)
+	end
+
+	return Cleanup
 end

@@ -6,15 +6,13 @@ local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 
 -- Takes ownership of scopedObjects, so callers pass a table nobody else holds
 local function CreateScope(scopedObjects : {[string] : any})
-	-- Scopes have been a headache to get working, since I'm a dumdum
-
 	local IsDestroyed = false
 	local Wrappers : {[string] : (...any) -> ...any} = {}
 	local InheritMetatable = nil -- Shared by every inner scope, created on the first InnerScope call
 
-	local ScopeInstance = {
-		__SEAM_OBJECT = "Scope",
-	}
+	local ScopeInstance = {}
+
+	ScopeInstance.__SEAM_OBJECT = "Scope"
 
 	function ScopeInstance.InnerScope(self : any, newScopedObjects : {[string] : any}?)
 		if IsDestroyed then
@@ -97,94 +95,80 @@ local function CreateScope(scopedObjects : {[string] : any})
 		end
 	end
 
-	setmetatable(ScopeInstance, {
-		__index = function(self : any, key : string)
-			if IsDestroyed then
-				warn(`Attempted to index a scope with {key} but scope is already destroyed: {CreateDeepTraceback()}`)
-				return
-			end
+	local function IndexScope(self : any, key : string)
+		if IsDestroyed then
+			warn(`Attempted to index a scope with {key} but scope is already destroyed: {CreateDeepTraceback()}`)
+			return
+		end
 
-			if not key then
-				warn(`Attempt to index a scope with nil{"\n"}{CreateDeepTraceback()}`)
-				return
-			end
+		if not key then
+			warn(`Attempt to index a scope with nil{"\n"}{CreateDeepTraceback()}`)
+			return
+		end
 
-			-- Every scope:Value(...) call indexes the scope, so each wrapper is built once and reused
-			local CachedWrapper = Wrappers[key]
+		-- Every scope:Value(...) call indexes the scope, so each wrapper is built once and reused
+		local CachedWrapper = Wrappers[key]
 
-			if CachedWrapper ~= nil then
-				return CachedWrapper
-			end
+		if CachedWrapper ~= nil then
+			return CachedWrapper
+		end
 
-			local Object = scopedObjects[key]
+		local Object = scopedObjects[key]
 
-			if Object == nil then
-				warn(`Attempt to index a scope with {key} when it does not exist in scope{"\n"}{CreateDeepTraceback()}`)
-				return nil
-			end
+		if Object == nil then
+			warn(`Attempt to index a scope with {key} when it does not exist in scope{"\n"}{CreateDeepTraceback()}`)
+			return nil
+		end
 
-			local CanBeScoped = ConstructorMetadata.GetCanBeScoped(Object)
-			if typeof(Object) == "function" then
-				if CanBeScoped ~= nil and CanBeScoped ~= true then
-					error("Object is not a valid scopable Seam object")
-				end
-			elseif typeof(Object) ~= "table" or CanBeScoped ~= true then
+		local CanBeScoped = ConstructorMetadata.GetCanBeScoped(Object)
+
+		if typeof(Object) == "function" then
+			if CanBeScoped ~= nil and CanBeScoped ~= true then
 				error("Object is not a valid scopable Seam object")
 			end
+		elseif typeof(Object) ~= "table" or CanBeScoped ~= true then
+			error("Object is not a valid scopable Seam object")
+		end
 
-			local function Wrapper(_, ...)
-				if not self.Bucket then -- If the bucket instance doesn't exist, the scope is likely destroyed
-					warn(`Attempted to use something in scope ({key}) but scope is already destroyed: {CreateDeepTraceback()}`)
-					return
-				end
-
-				-- Seam things are called as functions, so this is a wrapper
-				-- function that puts any created instances into the bucket
-				local Tuple = nil
-
-				if typeof(Object) == "function" then
-					if key == "New" then
-						local Args = {...}
-						table.insert(Args, self)
-						Tuple = {Object(unpack(Args))}
-					elseif CanBeScoped ~= nil then
-						-- Seam constructors are plain functions.
-						Tuple = {Object(...)}
-					else
-						-- If it's a non-Seam function, let's pass the scope as the first parameter,
-						-- then pass in everything else
-						Tuple = {Object(self, ...)}
-					end
-				elseif key == "New" then
-					-- For New specifically, we want to actually put scope at the end. In the
-					-- future, if seam requires scopes, this will change
-					local Args = {...}
-					table.insert(Args, self)
-					Tuple = {Object(unpack(Args))}
-				else
-					-- Right now, scope is not passed in to most seam objects
-					Tuple = {Object(...)}
-				end
-
-				-- If nothing returns, don't bother running the rest of the code
-				if #Tuple == 0 then
-					return
-				end
-
-				-- But yeah, let's add created things to the bucket
-				for _, thisValue in Tuple do
-					self.Bucket:Add(thisValue)
-				end
-
-				-- Unpack the tuple and return it ALLLLLLLL
-				return unpack(Tuple)
+		-- Calls the object and adds whatever it returns to the scope's bucket
+		local function Wrapper(_, ...)
+			if not self.Bucket then -- If the bucket instance doesn't exist, the scope is likely destroyed
+				warn(`Attempted to use something in scope ({key}) but scope is already destroyed: {CreateDeepTraceback()}`)
+				return
 			end
 
-			Wrappers[key] = Wrapper
+			local Tuple
 
-			return Wrapper
-		end,
-	})
+			if key == "New" then
+				-- New takes the scope as its last argument
+				local Arguments = {...}
+
+				table.insert(Arguments, self)
+				Tuple = {Object(table.unpack(Arguments))}
+			elseif typeof(Object) == "function" and CanBeScoped == nil then
+				-- A non-Seam function takes the scope as its first argument
+				Tuple = {Object(self, ...)}
+			else
+				Tuple = {Object(...)}
+			end
+
+			if #Tuple == 0 then
+				return
+			end
+
+			for _, thisValue in Tuple do
+				self.Bucket:Add(thisValue)
+			end
+
+			return table.unpack(Tuple)
+		end
+
+		Wrappers[key] = Wrapper
+
+		return Wrapper
+	end
+
+	setmetatable(ScopeInstance, {__index = IndexScope})
 
 	ScopeInstance.ScopedObjects = scopedObjects
 	ScopeInstance.Bucket = Bucket.new()

@@ -25,13 +25,13 @@ return function(callback : () -> any)
 		EmitChanged()
 
 		task.spawn(function()
-			local Success, Result = pcall(callback)
+			local IsSuccess, Result = pcall(callback)
 
 			if ThisRequestId ~= RequestId then
 				return
 			end
 
-			if Success then
+			if IsSuccess then
 				CurrentValue = Result
 				CurrentStatus = "Ready"
 				CurrentError = nil

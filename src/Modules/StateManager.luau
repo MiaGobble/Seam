@@ -14,14 +14,15 @@ local IsValueChanged = require(script.Parent.IsValueChanged)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
--- One live binding per source, object, and property. A second attach replaces it.
-local BindingsBySource = setmetatable({}, { __mode = "k" })
+-- Variables
+local BindingsBySource = setmetatable({}, {__mode = "k"}) -- One live binding per source, object, and property. A second attach replaces it
+local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, {__mode = "k"}) :: any -- One Destroying connection per instance, shared by its bindings
 
 local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
 	local SourceBindings = BindingsBySource[source]
 
 	if SourceBindings == nil then
-		SourceBindings = setmetatable({}, { __mode = "k" })
+		SourceBindings = setmetatable({}, {__mode = "k"})
 		BindingsBySource[source] = SourceBindings
 	end
 
@@ -50,16 +51,12 @@ local function RememberBinding(source : any, object : any, propertyName : string
 	end
 end
 
--- Every binding on an instance shares one Destroying connection. A connection per binding on
--- AncestryChanged fired for every bound property under a subtree each time an ancestor moved.
-local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, { __mode = "k" }) :: any
-
 local function TrackInstanceBinding(object : Instance, bucket : any)
 	local Bindings = BindingsByInstance[object]
 
 	if Bindings == nil then
 		-- Weak, so a binding destroyed earlier drops out without a cleanup of its own.
-		local NewBindings = setmetatable({}, { __mode = "k" })
+		local NewBindings = setmetatable({}, {__mode = "k"})
 		Bindings = NewBindings
 		BindingsByInstance[object] = NewBindings
 
@@ -78,76 +75,78 @@ end
 local function GetObjectType(object : any) : string
 	if typeof(object) == "Instance" then
 		return "Instance"
-	elseif typeof(object) == "table" then
-		if object.__SEAM_OBJECT then
-			return "SeamObject"
-		end
+	elseif typeof(object) == "table" and object.__SEAM_OBJECT then
+		return "SeamObject"
 	end
 
-	return "unknown"
+	return "Unknown"
 end
 
--- This function is a bit weird but it's a lot of stuff to essentially just progate changes from one thing to another
+local function ReadStateValue(stateInstance : StateInstance) : any
+	local NewValue = stateInstance.Value
+
+	if typeof(NewValue) ~= "function" then
+		return NewValue
+	end
+
+	local Source = stateInstance.Source
+
+	return if Source ~= nil then NewValue(Source) else NewValue()
+end
+
+-- Propagates the state's value to an instance property
+local function CreateInstanceUpdater(object : Instance, stateInstance : StateInstance) : () -> ()
+	local LastValue = nil
+
+	return function()
+		local NewValue = ReadStateValue(stateInstance)
+
+		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+			return
+		end
+
+		-- Reading the property crosses into the engine, so the type is only checked when it differs from the last write.
+		if LastValue == nil or typeof(LastValue) ~= typeof(NewValue) then
+			local CurrentType = typeof((object :: any)[stateInstance.PropertyName])
+
+			if CurrentType ~= typeof(NewValue) then
+				warn(`{object:GetFullName()} expected type {CurrentType} for attached state value, got a value of type {typeof(NewValue)}{"\n"}{CreateDeepTraceback()}`)
+				return
+			end
+		end
+
+		(object :: any)[stateInstance.PropertyName] = NewValue
+		LastValue = NewValue
+	end
+end
+
+-- Propagates the state's value to a Seam state through its setter, such as SetTarget for "Target"
+local function CreateSeamObjectUpdater(object : any, stateInstance : StateInstance) : () -> ()
+	local SetterName = `Set{stateInstance.PropertyName}`
+	local LastValue = nil
+
+	return function()
+		local NewValue = ReadStateValue(stateInstance)
+
+		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+			return
+		end
+
+		object[SetterName](object, NewValue)
+		LastValue = NewValue
+	end
+end
+
 function StateManager.AttachStateToObject(object : any, stateInstance : StateInstance)
 	local ObjectType = GetObjectType(object)
 	local BucketInstance = Bucket.new()
-	local UpdateFunction = nil
+	local UpdateFunction : () -> ()
 
 	if ObjectType == "Instance" then
-		-- Propogate state value to a instance
-
-		local LastValue = nil
-
-		UpdateFunction = function()
-			local NewValue = stateInstance.Value
-
-			if typeof(NewValue) == "function" then
-				local Source = stateInstance.Source
-
-				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
-			end
-
-			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
-				return
-			end
-
-			-- Reading the property crosses into the engine, so the type is only checked when it differs from the last write.
-			if LastValue == nil or typeof(LastValue) ~= typeof(NewValue) then
-				local CurrentType = typeof(object[stateInstance.PropertyName])
-
-				if CurrentType ~= typeof(NewValue) then
-					warn(`{object:GetFullName()} expected type {CurrentType} for attached state value, got a value of type {typeof(NewValue)}{"\n"}{CreateDeepTraceback()}`)
-					return
-				end
-			end
-
-			object[stateInstance.PropertyName] = NewValue
-			LastValue = NewValue
-		end
-
+		UpdateFunction = CreateInstanceUpdater(object, stateInstance)
 		TrackInstanceBinding(object, BucketInstance)
 	elseif ObjectType == "SeamObject" then
-		-- Propogate state value to a Seam state through its setter, such as SetTarget for "Target"
-
-		local SetterName = `Set{stateInstance.PropertyName}`
-		local LastValue = nil
-
-		UpdateFunction = function()
-			local NewValue = stateInstance.Value
-
-			if typeof(NewValue) == "function" then
-				local Source = stateInstance.Source
-
-				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
-			end
-
-			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
-				return
-			end
-
-			object[SetterName](object, NewValue)
-			LastValue = NewValue
-		end
+		UpdateFunction = CreateSeamObjectUpdater(object, stateInstance)
 	else
 		error(`Attempted to attach non-state to object:\n{CreateDeepTraceback()}`)
 	end

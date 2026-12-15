@@ -1,11 +1,12 @@
 -- Services
-local TweenService = game:GetService("TweenService")
+const TweenService = game:GetService("TweenService")
 
 -- Imports
 local Constructors = script.Parent.Parent.Parent
+local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
+local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
-local GetValue = require(Constructors.Utilities.GetValue)
 local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
@@ -26,7 +27,6 @@ return function(value : any, tweenInformation : any)
 	local CurrentValue = CurrentTarget
 	local IsDestroyed = false
 	local ActiveValue : any
-	local Step : () -> boolean
 
 	local function GetAlpha(thisTweenInformation : TweenInfo) : number
 		local Duration = thisTweenInformation.Time
@@ -48,7 +48,7 @@ return function(value : any, tweenInformation : any)
 	end
 
 	-- Returns true once every track has reached its goal, which puts the tween to sleep.
-	Step = function() : boolean
+	local function Step() : boolean
 		if IsDestroyed then
 			return true
 		end
