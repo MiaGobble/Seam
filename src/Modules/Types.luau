@@ -1,12 +1,16 @@
 -- Imports
 local InstanceTypeMap = require(script.Parent.InstanceTypeMap)
-local Signal = require(script.Parent.Signal)
 
 -- Primitives
+export type Connection = {
+	Connected : boolean,
+	Disconnect : (self : Connection) -> (),
+}
+
 export type BaseState<T> = {
 	Get : (self : BaseState<T>) -> T,
 	Bind : (self : BaseState<T>, object : Instance, propertyName : string) -> BaseState<T>,
-	OnAttached : (self : BaseState<T>, callback : (attachedInstance : Instance) -> ()) -> Signal.Connection,
+	OnAttached : (self : BaseState<T>, callback : (attachedInstance : Instance) -> ()) -> Connection,
 	Destroy : (self : BaseState<T>) -> (),
 }
 

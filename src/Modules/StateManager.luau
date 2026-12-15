@@ -7,11 +7,17 @@ type StateInstance = {
 	Source : any?,
 }
 
+type AttachedConnection = {
+	Connected : boolean,
+	Callback : (attachedInstance : Instance) -> (),
+	Connections : {AttachedConnection},
+	Disconnect : (self : AttachedConnection) -> (),
+}
+
 -- Imports
 local Bucket = require(script.Parent.Bucket)
 local Graph = require(script.Parent.Graph)
 local IsValueChanged = require(script.Parent.IsValueChanged)
-local Signal = require(script.Parent.Signal)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
@@ -71,6 +77,15 @@ local function TrackInstanceBinding(object : Instance, bucket : any)
 	end
 
 	Bindings[bucket] = true
+end
+
+local function DisconnectAttached(connection : AttachedConnection)
+	if not connection.Connected then
+		return
+	end
+
+	connection.Connected = false
+	table.remove(connection.Connections, table.find(connection.Connections, connection))
 end
 
 local function GetObjectType(object : any) : string
@@ -169,12 +184,17 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	return BucketInstance
 end
 
--- Shared by every state as its Bind method. The bucket and AttachedToInstance are created on first use.
+-- Shared by every state as its Bind method. The bucket is created on first use.
 function StateManager.Bind(state : any, object : any, propertyName : string)
-	local AttachedSignal = state.AttachedToInstance
+	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
 
-	if AttachedSignal ~= nil then
-		AttachedSignal:Fire(object)
+	if AttachedConnections ~= nil then
+		-- Cloned, so a callback that disconnects does not shift the list mid-loop
+		for _, connection in table.clone(AttachedConnections) do
+			if connection.Connected then
+				task.spawn(connection.Callback, object)
+			end
+		end
 	end
 
 	local BucketInstance = state.__SEAM_BUCKET
@@ -195,15 +215,24 @@ end
 
 -- Shared by every state as its OnAttached method. Runs the callback each time Bind attaches the state to an object.
 function StateManager.OnAttached(state : any, callback : (attachedInstance : Instance) -> ())
-	local AttachedSignal = state.AttachedToInstance
+	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
 
-	-- Created on first use, so a state nobody watches does not carry a signal.
-	if AttachedSignal == nil then
-		AttachedSignal = Signal.new()
-		state.AttachedToInstance = AttachedSignal
+	-- Created on first use, so a state nobody watches does not carry a list.
+	if AttachedConnections == nil then
+		AttachedConnections = {}
+		state.__SEAM_ATTACHED_CONNECTIONS = AttachedConnections
 	end
 
-	return AttachedSignal:Connect(callback)
+	local Connection : AttachedConnection = {
+		Connected = true,
+		Callback = callback,
+		Connections = AttachedConnections,
+		Disconnect = DisconnectAttached,
+	}
+
+	table.insert(AttachedConnections, Connection)
+
+	return Connection
 end
 
 return StateManager
