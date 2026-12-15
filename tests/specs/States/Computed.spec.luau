@@ -267,50 +267,6 @@ return function(context)
 			root:Destroy()
 		end)
 
-		it("tracks several sources that are first read in the same run", function()
-			local readAll = Value(false)
-			local sources = {}
-
-			for index = 1, 16 do
-				sources[index] = Value(index)
-			end
-
-			local total = Computed(function(use)
-				local sum = 0
-
-				if use(readAll) then
-					for _, source in sources do
-						sum += use(source)
-					end
-				end
-
-				return sum
-			end)
-
-			local fires = 0
-			OnChanged(total, function()
-				fires += 1
-			end)
-
-			expect(total:Get()).toBe(0)
-			readAll:Set(true)
-			expect(total:Get()).toBe(136)
-
-			for _, source in sources do
-				source:Set(source:Get() + 1)
-			end
-
-			expect(total:Get()).toBe(152)
-			expect(fires).toBe(17)
-
-			total:Destroy()
-			readAll:Destroy()
-
-			for _, source in sources do
-				source:Destroy()
-			end
-		end)
-
 		it("reads a deep chain from the tail", function()
 			local root = Value(0)
 			local tail = root

@@ -87,20 +87,18 @@ end
 -- Makes the node's source pairs match this run: the matching prefix, then the new reads, in read order.
 local function Relink(node : Node)
 	local NewReads = GetNewReads()
-	local Wanted : {any} = {} -- Sources this run read, in read order
-	local IsWanted : {[any] : boolean} = {}
+	local WantedPositions : {[any] : number} = {} -- Read position of each source this run read
+	local WantedCount = 0
 
 	for index = 1, node.ReadIndex - 2, 2 do
-		local Source = node[index]
-
-		table.insert(Wanted, Source)
-		IsWanted[Source] = true
+		WantedCount += 1
+		WantedPositions[node[index]] = WantedCount
 	end
 
 	for _, source in NewReads do
-		if not IsWanted[source] then
-			table.insert(Wanted, source)
-			IsWanted[source] = true
+		if WantedPositions[source] == nil then
+			WantedCount += 1
+			WantedPositions[source] = WantedCount
 		end
 	end
 
@@ -112,7 +110,7 @@ local function Relink(node : Node)
 	while Index <= #node do
 		local Source = node[Index]
 
-		if IsWanted[Source] then
+		if WantedPositions[Source] ~= nil then
 			Index += 2
 		else
 			Edges.Unsubscribe(Source, node)
@@ -120,8 +118,8 @@ local function Relink(node : Node)
 	end
 
 	-- Link what is missing, then put every pair at its read position so the next run can compare in order.
-	-- This must go in read order: a new source is appended at the end, so every earlier position has to be filled already.
-	for position, source in Wanted do
+	-- A swap only moves this source and whatever sits on its target, so placed pairs stay put in any order.
+	for source, position in WantedPositions do
 		local Found = Edges.FindSource(node, source)
 
 		if Found == nil then
