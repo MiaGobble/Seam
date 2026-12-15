@@ -30,6 +30,22 @@ type Config = {
 const config: Config = {
 	lute = {
 		lint = {
+			-- Globals the test runner gives every spec (see scripts/run-tests.luau)
+			globals = {
+				describe = true,
+				it = true,
+				expect = true,
+				Seam = true,
+				requirePath = true,
+				step = true,
+				advance = true,
+				changeProperty = true,
+				setAttribute = true,
+				destroyInstance = true,
+				fireEvent = true,
+				takePrints = true,
+				takeWarns = true,
+			},
 			ruleconfigs = {
 				unused_variable = {
 					off = true

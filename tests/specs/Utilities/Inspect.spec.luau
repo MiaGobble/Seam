@@ -1,34 +1,24 @@
-return function(context)
-	local describe = context.describe
-	local it = context.it
-	local expect = context.expect
-	local Seam = context.Seam
+local Inspect = Seam.Inspect
+local Value = Seam.Value
 
-	local Inspect = Seam.Inspect
-	local Value = Seam.Value
+it("requires a debug name", function()
+	expect(function()
+		Inspect(Value(1), nil)
+	end).toThrow("Expected DebugName, got nil")
+end)
 
-	describe("Inspect", function()
-		it("requires a debug name", function()
-			expect(function()
-				Inspect(Value(1), nil)
-			end).toThrow("Expected DebugName, got nil")
-		end)
+it("prints the new value and stops after disconnect", function()
+	local state = Value(1)
+	local connection = Inspect(state, "Health")
 
-		it("prints the new value and stops after disconnect", function()
-			local state = Value(1)
-			local connection = Inspect(state, "Health")
+	state:Set(4)
 
-			state:Set(4)
+	local prints = takePrints()
+	expect(prints[#prints]).toContain("SEAM_Health = 4")
 
-			local prints = context.takePrints()
-			expect(prints[#prints]).toContain("SEAM_Health = 4")
+	connection:Disconnect()
+	state:Set(9)
 
-			connection:Disconnect()
-			state:Set(9)
-
-			local later = context.takePrints()
-			expect(#later).toBe(#prints)
-			state:Destroy()
-		end)
-	end)
-end
+	local later = takePrints()
+	expect(#later).toBe(#prints)
+end)

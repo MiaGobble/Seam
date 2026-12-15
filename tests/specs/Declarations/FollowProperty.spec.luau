@@ -1,63 +1,49 @@
-return function(context)
-	local describe = context.describe
-	local it = context.it
-	local expect = context.expect
-	local Seam = context.Seam
-	local Instance = context.Instance
+local FollowProperty = Seam.FollowProperty
+local Value = Seam.Value
 
-	local FollowProperty = Seam.FollowProperty
-	local Value = Seam.Value
+it("writes property changes into a state", function()
+	local folder = Instance.new("Folder")
+	local name = Value(folder.Name)
+	local binding = FollowProperty("Name")
+	local disconnect = binding:Bind(folder, name)
 
-	describe("FollowProperty", function()
-		it("writes property changes into a state", function()
-			local folder = Instance.new("Folder")
-			local name = Value(folder.Name)
-			local binding = FollowProperty("Name")
-			local disconnect = binding:Bind(folder, name)
+	changeProperty(folder, "Name", "Panel")
+	expect(name:Get()).toBe("Panel")
 
-			context.changeProperty(folder, "Name", "Panel")
-			expect(name:Get()).toBe("Panel")
+	disconnect()
+	changeProperty(folder, "Name", "Later")
+	expect(name:Get()).toBe("Panel")
+end)
 
-			disconnect()
-			context.changeProperty(folder, "Name", "Later")
-			expect(name:Get()).toBe("Panel")
-			name:Destroy()
-		end)
+it("stops every object when the binding is destroyed", function()
+	local folder = Instance.new("Folder")
+	local name = Value("Folder")
+	local binding = FollowProperty("Name")
+	binding:Bind(folder, name)
+	binding:Destroy()
 
-		it("stops every object when the binding is destroyed", function()
-			local folder = Instance.new("Folder")
-			local name = Value("Folder")
-			local binding = FollowProperty("Name")
-			binding:Bind(folder, name)
-			binding:Destroy()
+	changeProperty(folder, "Name", "Gone")
+	expect(name:Get()).toBe("Folder")
+end)
 
-			context.changeProperty(folder, "Name", "Gone")
-			expect(name:Get()).toBe("Folder")
-			name:Destroy()
-		end)
+it("does not write the state when the property already matches", function()
+	local folder = Instance.new("Folder")
+	local writes = 0
+	local currentName = folder.Name
+	local function getName()
+		return currentName
+	end
+	local function setName(_, newValue)
+		writes += 1
+		currentName = newValue
+	end
+	local name = { Get = getName, Set = setName }
+	FollowProperty("Name"):Bind(folder, name)
 
-		it("does not write the state when the property already matches", function()
-			local folder = Instance.new("Folder")
-			local writes = 0
-			local currentName = folder.Name
-			local function getName()
-				return currentName
-			end
-			local function setName(_, newValue)
-				writes += 1
-				currentName = newValue
-			end
-			local name = { Get = getName, Set = setName }
-			local disconnect = FollowProperty("Name"):Bind(folder, name)
+	changeProperty(folder, "Name", folder.Name)
+	expect(writes).toBe(0)
 
-			context.changeProperty(folder, "Name", folder.Name)
-			expect(writes).toBe(0)
-
-			context.changeProperty(folder, "Name", "Panel")
-			expect(writes).toBe(1)
-			expect(name:Get()).toBe("Panel")
-
-			disconnect()
-		end)
-	end)
-end
+	changeProperty(folder, "Name", "Panel")
+	expect(writes).toBe(1)
+	expect(name:Get()).toBe("Panel")
+end)
