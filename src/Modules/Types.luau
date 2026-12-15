@@ -192,7 +192,7 @@ export type ScopeInstance = {
 	Spring : (self : ScopeInstance, value : BaseState<any> | any, speed : number, dampening : number) -> SpringInstance<any>,
 	Tween : (self : ScopeInstance, value : BaseState<any> | any, tweenInformation : TweenInfo) -> TweenInstance<any>,
 	Computed : (self : ScopeInstance, callback : ((value : ValueInstance<any>) -> any) -> any?) -> ComputedInstance<any>,
-	ForPairs : (self : ScopeInstance, trackedValue : ValueInstance<any>, callback : ((value : ValueInstance<any>) -> any) -> any?) -> ForPairsInstance<any>,
+	ForPairs : (self : ScopeInstance, trackedValue : ValueInstance<any>, callback : (use : (any) -> any, index : any, value : any, entryScope : ScopeInstance) -> any?, isEqual : ((oldValue : any, newValue : any) -> boolean)?) -> ForPairsInstance<any>,
 	Bezier : (self : ScopeInstance, alpha : any, origin : any, midpoint : any, target : any) -> BezierInstance<any>,
 	Resource : (self : ScopeInstance, callback : () -> any) -> ResourceInstance<any>,
 	OnChanged : (self : ScopeInstance, object : any, callback : (propertyChanged : string, newValue : any) -> nil) -> RBXScriptConnection,

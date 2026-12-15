@@ -145,6 +145,11 @@ local function CreateScope(scopedObjects : {[string] : any})
 
 				table.insert(Arguments, self)
 				Tuple = {Object(table.unpack(Arguments))}
+			elseif key == "ForPairs" then
+				-- ForPairs takes the scope after its optional comparator, so each entry gets an inner scope
+				local TrackedValue, Callback, IsEqual = ...
+
+				Tuple = {Object(TrackedValue, Callback, IsEqual, self)}
 			elseif typeof(Object) == "function" and CanBeScoped == nil then
 				-- A non-Seam function takes the scope as its first argument
 				Tuple = {Object(self, ...)}
