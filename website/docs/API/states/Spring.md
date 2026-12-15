@@ -44,10 +44,10 @@ Damping ratio. Readable and writable.
 #### `Changed`
 Fired when `.Value` changes during simulation.
 
-#### `AttachedToInstance`
-Fired when bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `Destroy()`
 Stops simulation and cleans up.
 

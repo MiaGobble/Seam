@@ -4,18 +4,14 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> (),
 }
 
--- Imports
-local Modules = script.Parent.Parent.Parent.Modules
-local Symbol = require(Modules.Symbol)
-
 return function(attributeName : string)
 	local EventBinding = {} :: EventBinding
-	local ActiveConnections = setmetatable({}, {__mode = "k",})
+	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
-	EventBinding.__SEAM_INDEX = Symbol.new("OnAttributeChanged")
+	EventBinding.__SEAM_INDEX = "OnAttributeChanged"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
-	function EventBinding.Destroy(self : EventBinding)
+	function EventBinding.Destroy(_ : EventBinding)
 		for object, connection in ActiveConnections do
 			if connection.Connected then
 				connection:Disconnect()
@@ -25,7 +21,7 @@ return function(attributeName : string)
 		end
 	end
 
-	function EventBinding.Bind(self : EventBinding, object : Instance, callback : (...any?) -> nil)
+	function EventBinding.Bind(_ : EventBinding, object : Instance, callback : (...any?) -> nil)
 		local ExistingConnection = ActiveConnections[object]
 
 		if ExistingConnection and ExistingConnection.Connected then

@@ -41,10 +41,10 @@ Curve end. Readable as the original input; assignable to rebind.
 #### `Changed`
 Fired when the computed curve value changes.
 
-#### `AttachedToInstance`
-Fired when bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `Destroy()`
 Disconnects input listeners and cleans up.
 

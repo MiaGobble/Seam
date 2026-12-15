@@ -1,14 +1,14 @@
 -- Imports
 local Constructors = script.Parent.Parent
+local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
 local Computed = require(script.Parent.Computed)
 local Value = require(script.Parent.Value)
-local GetValue = require(Constructors.Utilities.GetValue)
+local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
+local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
 local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
-local Symbol = require(Modules.Symbol)
 
 local function ClampAlpha(alphaValue : number) : number
 	return math.clamp(alphaValue, 0, 1)
@@ -49,32 +49,30 @@ end
 
 return function(alpha : any, origin : any, midpoint : any, target : any)
 	local BucketInstance = Bucket.new()
-	local AttachedSignal = Signal.new()
 	local AlphaValue = Value(GetValue(alpha))
 	local OriginValue = Value(GetValue(origin))
 	local MidpointValue = Value(GetValue(midpoint))
 	local TargetValue = Value(GetValue(target))
-	local ValueType = typeof(OriginValue.Value)
+	local ValueType = typeof(OriginValue:Get())
 	local ActiveValue : any
 
 	local function BindInput(source : any, targetState : any)
-		if typeof(source) == "table" and source.__SEAM_STATE == true then
-			targetState.Value = GetValue(source)
+		targetState:Set(GetValue(source))
 
+		if typeof(source) == "table" and source.__SEAM_STATE == true then
 			return Graph.Listen(source, function()
-				targetState.Value = GetValue(source)
+				targetState:Set(GetValue(source))
 			end)
 		end
 
-		targetState.Value = GetValue(source)
 		return nil
 	end
 
-	if typeof(AlphaValue.Value) ~= "number" then
+	if typeof(AlphaValue:Get()) ~= "number" then
 		error("Bezier alpha must resolve to a number")
 	end
 
-	if typeof(MidpointValue.Value) ~= ValueType or typeof(TargetValue.Value) ~= ValueType then
+	if typeof(MidpointValue:Get()) ~= ValueType or typeof(TargetValue:Get()) ~= ValueType then
 		error("Bezier origin, midpoint, and target must resolve to the same type")
 	end
 
@@ -107,30 +105,67 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 	BucketInstance:Add(MidpointValue)
 	BucketInstance:Add(TargetValue)
 	BucketInstance:Add(ComputedValue)
-	BucketInstance:Add(ComputedValue.AttachedToInstance:Connect(function(object)
-		AttachedSignal:Fire(object)
-	end))
 
 	local function RebindInput(key : string, source : any, targetState : any)
 		local CurrentConnection = BoundInputConnections[key]
 
-		if CurrentConnection ~= nil then
-			if CurrentConnection.Connected then
-				CurrentConnection:Disconnect()
-			end
-
-			BoundInputConnections[key] = nil
+		if CurrentConnection ~= nil and CurrentConnection.Connected then
+			CurrentConnection:Disconnect()
 		end
 
 		BoundInputConnections[key] = BindInput(source, targetState)
 	end
 
-	local BezierObject = {
-		__SEAM_OBJECT = Symbol.new("Bezier"),
-		AttachedToInstance = AttachedSignal,
-	}
+	local function Get() : any
+		return ComputedValue:Get()
+	end
 
-	function BezierObject.Destroy()
+	local function Set(_, newValue : any)
+		origin = newValue
+		midpoint = newValue
+		target = newValue
+		RebindInput("Origin", newValue, OriginValue)
+		RebindInput("Midpoint", newValue, MidpointValue)
+		RebindInput("Target", newValue, TargetValue)
+	end
+
+	local function GetOrigin() : any
+		return origin
+	end
+
+	local function SetOrigin(_, newOrigin : any)
+		origin = newOrigin
+		RebindInput("Origin", newOrigin, OriginValue)
+	end
+
+	local function GetMidpoint() : any
+		return midpoint
+	end
+
+	local function SetMidpoint(_, newMidpoint : any)
+		midpoint = newMidpoint
+		RebindInput("Midpoint", newMidpoint, MidpointValue)
+	end
+
+	local function GetTarget() : any
+		return target
+	end
+
+	local function SetTarget(_, newTarget : any)
+		target = newTarget
+		RebindInput("Target", newTarget, TargetValue)
+	end
+
+	local function GetAlpha() : any
+		return alpha
+	end
+
+	local function SetAlpha(_, newAlpha : any)
+		alpha = newAlpha
+		RebindInput("Alpha", newAlpha, AlphaValue)
+	end
+
+	local function Destroy()
 		for _, connection in BoundInputConnections do
 			if connection ~= nil and connection.Connected then
 				connection:Disconnect()
@@ -142,51 +177,24 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 		BucketInstance = nil
 	end
 
-	ActiveValue = setmetatable({
+	ActiveValue = {
 		__SEAM_STATE = true,
-	}, {
-		__index = function(_, index)
-			if index == "Value" then
-				return ComputedValue.Value
-			elseif index == "Origin" then
-				return origin
-			elseif index == "Midpoint" then
-				return midpoint
-			elseif index == "Target" then
-				return target
-			elseif index == "Alpha" then
-				return alpha
-			end
-
-			return BezierObject[index]
-		end,
-		__newindex = function(_, index, newValue)
-			if index == "Origin" then
-				origin = newValue
-				RebindInput("Origin", newValue, OriginValue)
-			elseif index == "Midpoint" then
-				midpoint = newValue
-				RebindInput("Midpoint", newValue, MidpointValue)
-			elseif index == "Target" then
-				target = newValue
-				RebindInput("Target", newValue, TargetValue)
-			elseif index == "Alpha" then
-				alpha = newValue
-				RebindInput("Alpha", newValue, AlphaValue)
-			elseif index == "Value" then
-				origin = newValue
-				midpoint = newValue
-				target = newValue
-				RebindInput("Origin", newValue, OriginValue)
-				RebindInput("Midpoint", newValue, MidpointValue)
-				RebindInput("Target", newValue, TargetValue)
-			end
-		end,
-		__call = function(_, object, index)
-			ComputedValue(object, index)
-			return ActiveValue
-		end,
-	})
+		__SEAM_OBJECT = "Bezier",
+		__SEAM_BUCKET = BucketInstance,
+		Get = Get,
+		Set = Set,
+		GetOrigin = GetOrigin,
+		SetOrigin = SetOrigin,
+		GetMidpoint = GetMidpoint,
+		SetMidpoint = SetMidpoint,
+		GetTarget = GetTarget,
+		SetTarget = SetTarget,
+		GetAlpha = GetAlpha,
+		SetAlpha = SetAlpha,
+		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
+		Destroy = Destroy,
+	}
 
 	BucketInstance:Add(Graph.Listen(ComputedValue, function()
 		Graph.Notify(ActiveValue)

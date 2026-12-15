@@ -4,20 +4,17 @@ local Graph = require(Modules.Graph)
 local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
-local Symbol = require(Modules.Symbol)
 local UpdateSignals = require(Modules.UpdateSignals)
 
 return function(callback : (number) -> any?)
 	-- The callback runs every frame. Listeners wake only when the value changes.
 	local BucketInstance = Bucket.new()
-	local AttachedSignal = Signal.new()
 	local CurrentValue = nil
 	local IsInitialized = false
 	local LastFrame = os.clock()
 	local ActiveComputation : any
 
-	local WrappedCallback = function()
+	local function WrappedCallback()
 		local DeltaTime = os.clock() - LastFrame
 		LastFrame = os.clock()
 
@@ -38,44 +35,28 @@ return function(callback : (number) -> any?)
 		Graph.Notify(ActiveComputation)
 	end))
 
-	local RenderedObject = {
-		__SEAM_OBJECT = Symbol.new("RenderedInstance"),
-		AttachedToInstance = AttachedSignal,
-	}
+	local function Get() : any
+		if not IsInitialized then
+			CurrentValue = WrappedCallback()
+			IsInitialized = true
+		end
 
-	function RenderedObject.Destroy()
+		return CurrentValue
+	end
+
+	local function Destroy()
 		BucketInstance:Destroy()
 	end
 
-	ActiveComputation = setmetatable({
+	ActiveComputation = {
 		__SEAM_STATE = true,
-	}, {
-		__index = function(_, index)
-			if index == "Value" then
-				if not IsInitialized then
-					CurrentValue = WrappedCallback()
-					IsInitialized = true
-				end
-
-				return CurrentValue
-			end
-
-			return RenderedObject[index]
-		end,
-		__call = function(self, object : Instance, index : string)
-			AttachedSignal:Fire(object)
-
-			BucketInstance:Add(StateManager.AttachStateToObject(object, {
-				Value = function()
-					return self.Value
-				end,
-				Source = self,
-				PropertyName = index,
-			}))
-
-			return ActiveComputation
-		end,
-	})
+		__SEAM_OBJECT = "RenderedInstance",
+		__SEAM_BUCKET = BucketInstance,
+		Get = Get,
+		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
+		Destroy = Destroy,
+	}
 
 	return ActiveComputation
 end

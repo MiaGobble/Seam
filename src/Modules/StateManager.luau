@@ -7,6 +7,13 @@ type StateInstance = {
 	Source : any?,
 }
 
+type AttachedConnection = {
+	Connected : boolean,
+	Callback : (attachedInstance : Instance) -> (),
+	Connections : {AttachedConnection},
+	Disconnect : (self : AttachedConnection) -> (),
+}
+
 -- Imports
 local Bucket = require(script.Parent.Bucket)
 local Graph = require(script.Parent.Graph)
@@ -14,14 +21,15 @@ local IsValueChanged = require(script.Parent.IsValueChanged)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
--- One live binding per source, object, and property. A second attach replaces it.
-local BindingsBySource = setmetatable({}, { __mode = "k" })
+-- Variables
+local BindingsBySource = setmetatable({}, {__mode = "k"}) -- One live binding per source, object, and property. A second attach replaces it
+local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, {__mode = "k"}) :: any -- One Destroying connection per instance, shared by its bindings
 
 local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
 	local SourceBindings = BindingsBySource[source]
 
 	if SourceBindings == nil then
-		SourceBindings = setmetatable({}, { __mode = "k" })
+		SourceBindings = setmetatable({}, {__mode = "k"})
 		BindingsBySource[source] = SourceBindings
 	end
 
@@ -50,16 +58,12 @@ local function RememberBinding(source : any, object : any, propertyName : string
 	end
 end
 
--- Every binding on an instance shares one Destroying connection. A connection per binding on
--- AncestryChanged fired for every bound property under a subtree each time an ancestor moved.
-local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, { __mode = "k" }) :: any
-
 local function TrackInstanceBinding(object : Instance, bucket : any)
 	local Bindings = BindingsByInstance[object]
 
 	if Bindings == nil then
 		-- Weak, so a binding destroyed earlier drops out without a cleanup of its own.
-		local NewBindings = setmetatable({}, { __mode = "k" })
+		local NewBindings = setmetatable({}, {__mode = "k"})
 		Bindings = NewBindings
 		BindingsByInstance[object] = NewBindings
 
@@ -75,78 +79,90 @@ local function TrackInstanceBinding(object : Instance, bucket : any)
 	Bindings[bucket] = true
 end
 
+local function DisconnectAttached(connection : AttachedConnection)
+	if not connection.Connected then
+		return
+	end
+
+	connection.Connected = false
+	table.remove(connection.Connections, table.find(connection.Connections, connection))
+end
+
 local function GetObjectType(object : any) : string
 	if typeof(object) == "Instance" then
 		return "Instance"
-	elseif typeof(object) == "table" then
-		if object.__SEAM_OBJECT then
-			return "SeamObject"
-		end
+	elseif typeof(object) == "table" and object.__SEAM_OBJECT then
+		return "SeamObject"
 	end
 
-	return "unknown"
+	return "Unknown"
 end
 
--- This function is a bit weird but it's a lot of stuff to essentially just progate changes from one thing to another
+local function ReadStateValue(stateInstance : StateInstance) : any
+	local NewValue = stateInstance.Value
+
+	if typeof(NewValue) ~= "function" then
+		return NewValue
+	end
+
+	local Source = stateInstance.Source
+
+	return if Source ~= nil then NewValue(Source) else NewValue()
+end
+
+-- Propagates the state's value to an instance property
+local function CreateInstanceUpdater(object : Instance, stateInstance : StateInstance) : () -> ()
+	local LastValue = nil
+
+	return function()
+		local NewValue = ReadStateValue(stateInstance)
+
+		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+			return
+		end
+
+		-- Reading the property crosses into the engine, so the type is only checked when it differs from the last write.
+		if LastValue == nil or typeof(LastValue) ~= typeof(NewValue) then
+			local CurrentType = typeof((object :: any)[stateInstance.PropertyName])
+
+			if CurrentType ~= typeof(NewValue) then
+				warn(`{object:GetFullName()} expected type {CurrentType} for attached state value, got a value of type {typeof(NewValue)}{"\n"}{CreateDeepTraceback()}`)
+				return
+			end
+		end
+
+		(object :: any)[stateInstance.PropertyName] = NewValue
+		LastValue = NewValue
+	end
+end
+
+-- Propagates the state's value to a Seam state through its setter, such as SetTarget for "Target"
+local function CreateSeamObjectUpdater(object : any, stateInstance : StateInstance) : () -> ()
+	local SetterName = `Set{stateInstance.PropertyName}`
+	local LastValue = nil
+
+	return function()
+		local NewValue = ReadStateValue(stateInstance)
+
+		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+			return
+		end
+
+		object[SetterName](object, NewValue)
+		LastValue = NewValue
+	end
+end
+
 function StateManager.AttachStateToObject(object : any, stateInstance : StateInstance)
 	local ObjectType = GetObjectType(object)
 	local BucketInstance = Bucket.new()
-	local UpdateFunction = nil
+	local UpdateFunction : () -> ()
 
 	if ObjectType == "Instance" then
-		-- Propogate state value to a instance
-
-		local LastValue = nil
-
-		UpdateFunction = function()
-			local NewValue = stateInstance.Value
-
-			if typeof(NewValue) == "function" then
-				local Source = stateInstance.Source
-
-				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
-			end
-
-			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
-				return
-			end
-
-			-- Reading the property crosses into the engine, so the type is only checked when it differs from the last write.
-			if LastValue == nil or typeof(LastValue) ~= typeof(NewValue) then
-				local CurrentType = typeof(object[stateInstance.PropertyName])
-
-				if CurrentType ~= typeof(NewValue) then
-					warn(`{object:GetFullName()} expected type {CurrentType} for attached state value, got a value of type {typeof(NewValue)}{"\n"}{CreateDeepTraceback()}`)
-					return
-				end
-			end
-
-			object[stateInstance.PropertyName] = NewValue
-			LastValue = NewValue
-		end
-
+		UpdateFunction = CreateInstanceUpdater(object, stateInstance)
 		TrackInstanceBinding(object, BucketInstance)
 	elseif ObjectType == "SeamObject" then
-		-- Propogate state value to a Seam state
-
-		local LastValue = nil
-
-		UpdateFunction = function()
-			local NewValue = stateInstance.Value
-
-			if typeof(NewValue) == "function" then
-				local Source = stateInstance.Source
-
-				NewValue = if Source ~= nil then NewValue(Source) else NewValue()
-			end
-
-			if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
-				return
-			end
-
-			object[stateInstance.PropertyName] = NewValue
-			LastValue = NewValue
-		end
+		UpdateFunction = CreateSeamObjectUpdater(object, stateInstance)
 	else
 		error(`Attempted to attach non-state to object:\n{CreateDeepTraceback()}`)
 	end
@@ -162,10 +178,61 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	local IsSuccess, ErrorMessage = pcall(UpdateFunction)
 
 	if not IsSuccess then
-		task.spawn(error, ErrorMessage, 0)
+		warn(ErrorMessage)
 	end
 
 	return BucketInstance
+end
+
+-- Shared by every state as its Bind method. The bucket is created on first use.
+function StateManager.Bind(state : any, object : any, propertyName : string)
+	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
+
+	if AttachedConnections ~= nil then
+		-- Cloned, so a callback that disconnects does not shift the list mid-loop
+		for _, connection in table.clone(AttachedConnections) do
+			if connection.Connected then
+				task.spawn(connection.Callback, object)
+			end
+		end
+	end
+
+	local BucketInstance = state.__SEAM_BUCKET
+
+	if BucketInstance == nil then
+		BucketInstance = Bucket.new()
+		state.__SEAM_BUCKET = BucketInstance
+	end
+
+	BucketInstance:Add(StateManager.AttachStateToObject(object, {
+		Value = state.Get,
+		Source = state,
+		PropertyName = propertyName,
+	}))
+
+	return state
+end
+
+-- Shared by every state as its OnAttached method. Runs the callback each time Bind attaches the state to an object.
+function StateManager.OnAttached(state : any, callback : (attachedInstance : Instance) -> ())
+	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
+
+	-- Created on first use, so a state nobody watches does not carry a list.
+	if AttachedConnections == nil then
+		AttachedConnections = {}
+		state.__SEAM_ATTACHED_CONNECTIONS = AttachedConnections
+	end
+
+	local Connection : AttachedConnection = {
+		Connected = true,
+		Callback = callback,
+		Connections = AttachedConnections,
+		Disconnect = DisconnectAttached,
+	}
+
+	table.insert(AttachedConnections, Connection)
+
+	return Connection
 end
 
 return StateManager

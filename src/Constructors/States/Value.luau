@@ -2,16 +2,7 @@
 local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
-local Bucket = require(Modules.Bucket)
-local Signal = require(Modules.Signal)
 local IsValueChanged = require(Modules.IsValueChanged)
-local Symbol = require(Modules.Symbol)
-
--- Constants
-const VALUE_SYMBOL = Symbol.new("Value")
-
--- Variables
-const ValueMethods = {}
 
 local function CloneTableToPath(root : any, path : {any}?)
 	if typeof(root) ~= "table" then
@@ -76,29 +67,34 @@ local function CloneTableToParentPath(root : any, path : {any})
 	return NewRoot, OldCursor, NewCursor, path[#path]
 end
 
-local function EnsureBucket(self)
-	local BucketInstance = self.__SEAM_BUCKET
-
-	if BucketInstance == nil then
-		BucketInstance = Bucket.new()
-		rawset(self, "__SEAM_BUCKET", BucketInstance)
-	end
-
-	return BucketInstance
+local function Get(self)
+	return self.__SEAM_VALUE
 end
 
-local function EnsureAttached(self)
-	local AttachedSignal = self.__SEAM_ATTACHED
-
-	if AttachedSignal == nil then
-		AttachedSignal = Signal.new()
-		rawset(self, "__SEAM_ATTACHED", AttachedSignal)
+local function Set(self, newValue : any)
+	if self.__SEAM_LOCKED then
+		error("Attempt to modify value when locked.")
 	end
 
-	return AttachedSignal
+	local ValueType = self.__SEAM_TYPE
+
+	if ValueType ~= nil then
+		if newValue ~= nil and typeof(newValue) ~= ValueType then
+			error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
+		end
+	elseif newValue ~= nil then
+		self.__SEAM_TYPE = typeof(newValue)
+	end
+
+	if not IsValueChanged(self.__SEAM_VALUE, newValue) then
+		return
+	end
+
+	self.__SEAM_VALUE = newValue
+	Graph.Notify(self)
 end
 
-function ValueMethods:Destroy()
+local function Destroy(self)
 	local BucketInstance = self.__SEAM_BUCKET
 
 	if BucketInstance ~= nil then
@@ -106,14 +102,19 @@ function ValueMethods:Destroy()
 	end
 end
 
-function ValueMethods:TableInsert(insertedValue : any, path : {any}?)
+local function Lock(self)
+	self.__SEAM_LOCKED = true
+	Destroy(self)
+end
+
+local function TableInsert(self, insertedValue : any, path : {any}?)
 	local NewRoot, TargetTable = CloneTableToPath(self.__SEAM_VALUE, path)
 
 	table.insert(TargetTable, insertedValue)
-	self.Value = NewRoot
+	self:Set(NewRoot)
 end
 
-function ValueMethods:TableRemove(removedValueIndex : number, path : {any}?)
+local function TableRemove(self, removedValueIndex : number, path : {any}?)
 	if typeof(removedValueIndex) ~= "number" then
 		error("RemovedValueIndex must be a number")
 	end
@@ -121,10 +122,10 @@ function ValueMethods:TableRemove(removedValueIndex : number, path : {any}?)
 	local NewRoot, TargetTable = CloneTableToPath(self.__SEAM_VALUE, path)
 
 	table.remove(TargetTable, removedValueIndex)
-	self.Value = NewRoot
+	self:Set(NewRoot)
 end
 
-function ValueMethods:TableSet(newTargetValue : any, path : {any}?)
+local function TableSet(self, newTargetValue : any, path : {any}?)
 	local SafePath = if path ~= nil then path else {}
 
 	if typeof(SafePath) ~= "table" then
@@ -132,91 +133,14 @@ function ValueMethods:TableSet(newTargetValue : any, path : {any}?)
 	end
 
 	if #SafePath == 0 then
-		self.Value = newTargetValue
+		self:Set(newTargetValue)
 		return
 	end
 
 	local NewRoot, _, NewParent, LastKey = CloneTableToParentPath(self.__SEAM_VALUE, SafePath)
 	NewParent[LastKey] = newTargetValue
-	self.Value = NewRoot
+	self:Set(NewRoot)
 end
-
-const ValueMetatable = {
-	__index = function(self, index)
-		if index == "Value" then
-			return self.__SEAM_VALUE
-		elseif index == "AttachedToInstance" then
-			return EnsureAttached(self)
-		end
-
-		return ValueMethods[index]
-	end,
-
-	__newindex = function(self, index, newValue)
-		if index == "Value" then
-			if self.__SEAM_LOCKED then
-				error("Attempt to modify value when locked.")
-			end
-
-			local ValueType = self.__SEAM_TYPE
-
-			if ValueType ~= nil then
-				if newValue ~= nil and typeof(newValue) ~= ValueType then
-					error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
-				end
-			elseif newValue ~= nil then
-				rawset(self, "__SEAM_TYPE", typeof(newValue))
-			end
-
-			if not IsValueChanged(self.__SEAM_VALUE, newValue) then
-				return
-			end
-
-			rawset(self, "__SEAM_VALUE", newValue)
-			Graph.Notify(self)
-			return
-		elseif index == "__LOCKED" then
-			if newValue == true then
-				self.__SEAM_LOCKED = true
-				self:Destroy()
-				return
-			end
-
-			error("Can not unlock values.")
-		else
-			error("Ran into an unexpected error")
-		end
-	end,
-
-	__call = function(self, object, index)
-		if not object then
-			return
-		end
-
-		if not index then
-			return
-		end
-
-		-- The binding writes the current value as it attaches, so there is no separate first write here.
-		EnsureBucket(self):Add(StateManager.AttachStateToObject(object, {
-			Value = function()
-				local StoredValue = self.__SEAM_VALUE
-
-				if typeof(StoredValue) == "table" and StoredValue ~= nil then
-					return table.clone(StoredValue)
-				end
-
-				return StoredValue
-			end,
-
-			Source = self,
-
-			PropertyName = index,
-		}))
-
-		EnsureAttached(self):Fire(object)
-	end,
-}
 
 return function(thisValue : any)
 	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
@@ -226,17 +150,20 @@ return function(thisValue : any)
 		thisValue = table.clone(thisValue)
 	end
 
-	local ActiveValue = setmetatable({
+	return {
 		__SEAM_STATE = true,
 		__SEAM_LOCKED = false,
-		__SEAM_OBJECT = VALUE_SYMBOL,
-	}, ValueMetatable)
-
-	rawset(ActiveValue, "__SEAM_VALUE", thisValue)
-
-	if ValueType ~= nil then
-		rawset(ActiveValue, "__SEAM_TYPE", ValueType)
-	end
-
-	return ActiveValue
+		__SEAM_OBJECT = "Value",
+		__SEAM_VALUE = thisValue,
+		__SEAM_TYPE = ValueType,
+		Get = Get,
+		Set = Set,
+		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
+		Destroy = Destroy,
+		Lock = Lock,
+		TableInsert = TableInsert,
+		TableRemove = TableRemove,
+		TableSet = TableSet,
+	}
 end

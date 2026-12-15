@@ -1,24 +1,23 @@
 -- Imports
-const InstanceTypeMap = require(script.Parent.InstanceTypeMap)
+local InstanceTypeMap = require(script.Parent.InstanceTypeMap)
 
 -- Primitives
+export type Connection = {
+	Connected : boolean,
+	Disconnect : (self : Connection) -> (),
+}
+
 export type BaseState<T> = {
-	Value : T,
+	Get : (self : BaseState<T>) -> T,
+	Bind : (self : BaseState<T>, object : Instance, propertyName : string) -> BaseState<T>,
+	OnAttached : (self : BaseState<T>, callback : (attachedInstance : Instance) -> ()) -> Connection,
+	Destroy : (self : BaseState<T>) -> (),
 }
 
 export type Child = Instance | BaseState<any> | {[unknown] : Child}
-export type ConstructorDecompiled = {__CALLBACK : (...any) -> any} & {[string] : any}
-export type ConstructorCompiled = ((...any) -> any) | typeof(setmetatable({}, {__call = function() end}))
-export type ObjectDecompiled = {
-	__CALLBACK : ((...any) -> any)?,
-	__INDEX : ((self : any, index : string) -> any)?,
-	__NEWINDEX : ((self : any, index : string, value : any) -> ())?,
-} & {[string] : any}
-export type ObjectCompiled = typeof(setmetatable({}, {__call = function() end})) & {[string] : any}
 
--- Aliases to allow usage in UDTF
+-- Alias to allow usage in UDTF
 type IndexOf<T, U> = index<T, U>
-type KeyOf<T> = keyof<T>
 
 type Classes = InstanceTypeMap.Classes
 type ClassNames = string | InstanceTypeMap.ClassNames
@@ -27,7 +26,7 @@ type InstanceAlias = Instance
 type AncestorClasses = InstanceTypeMap.AncestorClasses
 
 -- The properties New accepts for each class, precomputed by generate-instance-map (see InstanceTypeMap.luau's
--- header). Each property's type is wrapped as `T | {Value: any} | (...any) -> (...any)`.
+-- header). Each property's type is wrapped as `T | {Get: (any) -> any} | (...any) -> (...any)`.
 -- Don't reference this from a type function: it'd be serialized on every call, which is slow.
 type Properties = InstanceTypeMap.Properties
 
@@ -116,16 +115,6 @@ type NewProperties<T> = IndexOf<Properties, GetNewPropertiesKey<T>>
 
 export type NewConstructor = <T>(class : T & (InhibitClassNames<T> | "" | Instance), properties : NewProperties<T>) -> (ResolveNewClass<T>)
 
-export type SequenceKeyframe = {number | () -> nil}
-export type EventSequenceInstance = {
-	Play : (EventSequenceInstance) -> nil,
-	Stop : (EventSequenceInstance) -> nil,
-	Pause : (EventSequenceInstance) -> nil,
-	Resume : (EventSequenceInstance) -> nil,
-	Looped : boolean,
-	LoopDelayTime : number,
-}
-
 export type StyleRule = {
 	Selector : string,
 	Properties : {[any] : any},
@@ -143,6 +132,7 @@ export type StyleSheetGroup = typeof(setmetatable({}, {__call = function() end})
 
 -- States
 export type ValueInstance<T> = {
+	Set : (self : ValueInstance<T>, newValue : T) -> (),
 	TableInsert : (self : ValueInstance<T>, insertedValue : any, path : {any}?) -> (),
 	TableRemove : (self : ValueInstance<T>, removedValueIndex : number, path : {any}?) -> (),
 	TableSet : (self : ValueInstance<T>, newTargetValue : any, path : {any}?) -> (),
@@ -152,16 +142,24 @@ export type ComputedInstance<T> = {} & BaseState<T>
 
 export type ResourceStatus = "Idle" | "Loading" | "Ready" | "Error"
 export type ResourceInstance<T> = {
-	Status : ResourceStatus,
-	Error : any,
+	Set : (self : ResourceInstance<T>, newValue : T) -> (),
+	GetStatus : (self : ResourceInstance<T>) -> ResourceStatus,
+	SetStatus : (self : ResourceInstance<T>, newStatus : ResourceStatus) -> (),
+	GetError : (self : ResourceInstance<T>) -> any,
+	SetError : (self : ResourceInstance<T>, newError : any) -> (),
 	Refresh : (self : ResourceInstance<T>) -> (),
 } & BaseState<T>
 
 export type BezierInstance<T> = {
-	Origin : any,
-	Midpoint : any,
-	Target : any,
-	Alpha : any,
+	Set : (self : BezierInstance<T>, newValue : any) -> (),
+	GetOrigin : (self : BezierInstance<T>) -> any,
+	SetOrigin : (self : BezierInstance<T>, newOrigin : any) -> (),
+	GetMidpoint : (self : BezierInstance<T>) -> any,
+	SetMidpoint : (self : BezierInstance<T>, newMidpoint : any) -> (),
+	GetTarget : (self : BezierInstance<T>) -> any,
+	SetTarget : (self : BezierInstance<T>, newTarget : any) -> (),
+	GetAlpha : (self : BezierInstance<T>) -> any,
+	SetAlpha : (self : BezierInstance<T>, newAlpha : any) -> (),
 } & BaseState<T>
 
 export type RenderedInstance<T> = {} & BaseState<T>
@@ -169,12 +167,21 @@ export type RenderedInstance<T> = {} & BaseState<T>
 export type ForPairsInstance<T> = {} & BaseState<T>
 
 export type SpringInstance<T> = {
-	Velocity : T,
-	Target : T,
+	Set : (self : SpringInstance<T>, newValue : T) -> (),
+	SetTarget : (self : SpringInstance<T>, newTarget : T) -> (),
+	GetVelocity : (self : SpringInstance<T>) -> T,
+	SetVelocity : (self : SpringInstance<T>, newVelocity : T) -> (),
+	GetSpeed : (self : SpringInstance<T>) -> any,
+	SetSpeed : (self : SpringInstance<T>, newSpeed : any) -> (),
+	GetDampening : (self : SpringInstance<T>) -> any,
+	SetDampening : (self : SpringInstance<T>, newDampening : any) -> (),
 } & BaseState<T>
 
 export type TweenInstance<T> = {
-	Target : T,
+	Set : (self : TweenInstance<T>, newValue : T) -> (),
+	SetTarget : (self : TweenInstance<T>, newTarget : T) -> (),
+	GetTweenInfo : (self : TweenInstance<T>) -> any,
+	SetTweenInfo : (self : TweenInstance<T>, newTweenInfo : any) -> (),
 } & BaseState<T>
 
 -- Memory
@@ -191,7 +198,6 @@ export type ScopeInstance = {
 	OnChanged : (self : ScopeInstance, object : any, callback : (propertyChanged : string, newValue : any) -> nil) -> RBXScriptConnection,
 	OnAttributeChanged : (self : ScopeInstance, attributeName : string) -> (...any) -> RBXScriptConnection,
 	OnEvent : (self : ScopeInstance, eventName : string) -> (...any) -> RBXScriptConnection,
-	OnAttached : (self : ScopeInstance, object : any, callback : (attachedInstance : Instance) -> nil) -> RBXScriptConnection,
 
 	InnerScope : (self : ScopeInstance, scopedObjects : {[string] : any}?) -> ScopeInstance,
 	AddObject : <T>(self : ScopeInstance, object : T) -> (T),

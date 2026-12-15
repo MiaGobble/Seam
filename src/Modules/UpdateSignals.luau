@@ -7,7 +7,7 @@ type UpdateSignals = {
 }
 
 -- Services
-local RunService = game:GetService("RunService")
+const RunService = game:GetService("RunService")
 
 if RunService:IsClient() then
 	UpdateSignals.OnFrameUpdate = RunService.RenderStepped

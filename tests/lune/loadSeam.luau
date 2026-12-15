@@ -147,15 +147,6 @@ local function buildTree(directory: string, name: string, parent: ModuleNode?): 
 	return node
 end
 
-local function snapshot(values)
-	local copy = {}
-	for index, value in values do
-		copy[index] = value
-	end
-
-	return copy
-end
-
 local function loadPackage(srcDirectory: string)
 	local virtualClock = {
 		now = 0,
@@ -316,9 +307,9 @@ local function loadPackage(srcDirectory: string)
 		return result
 	end
 
-	local function requirePath(pathSegments: { string }): any
+	local function requirePath(...: string): any
 		local node = root
-		for _, segment in pathSegments do
+		for _, segment in { ... } do
 			node = node.children[segment]
 			if not node then
 				error(`Unknown module path segment '{segment}'`)
@@ -330,22 +321,22 @@ local function loadPackage(srcDirectory: string)
 	return {
 		Seam = requireModule(root),
 		requirePath = requirePath,
+		datatypes = DATATYPE_GLOBALS,
 		step = function(deltaTime: number?)
 			heartbeat:Fire(if deltaTime == nil then 0 else deltaTime)
 		end,
 		advance = function(seconds: number)
 			virtualClock.now += seconds
 		end,
-		task = task,
 		changeProperty = instancePolyfill.changeProperty,
 		setAttribute = instancePolyfill.setAttribute,
 		destroyInstance = instancePolyfill.destroyInstance,
 		fireEvent = instancePolyfill.fireEvent,
 		takePrints = function()
-			return snapshot(output.prints)
+			return table.clone(output.prints)
 		end,
 		takeWarns = function()
-			return snapshot(output.warns)
+			return table.clone(output.warns)
 		end,
 		clearOutput = function()
 			table.clear(output.prints)

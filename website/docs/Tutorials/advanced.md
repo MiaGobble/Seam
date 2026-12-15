@@ -81,16 +81,15 @@ Seam.Inspect(Profile, "Profile Resource")
 `Inspect` is a debugging aid here. It prints the state's changes for you, which is useful while you are checking that the request succeeds, the decoded value looks right, and later updates still behave correctly.
 
 ## OnAttached
-`OnAttached` runs when a state is actually consumed by a reactive `New` usage. A plain read of the value does not count. That makes it good for lazy setup, telemetry, or one-time work that should only happen when something really uses the state.
+A state's `OnAttached` method runs when a state is actually consumed by a reactive `New` usage. A plain read of the value does not count. That makes it good for lazy setup, telemetry, or one-time work that should only happen when something really uses the state.
 
 ```lua
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
-local OnAttached = Seam.OnAttached
 local Highlight = Seam.Value(Color3.fromRGB(255, 120, 120))
 
 -- This callback runs only when Highlight is consumed by a reactive New call.
-OnAttached(Highlight, function(AttachedInstance)
+Highlight:OnAttached(function(AttachedInstance)
 	print("Highlight was attached to", AttachedInstance.Name)
 end)
 
@@ -121,20 +120,19 @@ end)
 
 Use the callable form when you want the shortest version. `Begin()` and `End()` are the manual form when you need to span a larger block.
 
-## LockValue
-`LockValue` is for a value that should stop being writable after setup. It disconnects the reactive backend and makes later writes error.
+## Locking a Value
+`Value:Lock()` is for a value that should stop being writable after setup. It disconnects the reactive backend and makes later writes error.
 
 ```lua
 local Seam = require(game:GetService("ReplicatedFirst").Seam)
 
-local LockValue = Seam.LockValue
 local LayoutMode = Seam.Value("Compact")
 
 -- Set the configuration once.
-LayoutMode.Value = "Compact"
+LayoutMode:Set("Compact")
 
 -- Freeze it after initialization.
-LockValue(LayoutMode)
+LayoutMode:Lock()
 ```
 
 This is useful for configuration values that should not drift after startup.
@@ -162,9 +160,9 @@ Use it while you are checking whether a state is changing too early, not changin
 The main pattern is separation of concerns:
 - `StyleSheet` handles reusable presentation
 - `Resource` handles async loading and lifecycle
-- `OnAttached` tells you when a state is actually consumed
+- `:OnAttached()` tells you when a state is actually consumed
 - `Batch` groups related state updates
-- `LockValue` freezes a finalized configuration value
+- `Value:Lock()` freezes a finalized configuration value
 - `Inspect` helps you watch what the state system is doing
 
 These features are usually more useful when they stay separate, and you combine them only where the behavior really needs it.

@@ -31,7 +31,6 @@ Scoped version of `New`. The scope is passed into components as their first argu
 #### `OnChanged(Object, Callback) -> RBXScriptConnection`
 #### `OnAttributeChanged(AttributeName) -> Binding`
 #### `OnEvent(EventName) -> Binding`
-#### `OnAttached(Object, Callback) -> RBXScriptConnection`
 
 Each of the above mirrors the global API. Return values are registered on the scope and destroyed with it.
 

@@ -24,10 +24,10 @@ The current value. Readable and writable. After the first non-nil write, the val
 #### `Changed`
 Fired when `.Value` changes. Listeners receive `"Value"` and the new value (through Seam's batching layer).
 
-#### `AttachedToInstance`
-Fired when this state is bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `TableSet(NewTargetValue : any, Path : {any}?)`
 Replaces a nested table entry by cloning the path to that entry, then assigning. An empty or omitted path replaces the entire `.Value`.
 
@@ -36,6 +36,9 @@ Inserts into a nested table after cloning the path.
 
 #### `TableRemove(Index : number, Path : {any}?)`
 Removes an array index from a nested table after cloning the path.
+
+#### `Lock()`
+Permanently freezes the value. Later `Set` calls error, reads still work. Also destroys the value's bindings. Locking is irreversible.
 
 #### `Destroy()`
 Cleans up the value and its bindings.
@@ -73,4 +76,4 @@ Inventory:TableRemove(2, {"Weapons"})
 
 When bound through `New`, table values are cloned onto the instance so consumers do not share the internal table reference.
 
-`LockValue(MyValue)` permanently freezes writes and destroys the reactive backend for that value.
+`MyValue:Lock()` permanently freezes writes and destroys the reactive backend for that value.

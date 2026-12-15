@@ -1,14 +1,20 @@
+--[[
+	CleanupQueue is a flat array of (object, cleanupCallback) pairs:
+	queue[1] is the first object, queue[2] its callback, queue[3] the
+	second object, and so on. Objects are cleaned in the order they were added.
+]]
+
 local Bucket = {}
 Bucket.__index = Bucket
 
 -- Types
 export type Bucket = typeof(setmetatable({} :: {
-	CleanupQueue : {[any] : (any) -> nil},
+	CleanupQueue : {any},
 	IsCleaning : boolean,
 }, Bucket))
 
 -- Constants
-local TABLE_CLEANUP_METHODS = {
+const TABLE_CLEANUP_METHODS = {
 	"Destroy",
 	"Disconnect",
 	"Cleanup",
@@ -25,9 +31,9 @@ local function DisconnectConnection(connection : RBXScriptConnection)
 end
 
 -- Shared callbacks, so adding an instance does not read its Destroy method through the engine.
-local ENGINE_CLEANUP_CALLBACKS = {
-	["Instance"] = DestroyInstance,
-	["RBXScriptConnection"] = DisconnectConnection,
+const ENGINE_CLEANUP_CALLBACKS = {
+	Instance = DestroyInstance,
+	RBXScriptConnection = DisconnectConnection,
 }
 
 local function GetMatchingCleanupCallback(object : any, cleanupMethodName : string?) : ((() -> (nil)) | ((any) -> (nil)))
@@ -50,7 +56,13 @@ local function GetMatchingCleanupCallback(object : any, cleanupMethodName : stri
 
 	if ThisType == "table" then
 		if cleanupMethodName then
-			return object[cleanupMethodName] :: (any) -> nil
+			local NamedCleanup = object[cleanupMethodName]
+
+			if typeof(NamedCleanup) ~= "function" then
+				error(`No cleanup method '{cleanupMethodName}' found for object: {object}`)
+			end
+
+			return NamedCleanup :: (any) -> nil
 		end
 
 		for _, genericCleanupName in TABLE_CLEANUP_METHODS do
@@ -68,7 +80,7 @@ local function GetMatchingCleanupCallback(object : any, cleanupMethodName : stri
 end
 
 local function AssertPromiseValidity(object : any)
-	if type(object) ~= "table"
+	if typeof(object) ~= "table"
 		or typeof(object.getStatus) ~= "function"
 		or typeof(object.finally) ~= "function"
 		or typeof(object.cancel) ~= "function"
@@ -91,7 +103,13 @@ function Bucket.Add(self : Bucket, object : any, cleanupMethodName : string?)
 		error("Cannot add an object to bucket during cleanup")
 	end
 
-	self.CleanupQueue[object] = GetMatchingCleanupCallback(object, cleanupMethodName)
+	-- Resolve first: it throws for objects with no cleanup, and a half-written pair would misalign the queue.
+	local CleanupCallback = GetMatchingCleanupCallback(object, cleanupMethodName)
+	local Queue = self.CleanupQueue
+	local PairIndex = #Queue + 1
+
+	Queue[PairIndex] = object
+	Queue[PairIndex + 1] = CleanupCallback
 
 	return object
 end
@@ -109,7 +127,7 @@ function Bucket.AddPromise(self : Bucket, object : any)
 				return
 			end
 
-			self.CleanupQueue[object] = nil
+			self:Remove(object)
 		end)
 
 		self:Add(object)
@@ -151,7 +169,21 @@ function Bucket.Remove(self : Bucket, object : any)
 		error("Can't remove object when cleaning")
 	end
 
-	self.CleanupQueue[object] = nil
+	local Queue = self.CleanupQueue
+
+	for index = 1, #Queue, 2 do
+		if Queue[index] == object then
+			-- Swap-remove: the last pair fills the gap.
+			local LastIndex = #Queue - 1
+
+			Queue[index] = Queue[LastIndex]
+			Queue[index + 1] = Queue[LastIndex + 1]
+			Queue[LastIndex + 1] = nil
+			Queue[LastIndex] = nil
+
+			return
+		end
+	end
 end
 
 function Bucket.GetWrappedDestroy(self : Bucket)
@@ -165,22 +197,29 @@ function Bucket.Destroy(self : Bucket)
 		return
 	end
 
+	local Queue = self.CleanupQueue
+
 	self.IsCleaning = true
 
-	for object : any, cleanupCallback : (any) -> nil in self.CleanupQueue do
-		-- Engine cleanups never yield, so they run in place instead of costing a thread each.
-		if cleanupCallback == DestroyInstance or cleanupCallback == DisconnectConnection then
-			local IsSuccess, ErrorMessage = pcall(cleanupCallback, object)
+	task.spawn(function()
+		for index = 1, #Queue, 2 do
+			local Object = Queue[index]
+			local CleanupCallback : (any) -> nil = Queue[index + 1]
 
-			if not IsSuccess then
-				task.spawn(error, ErrorMessage, 0)
+			-- Engine cleanups never yield, so they run in place instead of costing a thread each.
+			if CleanupCallback == DestroyInstance or CleanupCallback == DisconnectConnection then
+				local IsSuccess, ErrorMessage = pcall(CleanupCallback, Object)
+
+				if not IsSuccess then
+					warn(ErrorMessage)
+				end
+			else
+				CleanupCallback(Object)
 			end
-		else
-			task.spawn(cleanupCallback, object)
 		end
 
-		self.CleanupQueue[object] = nil
-	end
+		table.clear(Queue)
+	end)
 
 	table.clear(self :: any)
 end

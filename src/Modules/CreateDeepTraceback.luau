@@ -1,5 +1,5 @@
 -- Constants
-local DEPTH = 10
+const DEPTH = 10
 
 return function()
 	local Traceback = ""

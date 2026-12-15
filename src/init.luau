@@ -1,5 +1,7 @@
+local Seam = {}
+
 -- Services
-local RunService = game:GetService("RunService")
+const RunService = game:GetService("RunService")
 
 -- Imports
 local Constructors = script.Constructors
@@ -9,7 +11,6 @@ local Memory = Constructors.Memory
 local States = Constructors.States
 local Utilities = Constructors.Utilities
 local Modules = script.Modules
-
 local Types = require(Modules.Types)
 
 -- Types extended
@@ -18,20 +19,13 @@ export type Child = Types.Child
 export type ForPairs<T> = Types.ForPairsInstance<T>
 export type ForPairsInstance<T> = Types.ForPairsInstance<T>
 
--- Variables
-local Seam = {}
-
 local function Init()
-	if RunService:IsServer() then
-		return -- Don't wait for game.Loaded on server
+	if RunService:IsServer() or game:IsLoaded() then
+		return
 	end
 
-	if not game:IsLoaded() then
-		game.Loaded:Wait()
-
-		-- There is this weird bug where, when loaded from ReplicatedFirst, the framework loads *too* fast and animations don't work on the frontend.
-		-- This is a hacky workaround for this while I figure out a better solution.
-	end
+	-- Loaded from ReplicatedFirst, Seam can start too early and animations don't play on the client. Waiting for Loaded works around it.
+	game.Loaded:Wait()
 end
 
 Seam.New = require(Declarations.New)
@@ -58,9 +52,7 @@ Seam.Tags = require(Declarations.Tags)
 Seam.StyleSheet = require(Declarations.StyleSheet)
 Seam.SetValue = require(Utilities.SetValue)
 Seam.IsState = require(Utilities.IsState)
-Seam.LockValue = require(Utilities.LockValue)
 Seam.Inspect = require(Utilities.Inspect)
-Seam.OnAttached = require(Connections.OnAttached)
 Seam.Destroyed = require(Declarations.Destroyed)
 Seam.EventSequence = require(Declarations.EventSequence)
 Seam.ForPairs = require(States.ForPairs)

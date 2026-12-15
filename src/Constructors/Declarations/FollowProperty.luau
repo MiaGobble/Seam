@@ -4,10 +4,6 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, valueState : any) -> (() -> ())?,
 }
 
--- Imports
-local Modules = script.Parent.Parent.Parent.Modules
-local Symbol = require(Modules.Symbol)
-
 return function(propertyName : string) : EventBinding
 	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k"})
@@ -30,7 +26,7 @@ return function(propertyName : string) : EventBinding
 		ActiveConnections[object] = nil
 	end
 
-	EventBinding.__SEAM_INDEX = Symbol.new("FollowProperty")
+	EventBinding.__SEAM_INDEX = "FollowProperty"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	function EventBinding.Destroy(_ : EventBinding)
@@ -46,11 +42,11 @@ return function(propertyName : string) : EventBinding
 		local PropertyConnection = object:GetPropertyChangedSignal(propertyName):Connect(function()
 			local PropertyValue = object[propertyName]
 
-			if PropertyValue == valueState.Value then
+			if PropertyValue == valueState:Get() then
 				return
 			end
 
-			valueState.Value = PropertyValue
+			valueState:Set(PropertyValue)
 		end)
 
 		local DestroyingConnection = object.Destroying:Connect(function()

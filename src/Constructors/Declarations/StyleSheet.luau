@@ -17,28 +17,28 @@ type StyleSheetInstance = {
 }
 type StyleSheetGroup = {
 	__SEAM_STYLESHEET_GROUP : any,
+	StyleSheets : {[any] : StyleSheetInstance},
 	Apply : (self : StyleSheetGroup, instance : Instance, styleSheetKey : any) -> (),
 }
 
 -- Constants
-local API_MESSAGE_NAME = "SEAM_STYLESHEET"
-local API_MESSAGE_NAME_INSTANCE = "SEAM_STYLESHEET_INSTANCE"
+const API_MESSAGE_NAME = "SEAM_STYLESHEET"
+const API_MESSAGE_NAME_INSTANCE = "SEAM_STYLESHEET_INSTANCE"
 
 -- Services
-local CollectionService = game:GetService("CollectionService")
+const CollectionService = game:GetService("CollectionService")
 
 -- Imports
-local Modules = script.Parent.Parent.Parent.Modules
+local Constructors = script.Parent.Parent
+local Memory = Constructors.Memory
+local Modules = Constructors.Parent.Modules
+local Scope = require(Memory.Scope)
 local ConstructorMetadata = require(Modules.ConstructorMetadata)
-local Symbol = require(Modules.Symbol)
-local Scope = require(script.Parent.Parent.Memory.Scope)
 
 -- Variables
-local StyleSheetInstanceSymbol = Symbol.new("StyleSheetInstance")
-local StyleSheetGroupSymbol = Symbol.new("StyleSheetGroup")
-local ActiveStylesheets : {[Instance] : StyleSheetInstance} = {}
+local ActiveStyleSheets : {[Instance] : StyleSheetInstance} = {}
 
-StyleSheet.__SEAM_INDEX = Symbol.new("StyleSheet")
+StyleSheet.__SEAM_INDEX = "StyleSheet"
 StyleSheet.__SEAM_CAN_BE_SCOPED = false
 
 local function TrackResult(scope : ScopeLike, result : any)
@@ -48,9 +48,7 @@ local function TrackResult(scope : ScopeLike, result : any)
 
 	if typeof(result) == "Instance" then
 		scope:AddObject(function()
-			pcall(function()
-				result:Destroy()
-			end)
+			pcall(result.Destroy, result)
 		end)
 
 		return
@@ -109,11 +107,11 @@ local function ApplyProperties(instance : Instance, properties : Properties, sco
 			continue
 		end
 
-		local Success, ErrorMessage = pcall(function()
+		local IsSuccess, ErrorMessage = pcall(function()
 			(instance :: any)[propertyName] = value
 		end)
 
-		if not Success then
+		if not IsSuccess then
 			warn(`[{API_MESSAGE_NAME_INSTANCE}] Could not apply '{propertyName}' on {instance:GetFullName()}: {ErrorMessage}`)
 		end
 	end
@@ -151,13 +149,55 @@ local function IsStyleSheetInstance(value : any) : boolean
 	return typeof(value) == "table" and value.__SEAM_STYLESHEET_INSTANCE ~= nil
 end
 
+local function ApplyStyleSheetInstance(self : StyleSheetInstance, object : Instance)
+	self:Apply(object)
+end
+
+local function ApplyGroupedStyleSheet(group : StyleSheetGroup, instance : Instance, styleSheetKey : any)
+	local StyleSheetObject = group.StyleSheets[styleSheetKey]
+
+	if not StyleSheetObject then
+		warn(`[{API_MESSAGE_NAME}] No stylesheet found for key '{styleSheetKey}'`)
+		return
+	end
+
+	StyleSheetObject:Apply(instance)
+end
+
+local function ApplyStyleSheet(_, object : Instance, activeStyleSheet : StyleSheetInstance | StyleSheetGroup | any)
+	if IsStyleSheetInstance(activeStyleSheet) then
+		activeStyleSheet:Apply(object)
+		return
+	end
+
+	if typeof(activeStyleSheet) == "table" and activeStyleSheet.__SEAM_STYLESHEET_GROUP then
+		warn(`[{API_MESSAGE_NAME}] StyleSheet groups require an explicit key. Use [Seam.StyleSheet.group(...)] = key`)
+		return
+	end
+
+	if typeof(activeStyleSheet) == "table" and activeStyleSheet.__SEAM_STYLESHEET_INSTANCE == nil and #activeStyleSheet > 0 then
+		local InlineStyleSheet = StyleSheet.new()
+
+		for _, rule in activeStyleSheet do
+			if typeof(rule) == "table" and typeof(rule.Selector) == "string" and typeof(rule.Properties) == "table" then
+				InlineStyleSheet:Style(rule.Selector)(rule.Properties)
+			end
+		end
+
+		InlineStyleSheet:Apply(object)
+		return
+	end
+
+	warn(`[{API_MESSAGE_NAME}] [Seam.StyleSheet] expects Seam.StyleSheet.new() or a rule array`)
+end
+
 function StyleSheet.new() : StyleSheetInstance
 	local Rules : {StyleRule} = {}
 	local Logs : {[Instance] : Log} = {}
 	local Scopes : {[Instance] : ScopeLike} = {}
 	local StyleSheetObject = {}
 
-	StyleSheetObject.__SEAM_STYLESHEET_INSTANCE = StyleSheetInstanceSymbol
+	StyleSheetObject.__SEAM_STYLESHEET_INSTANCE = "StyleSheetInstance"
 
 	function StyleSheetObject.Style(_ : StyleSheetInstance, selector : string) : (Properties) -> ()
 		return function(properties : Properties)
@@ -169,12 +209,13 @@ function StyleSheet.new() : StyleSheetInstance
 	end
 
 	function StyleSheetObject.Apply(self : StyleSheetInstance, root : Instance)
-		local ActiveStyleSheet = ActiveStylesheets[root]
+		local ActiveStyleSheet = ActiveStyleSheets[root]
+
 		if ActiveStyleSheet then
 			ActiveStyleSheet:Unapply(root)
 		end
 
-		ActiveStylesheets[root] = self
+		ActiveStyleSheets[root] = self
 		Logs[root] = {}
 
 		local ApplyScope = Scope({})
@@ -203,6 +244,7 @@ function StyleSheet.new() : StyleSheetInstance
 
 	function StyleSheetObject.Unapply(_ : StyleSheetInstance, root : Instance)
 		local PropertyLog = Logs[root]
+
 		if not PropertyLog then
 			return
 		end
@@ -211,7 +253,7 @@ function StyleSheet.new() : StyleSheetInstance
 
 		Logs[root] = nil
 		Scopes[root] = nil
-		ActiveStylesheets[root] = nil
+		ActiveStyleSheets[root] = nil
 
 		for instanceObject, properties in PropertyLog do
 			for propertyName, value in properties do
@@ -234,61 +276,21 @@ function StyleSheet.new() : StyleSheetInstance
 		table.clear(Rules)
 	end
 
-	return (setmetatable(StyleSheetObject, {
-		__call = function(self : StyleSheetInstance, object : Instance)
-			self:Apply(object)
-		end,
-	}) :: any) :: StyleSheetInstance
+	return (setmetatable(StyleSheetObject, {__call = ApplyStyleSheetInstance}) :: any) :: StyleSheetInstance
 end
 
 function StyleSheet.group(stylesheets : {[any] : StyleSheetInstance}) : StyleSheetGroup
 	return (setmetatable({
-		__SEAM_INDEX = StyleSheetGroupSymbol,
-		__SEAM_STYLESHEET_GROUP = StyleSheetGroupSymbol,
-	}, {
-		__call = function(_, instance : Instance, styleSheetKey : any)
-			local StyleSheetObject = stylesheets[styleSheetKey]
-			if not StyleSheetObject then
-				warn(`[{API_MESSAGE_NAME}] No stylesheet found for key '{styleSheetKey}'`)
-				return
-			end
-
-			StyleSheetObject:Apply(instance)
-		end,
-	}) :: any) :: StyleSheetGroup
+		__SEAM_INDEX = "StyleSheetGroup",
+		__SEAM_STYLESHEET_GROUP = "StyleSheetGroup",
+		StyleSheets = stylesheets,
+	}, {__call = ApplyGroupedStyleSheet}) :: any) :: StyleSheetGroup
 end
 
 local StyleSheetCallable = setmetatable({
 	new = StyleSheet.new,
 	group = StyleSheet.group,
-}, {
-	__call = function(_, object : Instance, activeStyleSheet : StyleSheetInstance | StyleSheetGroup | any)
-		if IsStyleSheetInstance(activeStyleSheet) then
-			activeStyleSheet:Apply(object)
-			return
-		end
-
-		if typeof(activeStyleSheet) == "table" and activeStyleSheet.__SEAM_STYLESHEET_GROUP then
-			warn(`[{API_MESSAGE_NAME}] StyleSheet groups require an explicit key. Use [Seam.StyleSheet.group(...)] = key`)
-			return
-		end
-
-		if typeof(activeStyleSheet) == "table" and activeStyleSheet.__SEAM_STYLESHEET_INSTANCE == nil and #activeStyleSheet > 0 then
-			local InlineStyleSheet = StyleSheet.new()
-
-			for _, rule in pairs(activeStyleSheet) do
-				if typeof(rule) == "table" and typeof(rule.Selector) == "string" and typeof(rule.Properties) == "table" then
-					InlineStyleSheet:Style(rule.Selector)(rule.Properties)
-				end
-			end
-
-			InlineStyleSheet:Apply(object)
-			return
-		end
-
-		warn(`[{API_MESSAGE_NAME}] [Seam.StyleSheet] expects Seam.StyleSheet.new() or a rule array`)
-	end,
-})
+}, {__call = ApplyStyleSheet})
 
 StyleSheetCallable.__SEAM_INDEX = StyleSheet.__SEAM_INDEX
 StyleSheetCallable.__SEAM_CAN_BE_SCOPED = StyleSheet.__SEAM_CAN_BE_SCOPED

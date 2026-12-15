@@ -1,6 +1,6 @@
 --[[
 	This file was auto-generated using generate-instance-map:
-	generate-instance-map -r 0.746 -t '!NotCreatable,!NotReplicated,!Deprecated,!Service' -w 'T | {Value: any} | (...any) -> (...any)' -o src/Modules/InstanceTypeMap.luau
+	generate-instance-map -r 0.746 -t '!NotCreatable,!NotReplicated,!Deprecated,!Service' -w 'T | {Get: (any) -> any} | (...any) -> (...any)' -o src/Modules/InstanceTypeMap.luau
 	
 	Do not manually edit!
 ]]
@@ -681,7 +681,7 @@ export type AncestorClasses = {
 }
 
 -- Wraps the type of each property in 'Properties'
-export type Property<T> = T | {Value: any} | (...any) -> (...any)
+export type Property<T> = T | {Get: (any) -> any} | (...any) -> (...any)
 
 export type Properties = {
 	["Accessory"]: {

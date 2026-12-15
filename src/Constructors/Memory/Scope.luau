@@ -1,25 +1,18 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local Bucket = require(Modules.Bucket)
-local Symbol = require(Modules.Symbol)
 local ConstructorMetadata = require(Modules.ConstructorMetadata)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 
+-- Takes ownership of scopedObjects, so callers pass a table nobody else holds
 local function CreateScope(scopedObjects : {[string] : any})
-	-- Scopes have been a headache to get working, since I'm a dumdum
-
 	local IsDestroyed = false
 	local Wrappers : {[string] : (...any) -> ...any} = {}
+	local InheritMetatable = nil -- Shared by every inner scope, created on the first InnerScope call
 
-	if not scopedObjects then
-		scopedObjects = {}
-	end
+	local ScopeInstance = {}
 
-	scopedObjects = table.clone(scopedObjects)
-
-	local ScopeInstance = {
-		__SEAM_OBJECT = Symbol.new("Scope"),
-	}
+	ScopeInstance.__SEAM_OBJECT = "Scope"
 
 	function ScopeInstance.InnerScope(self : any, newScopedObjects : {[string] : any}?)
 		if IsDestroyed then
@@ -27,18 +20,14 @@ local function CreateScope(scopedObjects : {[string] : any})
 			return
 		end
 
-		local MergedScopedObjects = self.ScopedObjects
-
-		-- CreateScope clones what it receives, so only a caller-provided table needs merging here
-		if newScopedObjects ~= nil then
-			MergedScopedObjects = newScopedObjects
-
-			for index, object in self.ScopedObjects do
-				MergedScopedObjects[index] = object
-			end
+		if InheritMetatable == nil then
+			InheritMetatable = {__index = scopedObjects}
 		end
 
-		local NewScope = CreateScope(MergedScopedObjects)
+		-- The inner scope keeps only its own overrides. Anything else is looked up in this scope's objects.
+		local InnerScopedObjects = if newScopedObjects ~= nil then table.clone(newScopedObjects) else {}
+		local NewScope = CreateScope(setmetatable(InnerScopedObjects, InheritMetatable))
+
 		NewScope.ParentScope = self
 		self.Bucket:Add(NewScope) -- Add the new sub-scope to the parent bucket
 
@@ -69,10 +58,15 @@ local function CreateScope(scopedObjects : {[string] : any})
 			return
 		end
 
-		for object in self.Bucket.CleanupQueue do
-			if typeof(object) == "table" and object.__SEAM_OBJECT and tostring(object.__SEAM_OBJECT) == "Scope" then
-				object:Destroy()
-				self.Bucket:Remove(object)
+		local Queue = self.Bucket.CleanupQueue
+
+		-- Backwards, because Remove swaps the last pair into the removed slot.
+		for index = #Queue - 1, 1, -2 do
+			local Object = Queue[index]
+
+			if typeof(Object) == "table" and Object.__SEAM_OBJECT == "Scope" then
+				Object:Destroy()
+				self.Bucket:Remove(Object)
 			end
 		end
 	end
@@ -101,8 +95,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 		end
 	end
 
-	setmetatable(ScopeInstance, {
-		__index = function(self : any, key : string)
+	local function IndexScope(self : any, key : string)
 		if IsDestroyed then
 			warn(`Attempted to index a scope with {key} but scope is already destroyed: {CreateDeepTraceback()}`)
 			return
@@ -128,6 +121,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 		end
 
 		local CanBeScoped = ConstructorMetadata.GetCanBeScoped(Object)
+
 		if typeof(Object) == "function" then
 			if CanBeScoped ~= nil and CanBeScoped ~= true then
 				error("Object is not a valid scopable Seam object")
@@ -136,59 +130,45 @@ local function CreateScope(scopedObjects : {[string] : any})
 			error("Object is not a valid scopable Seam object")
 		end
 
+		-- Calls the object and adds whatever it returns to the scope's bucket
 		local function Wrapper(_, ...)
 			if not self.Bucket then -- If the bucket instance doesn't exist, the scope is likely destroyed
 				warn(`Attempted to use something in scope ({key}) but scope is already destroyed: {CreateDeepTraceback()}`)
 				return
 			end
 
-			-- Seam things are called as functions, so this is a wrapper
-			-- function that puts any created instances into the bucket
-			local Tuple = nil
+			local Tuple
 
-			if typeof(Object) == "function" then
-				if key == "New" then
-					local Args = {...}
-					table.insert(Args, self)
-					Tuple = {Object(unpack(Args))}
-				elseif CanBeScoped ~= nil then
-					-- Seam constructors are plain functions.
-					Tuple = {Object(...)}
-				else
-					-- If it's a non-Seam function, let's pass the scope as the first parameter,
-					-- then pass in everything else
-					Tuple = {Object(self, ...)}
-				end
-			elseif key == "New" then
-				-- For New specifically, we want to actually put scope at the end. In the
-				-- future, if seam requires scopes, this will change
-				local Args = {...}
-				table.insert(Args, self)
-				Tuple = {Object(unpack(Args))}
+			if key == "New" then
+				-- New takes the scope as its last argument
+				local Arguments = {...}
+
+				table.insert(Arguments, self)
+				Tuple = {Object(table.unpack(Arguments))}
+			elseif typeof(Object) == "function" and CanBeScoped == nil then
+				-- A non-Seam function takes the scope as its first argument
+				Tuple = {Object(self, ...)}
 			else
-				-- Right now, scope is not passed in to most seam objects
 				Tuple = {Object(...)}
 			end
 
-			-- If nothing returns, don't bother running the rest of the code
 			if #Tuple == 0 then
 				return
 			end
 
-			-- But yeah, let's add created things to the bucket
 			for _, thisValue in Tuple do
 				self.Bucket:Add(thisValue)
 			end
 
-			-- Unpack the tuple and return it ALLLLLLLL
-			return unpack(Tuple)
+			return table.unpack(Tuple)
 		end
 
 		Wrappers[key] = Wrapper
 
 		return Wrapper
-		end,
-	})
+	end
+
+	setmetatable(ScopeInstance, {__index = IndexScope})
 
 	ScopeInstance.ScopedObjects = scopedObjects
 	ScopeInstance.Bucket = Bucket.new()
@@ -197,4 +177,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 	return ScopeInstance
 end
 
-return CreateScope
+return function(scopedObjects : {[string] : any}?)
+	-- Cloned so later changes to the caller's table do not reach the scope
+	return CreateScope(if scopedObjects ~= nil then table.clone(scopedObjects) else {})
+end

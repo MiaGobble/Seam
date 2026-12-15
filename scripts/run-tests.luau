@@ -3,58 +3,66 @@
 
     Usage:
         lune run scripts/run-tests.luau
+
+    Each spec file is one suite named after the file. Specs run with the
+    globals below, plus the Roblox datatypes Seam itself sees.
 ]]
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+local task = require("@lune/task")
 
 local JestGlobals = require("../tests/lune/JestGlobals")
 local loadPackage = require("../tests/lune/loadSeam")
 
-local describe = JestGlobals.describe
-local it = JestGlobals.it
-local expect = JestGlobals.expect
-
 local root = process.cwd
 local package = loadPackage(`{root}/src`)
+
+local specGlobals = {
+	describe = JestGlobals.describe,
+	expect = JestGlobals.expect,
+	it = function(name, callback)
+		JestGlobals.it(name, function()
+			package.clearOutput()
+			callback()
+		end)
+	end,
+	Seam = package.Seam,
+	requirePath = package.requirePath,
+	Instance = roblox.Instance,
+	task = task,
+	step = package.step,
+	advance = package.advance,
+	changeProperty = package.changeProperty,
+	setAttribute = package.setAttribute,
+	destroyInstance = package.destroyInstance,
+	fireEvent = package.fireEvent,
+	takePrints = package.takePrints,
+	takeWarns = package.takeWarns,
+}
+
+for name, value in package.datatypes do
+	specGlobals[name] = value
+end
+
+local specEnvironment = setmetatable(specGlobals, { __index = getfenv() })
 
 local function loadSpecs(directory: string)
 	for _, entry in fs.readDir(directory) do
 		local fullPath = `{directory}/{entry}`
+
 		if fs.isDir(fullPath) then
 			loadSpecs(fullPath)
-		elseif string.sub(entry, -10) == ".spec.luau" then
-			local chunk = luau.load(fs.readFile(fullPath), {
-				debugName = fullPath,
-			})
-			local exported = chunk()
-			if typeof(exported) == "function" then
-				exported({
-					describe = describe,
-					it = function(name, callback)
-						it(name, function()
-							package.clearOutput()
-							callback()
-						end)
-					end,
-					expect = expect,
-					Seam = package.Seam,
-					requirePath = package.requirePath,
-					Instance = roblox.Instance,
-					roblox = roblox,
-					step = package.step,
-					advance = package.advance,
-					task = package.task,
-					changeProperty = package.changeProperty,
-					setAttribute = package.setAttribute,
-					destroyInstance = package.destroyInstance,
-					fireEvent = package.fireEvent,
-					takePrints = package.takePrints,
-					takeWarns = package.takeWarns,
+		elseif entry:sub(-10) == ".spec.luau" then
+			JestGlobals.describe(
+				entry:sub(1, -11),
+				luau.load(fs.readFile(fullPath), {
+					debugName = fullPath,
+					environment = specEnvironment,
 				})
-			end
+			)
 		end
 	end
 end

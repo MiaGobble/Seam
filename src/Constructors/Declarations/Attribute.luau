@@ -7,7 +7,6 @@ type EventBinding = {
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local Graph = require(Modules.Graph)
-local Symbol = require(Modules.Symbol)
 
 return function(attributeName : string) : EventBinding
 	local EventBinding = {} :: EventBinding
@@ -31,22 +30,23 @@ return function(attributeName : string) : EventBinding
 		ActiveConnections[object] = nil
 	end
 
-	EventBinding.__SEAM_INDEX = Symbol.new("Attribute")
+	EventBinding.__SEAM_INDEX = "Attribute"
 	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
-	EventBinding.Destroy = function(self : any)
+	function EventBinding.Destroy(_ : EventBinding)
 		for object in ActiveConnections do
 			CleanupObjectConnection(object)
 		end
 	end
 
-	EventBinding.Bind = function(self : any, object : Instance, attributeValue : any)
+	function EventBinding.Bind(_ : EventBinding, object : Instance, attributeValue : any)
 		local PreviousValue = object:GetAttribute(attributeName)
+
 		CleanupObjectConnection(object)
 
 		if typeof(attributeValue) == "table" and attributeValue.__SEAM_STATE == true then
 			local StateConnection = Graph.Listen(attributeValue, function()
-				object:SetAttribute(attributeName, attributeValue.Value)
+				object:SetAttribute(attributeName, attributeValue:Get())
 			end)
 
 			local DestroyingConnection = object.Destroying:Connect(function()
@@ -58,7 +58,7 @@ return function(attributeName : string) : EventBinding
 				DestroyingConnection = DestroyingConnection,
 			}
 
-			object:SetAttribute(attributeName, attributeValue.Value)
+			object:SetAttribute(attributeName, attributeValue:Get())
 
 			return function()
 				CleanupObjectConnection(object)

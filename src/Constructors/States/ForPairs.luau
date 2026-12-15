@@ -10,7 +10,7 @@ return function(trackedValue : any, callback : (use : (any) -> any, index : any,
 	-- ForPairs is literally just Computed behind the scenes, with the exception that it checks for key differences
 	local ActiveComputation = Computed(function(use)
 		local ThisTable = use(trackedValue)
-		local ThisOuput = {}
+		local ThisOutput = {}
 
 		if typeof(ThisTable) ~= "table" then
 			error(`ForPairs needs a table value to work\n{CreateDeepTraceback()}`)
@@ -19,7 +19,7 @@ return function(trackedValue : any, callback : (use : (any) -> any, index : any,
 		for index, newValue in ThisTable do
 			if LastValues[index] ~= newValue then
 				LastValues[index] = newValue
-				ThisOuput[index] = callback(use, index, newValue)
+				ThisOutput[index] = callback(use, index, newValue)
 			end
 		end
 
@@ -28,16 +28,16 @@ return function(trackedValue : any, callback : (use : (any) -> any, index : any,
 				LastValues[index] = ThisTable[index]
 
 				if ThisTable[index] then
-					ThisOuput[index] = callback(use, index, ThisTable[index])
+					ThisOutput[index] = callback(use, index, ThisTable[index])
 				end
-			elseif not ThisOuput[index] then
-				ThisOuput[index] = OutputtedValues[index]
+			elseif not ThisOutput[index] then
+				ThisOutput[index] = OutputtedValues[index]
 			end
 		end
 
-		OutputtedValues = ThisOuput
+		OutputtedValues = ThisOutput
 
-		return ThisOuput
+		return ThisOutput
 	end)
 
 	return ActiveComputation

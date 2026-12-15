@@ -1,5 +1,6 @@
 local ConstructorMetadata = {}
 
+-- Types
 type ConstructorType = "index" | "object"
 
 type Metadata = {
@@ -7,47 +8,45 @@ type Metadata = {
 	Type : ConstructorType?,
 }
 
-local METADATA_BY_KEY : {[string] : Metadata} = {
-	Children = { CanBeScoped = false, Type = "index" },
-	Lifetime = { CanBeScoped = false, Type = "index" },
-	Destroyed = { CanBeScoped = false, Type = "index" },
-	Tags = { CanBeScoped = false, Type = "index" },
-	OnAttached = { CanBeScoped = true, Type = "index" },
-	OnChanged = { CanBeScoped = true, Type = "index" },
-	StyleSheet = { CanBeScoped = false, Type = "index" },
-	Value = { CanBeScoped = true, Type = "index" },
-	Computed = { CanBeScoped = true, Type = "index" },
-	Effect = { CanBeScoped = true, Type = "index" },
-	Rendered = { CanBeScoped = true, Type = "index" },
-	ForPairs = { CanBeScoped = true, Type = "index" },
-	Resource = { CanBeScoped = true, Type = "object" },
-	Bezier = { CanBeScoped = true, Type = "object" },
-	Spring = { CanBeScoped = true, Type = "object" },
-	Tween = { CanBeScoped = true, Type = "object" },
-	EventSequence = { CanBeScoped = true, Type = "object" },
-	OnEvent = { CanBeScoped = true, Type = nil },
-	OnAttributeChanged = { CanBeScoped = true, Type = nil },
-	Attribute = { CanBeScoped = false, Type = nil },
-	FollowProperty = { CanBeScoped = false, Type = nil },
-	FollowAttribute = { CanBeScoped = false, Type = nil },
-	GetValue = { CanBeScoped = false, Type = nil },
-	SetValue = { CanBeScoped = false, Type = nil },
-	IsState = { CanBeScoped = false, Type = nil },
-	LockValue = { CanBeScoped = false, Type = nil },
-	Inspect = { CanBeScoped = true, Type = nil },
+-- Constants
+const METADATA_BY_KEY : {[string] : Metadata} = {
+	Children = {CanBeScoped = false, Type = "index"},
+	Lifetime = {CanBeScoped = false, Type = "index"},
+	Destroyed = {CanBeScoped = false, Type = "index"},
+	Tags = {CanBeScoped = false, Type = "index"},
+	OnChanged = {CanBeScoped = true, Type = "index"},
+	StyleSheet = {CanBeScoped = false, Type = "index"},
+	Value = {CanBeScoped = true, Type = "index"},
+	Computed = {CanBeScoped = true, Type = "index"},
+	Effect = {CanBeScoped = true, Type = "index"},
+	Rendered = {CanBeScoped = true, Type = "index"},
+	ForPairs = {CanBeScoped = true, Type = "index"},
+	Resource = {CanBeScoped = true, Type = "object"},
+	Bezier = {CanBeScoped = true, Type = "object"},
+	Spring = {CanBeScoped = true, Type = "object"},
+	Tween = {CanBeScoped = true, Type = "object"},
+	EventSequence = {CanBeScoped = true, Type = "object"},
+	OnEvent = {CanBeScoped = true, Type = nil},
+	OnAttributeChanged = {CanBeScoped = true, Type = nil},
+	Attribute = {CanBeScoped = false, Type = nil},
+	FollowProperty = {CanBeScoped = false, Type = nil},
+	FollowAttribute = {CanBeScoped = false, Type = nil},
+	GetValue = {CanBeScoped = false, Type = nil},
+	SetValue = {CanBeScoped = false, Type = nil},
+	IsState = {CanBeScoped = false, Type = nil},
+	Inspect = {CanBeScoped = true, Type = nil},
 }
 
-local TARGET_TO_METADATA : {[{[any] : any} | ((...any) -> ...any)] : Metadata} = setmetatable({}, {
-	__mode = "k",
-}) :: any
-
+-- Variables
+local TargetToMetadata : {[{[any] : any} | ((...any) -> ...any)] : Metadata} = setmetatable({}, {__mode = "k"}) :: any
 local IsRegistered = false
 
 local function RegisterAll(constructors : {[string] : any})
 	for key, metadata in METADATA_BY_KEY do
-		local target = constructors[key]
-		if target ~= nil then
-			TARGET_TO_METADATA[target] = metadata
+		local Target = constructors[key]
+
+		if Target ~= nil then
+			TargetToMetadata[Target] = metadata
 		end
 	end
 end
@@ -68,7 +67,6 @@ local function EnsureRegistered()
 		Lifetime = require(Declarations.Lifetime),
 		Destroyed = require(Declarations.Destroyed),
 		Tags = require(Declarations.Tags),
-		OnAttached = require(Connections.OnAttached),
 		OnChanged = require(Connections.OnChanged),
 		Value = require(States.Value),
 		Computed = require(States.Computed),
@@ -88,7 +86,6 @@ local function EnsureRegistered()
 		GetValue = require(Utilities.GetValue),
 		SetValue = require(Utilities.SetValue),
 		IsState = require(Utilities.IsState),
-		LockValue = require(Utilities.LockValue),
 		Inspect = require(Utilities.Inspect),
 	})
 
@@ -114,9 +111,10 @@ end
 function ConstructorMetadata.GetCanBeScoped(target : any) : boolean?
 	EnsureRegistered()
 
-	local metadata = TARGET_TO_METADATA[target]
-	if metadata then
-		return metadata.CanBeScoped
+	local TargetMetadata = TargetToMetadata[target]
+
+	if TargetMetadata then
+		return TargetMetadata.CanBeScoped
 	end
 
 	if typeof(target) == "table" and target.__SEAM_CAN_BE_SCOPED ~= nil then
@@ -129,9 +127,10 @@ end
 function ConstructorMetadata.GetType(target : any) : ConstructorType?
 	EnsureRegistered()
 
-	local metadata = TARGET_TO_METADATA[target]
-	if metadata then
-		return metadata.Type
+	local TargetMetadata = TargetToMetadata[target]
+
+	if TargetMetadata then
+		return TargetMetadata.Type
 	end
 
 	return GetLegacyType(target)
