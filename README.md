@@ -31,9 +31,11 @@ With Seam, you're also getting some cool stuff, including:
 ## Performance benchmarks
 Seam is incredibly performant, making it a competitive option for your UI and gameplay work.
 
-Here are some reactivity benchmarks to see where Seam lies compared to other major libraries:
+Below are some reactivity benchmarks compared to other libraries, including bleeding-edge ones. It also includes an old version of Seam (v1.1.0) to compare performance gains in Seam v2.0.
 
-TBD
+Seam sits just around the performance of bleeding-edge libraries, and crushes established giants.
+
+![](./img/chart.svg)
 
 ## SCDS Rating
 <img src="./img/fie-rating.png" alt="SCDS: FIE" width="88" height="84">
