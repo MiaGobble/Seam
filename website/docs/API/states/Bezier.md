@@ -21,27 +21,33 @@ Bezier(
 
 `Alpha` must resolve to a number (clamped to `0`–`1`). `Origin`, `Midpoint`, and `Target` must resolve to the same type.
 
-## Properties
-#### `Value : any`
-Current point on the curve. Read-only for the computed result. Assigning `.Value` sets `Origin`, `Midpoint`, and `Target` to the same input.
-
-#### `Alpha : any`
-Interpolation progress. Readable as the original input; assignable to rebind a constant or state.
-
-#### `Origin : any`
-Curve start. Readable as the original input; assignable to rebind.
-
-#### `Midpoint : any`
-Control point. Readable as the original input; assignable to rebind.
-
-#### `Target : any`
-Curve end. Readable as the original input; assignable to rebind.
-
 ## Events
 #### `Changed`
 Fired when the computed curve value changes.
 
 ## Methods
+#### `Get() -> any`
+Current point on the curve.
+
+#### `Set(NewValue : any)`
+Sets origin, midpoint, and target to the same input. This does not write the computed point.
+
+#### `GetAlpha() -> any`
+#### `SetAlpha(NewAlpha : any)`
+Interpolation progress. The getter returns the original input. The setter rebinds a constant or a state.
+
+#### `GetOrigin() -> any`
+#### `SetOrigin(NewOrigin : any)`
+Curve start. Same read and rebind rules as alpha.
+
+#### `GetMidpoint() -> any`
+#### `SetMidpoint(NewMidpoint : any)`
+Control point. Same read and rebind rules as alpha.
+
+#### `GetTarget() -> any`
+#### `SetTarget(NewTarget : any)`
+Curve end. Same read and rebind rules as alpha.
+
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
 Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
@@ -57,8 +63,8 @@ local Finish = Vector2.new(1, 0)
 
 local Curve = Bezier(Progress, Start, Control, Finish)
 
-Progress.Value = 0.5
-print(Curve.Value)
+Progress:Set(0.5)
+print(Curve:Get())
 ```
 
 Pass Seam states for any of the four inputs to keep the curve live. Multi-component types are evaluated per channel through Seam's value packer.

@@ -49,9 +49,9 @@ local MyPart = MainScope:New("Part", {
 
 while true do
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 6, 0)
+	PartPosition:Set(Vector3.new(0, 6, 0))
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 5, 0)
+	PartPosition:Set(Vector3.new(0, 5, 0))
 end
 ```
 

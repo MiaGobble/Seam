@@ -113,8 +113,8 @@ local NameText = Seam.Value("Loading")
 local RankText = Seam.Value("Please wait")
 
 Batch(function()
-	NameText.Value = "Astra"
-	RankText.Value = "Explorer"
+	NameText:Set("Astra")
+	RankText:Set("Explorer")
 end)
 ```
 
@@ -150,8 +150,8 @@ local Counter = Value(0)
 
 Inspect(Counter, "Counter")
 
-Counter.Value = 1
-Counter.Value = 2
+Counter:Set(1)
+Counter:Set(2)
 ```
 
 Use it while you are checking whether a state is changing too early, not changing at all, or resolving to the wrong value. When you are done debugging, remove the `Inspect` call and keep the state logic itself.

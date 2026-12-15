@@ -20,17 +20,17 @@ local TotalValue = Scope:Computed(function(Use)
 	return Total
 end)
 
-print(TotalValue.Value) -- 0
+print(TotalValue:Get()) -- 0
 
-Array.Value = {1, 2, 3}
+Array:Set({1, 2, 3})
 
-print(TotalValue.Value) -- 6
+print(TotalValue:Get()) -- 6
 
-Array.Value = {5, 5}
+Array:Set({5, 5})
 
-print(TotalValue.Value) -- 10
+print(TotalValue:Get()) -- 10
 
-Array.Value = {2.5, 3.5, 7, 11}
+Array:Set({2.5, 3.5, 7, 11})
 
-print(TotalValue.Value) -- 25
+print(TotalValue:Get()) -- 25
 ```

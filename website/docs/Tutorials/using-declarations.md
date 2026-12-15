@@ -139,9 +139,9 @@ local MyPart = New("Part", {
 -- In a normal circumstance this is bad to do, but hey, it's just for example's sake
 while true do
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 6, 0)
+	PartPosition:Set(Vector3.new(0, 6, 0))
 	task.wait(2)
-	PartPosition.Value = Vector3.new(0, 5, 0)
+	PartPosition:Set(Vector3.new(0, 5, 0))
 end
 ```
 

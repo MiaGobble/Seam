@@ -14,15 +14,14 @@ A reactive state that recomputes when dependencies used inside its callback chan
 Computed(Callback : (Use : (State | any) -> any) -> any) -> Computed
 ```
 
-## Properties
-#### `Value : any`
-The latest computed result. Read-only. The first read runs the callback if it has not run yet.
-
 ## Events
 #### `Changed`
 Fired when the computed result changes. Connecting to `Changed` also triggers the first computation if needed.
 
 ## Methods
+#### `Get() -> any`
+The latest computed result. Read-only. The first read runs the callback if it has not run yet.
+
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
 Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
@@ -41,10 +40,10 @@ local Position = Computed(function(Use)
 	return UDim2.fromScale(Use(XPosition), 0)
 end)
 
-print(Position.Value) -- UDim2.fromScale(0, 0)
+print(Position:Get()) -- UDim2.fromScale(0, 0)
 
-XPosition.Value = 0.5 -- Position recomputes
-print(Position.Value) -- UDim2.fromScale(0.5, 0)
+XPosition:Set(0.5) -- Position recomputes
+print(Position:Get()) -- UDim2.fromScale(0.5, 0)
 ```
 
 Bind it directly in `New`:
@@ -59,4 +58,4 @@ New(MyFrame, {
 
 Dependencies are tracked per recompute. If a branch stops calling `Use` on a state, that subscription is dropped.
 
-Only values wrapped in `Use` create reactivity. Reading `SomeState.Value` inside the callback does not subscribe.
+Only values wrapped in `Use` create reactivity. Calling `SomeState:Get()` inside the callback does not subscribe.

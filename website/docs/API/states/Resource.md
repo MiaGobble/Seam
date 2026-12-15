@@ -16,21 +16,25 @@ Resource(Callback : () -> T) -> Resource
 
 Starts loading immediately on construction.
 
-## Properties
-#### `Value : any`
-The loaded value. Writable; assigning sets `Status` to `"Ready"` and clears `Error`.
-
-#### `Status : "Idle" | "Loading" | "Ready" | "Error"`
-Current load status. Writable for manual overrides.
-
-#### `Error : any`
-Error from the last failed callback, if any. Writable for manual overrides.
-
 ## Events
 #### `Changed`
-Fired when `Value`, `Status`, or `Error` transitions.
+Fired when the value, status, or error changes.
 
 ## Methods
+#### `Get() -> any`
+The loaded value.
+
+#### `Set(NewValue : any)`
+Writes the loaded value, sets the status to `"Ready"`, and clears the error.
+
+#### `GetStatus() -> "Idle" | "Loading" | "Ready" | "Error"`
+#### `SetStatus(NewStatus : "Idle" | "Loading" | "Ready" | "Error")`
+Current load status.
+
+#### `GetError() -> any`
+#### `SetError(NewError : any)`
+Error from the last failed callback, if any.
+
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
 Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
@@ -46,13 +50,13 @@ local Profile = Resource(function()
 	return ReplicatedStorage.GetProfile:InvokeServer()
 end)
 
-print(Profile.Status) -- "Loading"
+print(Profile:GetStatus()) -- "Loading"
 
 OnChanged(Profile, function()
-	if Profile.Status == "Ready" then
-		print(Profile.Value)
-	elseif Profile.Status == "Error" then
-		warn(Profile.Error)
+	if Profile:GetStatus() == "Ready" then
+		print(Profile:Get())
+	elseif Profile:GetStatus() == "Error" then
+		warn(Profile:GetError())
 	end
 end)
 

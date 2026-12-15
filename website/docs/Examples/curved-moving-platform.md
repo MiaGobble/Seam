@@ -34,11 +34,11 @@ local Platform = Scope:New(workspace:WaitForChild("Platform"), {
 
 local Animation = EventSequence({
 	{5, function()
-		AlphaTarget.Value = 1
+		AlphaTarget:Set(1)
 	end},
 
 	{5, function()
-		AlphaTarget.Value = 0
+		AlphaTarget:Set(0)
 	end},
 })
 

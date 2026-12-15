@@ -28,8 +28,8 @@ While a batch is active, Seam state `Changed` emissions are queued. Nested batch
 
 ```lua
 Batch(function()
-	MyValue1.Value = 10
-	MyValue2.Value = 20
+	MyValue1:Set(10)
+	MyValue2:Set(20)
 end)
 ```
 
@@ -37,8 +37,8 @@ Or manually:
 
 ```lua
 Batch.Begin()
-MyValue1.Value = 10
-MyValue2.Value = 20
+MyValue1:Set(10)
+MyValue2:Set(20)
 Batch.End()
 ```
 

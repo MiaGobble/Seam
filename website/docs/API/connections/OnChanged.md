@@ -3,7 +3,7 @@ sidebar_position: 1
 ---
 
 # OnChanged
-Connects to property changes on instances or Seam states.
+Connects to instance property changes, and to value changes on Seam states.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -23,7 +23,7 @@ OnChanged(Object : Instance | State, Callback : (PropertyName : string, NewValue
 ```
 
 ## Usage
-Works with anything that exposes a `.Changed` signal and readable properties — including Seam states.
+Instances go through `Instance.Changed`. Seam states go through the graph: the callback receives `"Value"` and the result of `:Get()`.
 
 ```lua
 New("Frame", {
@@ -42,7 +42,7 @@ local Connection = OnChanged(MyValue, function(PropertyName, NewValue)
 	print(PropertyName, NewValue) -- "Value", 1
 end)
 
-MyValue.Value = 1
+MyValue:Set(1)
 Connection:Disconnect()
 ```
 

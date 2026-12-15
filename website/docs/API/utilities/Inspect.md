@@ -3,7 +3,7 @@ sidebar_position: 8
 ---
 
 # Inspect
-Prints whenever a Seam state with a `Changed` signal updates.
+Prints a Seam state's current value whenever it changes.
 
 |Type|Since|Scoped|
 |----|-----|------|
@@ -22,8 +22,8 @@ local Test = Value("Started")
 
 local Connection = Inspect(Test, "Test")
 
-Test.Value = "Ended"
--- Prints: SEAM_Test.Value = Ended
+Test:Set("Ended")
+-- Prints: SEAM_Test = Ended
 
 Connection:Disconnect()
 ```

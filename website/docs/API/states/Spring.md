@@ -20,31 +20,36 @@ Spring(
 
 If `Target` is a Seam state, its changes automatically retarget the spring. `Speed` and `Dampening` may also be states and are read each frame.
 
-## Properties
-#### `Value : any`
-Current spring position. Writable; assigning snaps the start position while keeping current velocity.
-
-#### `Velocity : any`
-Current spring velocity. Readable and writable.
-
-#### `Target : any`
-Write-only target. Assign to retarget; reading `.Target` is not supported.
-
-#### `Speed : number | Value`
-Spring frequency. Readable and writable.
-
-#### `Dampening : number | Value`
-Damping ratio. Readable and writable.
-- `0` — undamped
-- Between `0` and `1` — underdamped (bouncy)
-- `1` — critically damped
-- Greater than `1` — overdamped
-
 ## Events
 #### `Changed`
-Fired when `.Value` changes during simulation.
+Fired when the position changes during simulation.
 
 ## Methods
+#### `Get() -> any`
+Current spring position.
+
+#### `Set(NewValue : any)`
+Snaps the start position to `NewValue` while keeping the current velocity.
+
+#### `SetTarget(NewTarget : any)`
+Retargets the spring. There is no getter for the target.
+
+#### `GetVelocity() -> any`
+#### `SetVelocity(NewVelocity : any)`
+Current spring velocity.
+
+#### `GetSpeed() -> number | Value`
+#### `SetSpeed(NewSpeed : number | Value)`
+Spring frequency. The getter returns whatever was passed in, including a state. A moving spring picks up a new speed immediately. A resting spring stores it until the next motion.
+
+#### `GetDampening() -> number | Value`
+#### `SetDampening(NewDampening : number | Value)`
+Damping ratio. Same read and write rules as speed.
+- `0`: undamped
+- Between `0` and `1`: underdamped (bouncy)
+- `1`: critically damped
+- Greater than `1`: overdamped
+
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
 Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
@@ -56,10 +61,10 @@ Stops simulation and cleans up.
 local Goal = Value(0)
 local Motion = Spring(Goal, 30, 0.8)
 
-Goal.Value = 1 -- Retargets the spring
+Goal:Set(1) -- Retargets the spring
 
 -- Or set the target directly:
-Motion.Target = 0
+Motion:SetTarget(0)
 ```
 
 Bind to properties:

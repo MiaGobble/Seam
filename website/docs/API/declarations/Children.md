@@ -66,7 +66,7 @@ New(ExistingFrame, {
 	end),
 })
 
-Names.Value = {"Jon"} -- Old labels destroyed; one new label created
+Names:Set({"Jon"}) -- Old labels destroyed; one new label created
 ```
 
 Only `Computed` instances are treated as reactive children (not arbitrary states). Prefer `ForPairs` when mapping keyed collections, then wrap or compose as needed for child tables.

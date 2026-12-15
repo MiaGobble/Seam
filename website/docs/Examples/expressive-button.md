@@ -85,21 +85,21 @@ local ExampleButton = New("TextButton", {
 	
 	-- Connect our four events to change the state
 	[OnEvent "MouseEnter"] = function()
-		State.Value = "Hover"
+		State:Set("Hover")
 	end,
 	
 	[OnEvent "MouseLeave"] = function()
-		State.Value = "Idle"
+		State:Set("Idle")
 	end,
 	
 	[OnEvent "MouseButton1Down"] = function()
-		State.Value = "Press"
+		State:Set("Press")
 	end,
 	
 	[OnEvent "MouseButton1Up"] = function()
-		State.Value = "Idle"
-		SizeSpring.Value += UDim2.fromOffset(50, 50) -- Impulse size spring, giving it a pop
-		RotationSpring.Value = math.random(-10, 10) -- And same for rotation spring
+		State:Set("Idle")
+		SizeSpring:Set(SizeSpring:Get() + UDim2.fromOffset(50, 50)) -- Impulse size spring, giving it a pop
+		RotationSpring:Set(math.random(-10, 10)) -- And same for rotation spring
 	end,
 	
 	[Children] = {

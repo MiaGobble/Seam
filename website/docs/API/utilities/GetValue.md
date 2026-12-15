@@ -3,7 +3,7 @@ sidebar_position: 2
 ---
 
 # GetValue
-Reads `.Value` from a Seam state, or returns the input as-is.
+Calls `:Get()` on a Seam state, or returns the input as-is.
 
 |Type|Since|Scoped|
 |----|-----|------|

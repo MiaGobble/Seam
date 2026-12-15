@@ -32,7 +32,7 @@ New(MyObject, {
 	[Attribute "Lemons"] = Count,
 })
 
-Count.Value = 3 -- Attribute updates to 3
+Count:Set(3) -- Attribute updates to 3
 ```
 
 Returns a cleanup function that restores the previous attribute value. Connections disconnect when the instance is destroyed. The binding also exposes `Destroy()` to disconnect all active instances.

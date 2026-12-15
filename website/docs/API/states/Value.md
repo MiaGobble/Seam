@@ -16,20 +16,22 @@ Value(InitialValue : any) -> Value
 
 Tables passed in are cloned before storage.
 
-## Properties
-#### `Value : any`
-The current value. Readable and writable. After the first non-nil write, the value's type is locked; assigning a different type errors. Assignments that do not change the value do not fire `Changed`.
-
 ## Events
 #### `Changed`
-Fired when `.Value` changes. Listeners receive `"Value"` and the new value (through Seam's batching layer).
+Fired when the value changes. Listeners receive `"Value"` and the new value (through Seam's batching layer).
 
 ## Methods
+#### `Get() -> any`
+Returns the current value.
+
+#### `Set(NewValue : any)`
+Writes a new value. After the first non-nil write, the value's type is locked; a different type errors. A write that does not change the value does not notify listeners.
+
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
 Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `TableSet(NewTargetValue : any, Path : {any}?)`
-Replaces a nested table entry by cloning the path to that entry, then assigning. An empty or omitted path replaces the entire `.Value`.
+Replaces a nested table entry by cloning the path to that entry, then assigning. An empty or omitted path replaces the entire value, same as `Set`.
 
 #### `TableInsert(InsertedValue : any, Path : {any}?)`
 Inserts into a nested table after cloning the path.
@@ -46,9 +48,9 @@ Cleans up the value and its bindings.
 ## Usage
 ```lua
 local MyValue = Value(0)
-print(MyValue.Value) -- 0
+print(MyValue:Get()) -- 0
 
-MyValue.Value = 1 -- Fires Changed
+MyValue:Set(1) -- Notifies listeners
 ```
 
 Pass a `Value` into animation states so updates retarget automatically:
@@ -57,7 +59,7 @@ Pass a `Value` into animation states so updates retarget automatically:
 local Goal = Value(0)
 local Motion = Spring(Goal, 20, 1)
 
-Goal.Value = 1 -- Spring retargets
+Goal:Set(1) -- Spring retargets
 ```
 
 Use table helpers for immutable nested updates:
@@ -68,7 +70,7 @@ local Inventory = Value({
 })
 
 Inventory:TableInsert("Shield", {"Weapons"})
-print(Inventory.Value.Weapons[2]) -- "Shield"
+print(Inventory:Get().Weapons[2]) -- "Shield"
 
 Inventory:TableSet("Bow", {"Weapons", 1})
 Inventory:TableRemove(2, {"Weapons"})
