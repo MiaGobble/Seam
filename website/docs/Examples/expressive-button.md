@@ -7,7 +7,7 @@ Who doesn't want a bouncy button? Below is an example script that makes a gui wi
 
 Keep in mind that this script is lengthy because we are making the gui and button via code, but you can also just input existing UI you already designed!
 
-![](../../static/img/examples/expressive-button.gif)
+![](/img/examples/expressive-button.gif)
 
 ```lua
 local ReplicatedFirst = game:GetService("ReplicatedFirst")

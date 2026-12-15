@@ -1,0 +1,94 @@
+/* Forced dark theme
+   - Background: #121212
+   - Foreground (UI, icons, headings, buttons): #E6E6E6
+   - Body text: #C2C2C2
+*/
+.dark {
+  --vp-c-bg: #121212;
+  --vp-c-bg-alt: #121212;
+  --vp-c-bg-elv: #141414;
+  --vp-c-bg-soft: #141414;
+
+  --vp-c-text-1: #e6e6e6;
+  --vp-c-text-2: #c2c2c2;
+
+  --vp-c-brand-1: #e6e6e6;
+  --vp-c-brand-2: #c2c2c2;
+  --vp-c-brand-3: #dbdbdb;
+  --vp-c-brand-soft: rgba(255, 255, 255, 0.06);
+
+  --vp-c-divider: rgba(255, 255, 255, 0.06);
+  --vp-c-gutter: #101010;
+
+  --vp-nav-bg-color: #121212;
+  --vp-sidebar-bg-color: #121212;
+  --vp-code-block-bg: #0f0f0f;
+  --vp-code-bg: #0f0f0f;
+  --vp-code-color: #e6e6e6;
+
+  --vp-button-brand-bg: #ffffff;
+  --vp-button-brand-text: #000000;
+  --vp-button-alt-bg: #242424;
+  --vp-button-alt-text: #e6e6e6;
+}
+
+:root {
+  --vp-font-family-base: 'Roboto', system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --vp-font-family-heading: Georgia, 'Times New Roman', serif;
+}
+
+/* Body text is dimmer than headings and UI */
+.vp-doc {
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc :is(h1, h2, h3, h4, h5, h6, strong) {
+  color: var(--vp-c-text-1);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--vp-font-family-heading);
+}
+
+/* Links read as text, with no underlines anywhere */
+a,
+.vp-doc a {
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+}
+
+.vp-doc a:hover {
+  color: #ffffff;
+}
+
+/* Square corners on buttons, code, and callouts */
+.VPButton,
+.vp-doc div[class*='language-'],
+.vp-doc :not(pre) > code,
+.custom-block,
+button {
+  border-radius: 0 !important;
+}
+
+.VPButton {
+  font-weight: 900;
+}
+
+.VPNav,
+.VPNavBar:not(.home.top) .divider-line {
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+/* Sidebar links stay bright, the current page gets a subtle background */
+.VPSidebarItem .text {
+  color: var(--vp-c-text-1);
+}
+
+.VPSidebarItem.is-active > .item {
+  background-color: var(--vp-c-brand-soft);
+}
+
+:focus-visible {
+  outline: 2px solid rgba(230, 230, 230, 0.14);
+  outline-offset: 2px;
+}

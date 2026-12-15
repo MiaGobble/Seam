@@ -7,7 +7,7 @@ This example shows how to build a clean profile card UI with `StyleSheet`. The s
 
 It looks like this:
 
-![](../../static/img/examples/profile-card.png)
+![](/img/examples/profile-card.png)
 
 ```lua
 local ReplicatedFirst = game:GetService("ReplicatedFirst")

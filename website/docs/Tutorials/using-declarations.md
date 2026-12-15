@@ -37,7 +37,7 @@ local MyDecal = New("Decal", {
 })
 ```
 
-![](../../static/img/tutorials/states-and-connections/making-part.png)
+![](/img/tutorials/states-and-connections/making-part.png)
 
 `New` takes two parameters. The first tells it what to create (as a string, existing instance, or component), and the second is a dictionary of properties and values for the properties. In the above example, we create a part with the respective properties, and a decal with the other respective properties.
 
@@ -145,7 +145,7 @@ while true do
 end
 ```
 
-![](../../static/img/tutorials/states-and-connections/floating-part.gif)
+![](/img/tutorials/states-and-connections/floating-part.gif)
 
 By setting `Position` to `AnimatedPartPosition` in this case, we are telling Seam to always update the position of the part to the value of `AnimatedPartPosition`!
 
@@ -186,7 +186,7 @@ OnChanged(CurrentColor, function(PropertyChanged : string, NewValue : Color3)
 end)
 ```
 
-![](../../static/img/tutorials/states-and-connections/follow-property.gif)
+![](/img/tutorials/states-and-connections/follow-property.gif)
 
 Similar to this is `FollowAttribute`, which instead tracks an attribute in a similar way. In the below example, we use this and `Attribute`; `Attribute` sets an attribute to a value of your choice, including a state.
 
@@ -227,7 +227,7 @@ OnChanged(CurrentAttributeValue, function(PropertyChanged : string, NewValue : s
 end)
 ```
 
-![](../../static/img/tutorials/states-and-connections/follow-attribute.gif)
+![](/img/tutorials/states-and-connections/follow-attribute.gif)
 
 The final declaration is `Lifetime`, which is super simple... this just tells Seam to despawn something after a defined number of seconds! This must take a number, in seconds.
 
@@ -257,6 +257,6 @@ local MyPart = New("Part", {
 })
 ```
 
-![](../../static/img/tutorials/states-and-connections/lifetime.gif)
+![](/img/tutorials/states-and-connections/lifetime.gif)
 
 And that wraps up the complete set of information regarding declarations. Learn how to use `New` and `Component` in the "Making a component" tutorial!

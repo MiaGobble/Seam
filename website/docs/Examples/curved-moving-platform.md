@@ -7,7 +7,7 @@ Let's make a moving platform, similar to what you see in platformer games!
 
 It looks like this:
 
-![](../../static/img/examples/moving-platform.gif)
+![](/img/examples/moving-platform.gif)
 
 And this is the code for it:
 

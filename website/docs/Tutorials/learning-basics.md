@@ -7,7 +7,7 @@ Let's get started with Seam! To help you learn this state library and some big i
 
 Once you finish, you should have something like this:
 
-![](../../static/img/tutorials/learning-basics/final-result.gif)
+![](/img/tutorials/learning-basics/final-result.gif)
 
 To begin, let's make a couple of assumptions:
 * We're programming this in Studio, not an external editor
@@ -86,7 +86,7 @@ This frame is 50x50 square size, is red, has no border, anchored in the middle, 
 
 If you press play right now, you should see it sitting in the top-left corner:
 
-![](../../static/img/tutorials/learning-basics/making-square.png)
+![](/img/tutorials/learning-basics/making-square.png)
 
 Let's start by making the square lock to where the mouse is. In this case, we'll be using `Rendered`, which returns any value every frame, and that value can be used elsewhere. This means that you can even use this state as a value to an instance property.
 
@@ -114,7 +114,7 @@ local ChasingSquare = New("Frame", {
 
 The `MousePositionRender` rendered instance is the state, and inside the `New` constructor, we set `Position` to it. The framework handles everything for you, so at this point, you should have a square that locks to your mouse like so:
 
-![](../../static/img/tutorials/learning-basics/lock-to-mouse.gif)
+![](/img/tutorials/learning-basics/lock-to-mouse.gif)
 
 Now, animating it is super easy; all we have to do is make a `Spring` object, which animates anything as if it were, well, a spring. Below the declaration for the `MousePositionRender` variable, let's make a new `Spring` that takes the render and animates it with a speed of 5 and dampening of 0.5 (these numbers just make it slower, don't worry about their meaning right now):
 
@@ -186,7 +186,7 @@ local ChasingSquare = New("Frame", {
 })
 ```
 
-![](../../static/img/tutorials/learning-basics/final-result.gif)
+![](/img/tutorials/learning-basics/final-result.gif)
 
 That being said, this is a lot of code for something so simple. So, let's simplify it.
 

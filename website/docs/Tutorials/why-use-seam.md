@@ -21,19 +21,19 @@ Looking for a mature and stable UI library for Typescript? It might be better to
 
 | *(Library feature)* | Seam | Fusion | Vide | React-luau |
 |---------------------|------|--------|------|------------|
-| Reactive states | ![](../../static/img/yes.png)|![](../../static/img/yes.png)|![](../../static/img/yes.png)|![](../../static/img/yes.png)
-| Has scopes | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png)
-| Used by top developers | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png)
-| Scalable for any team or game size | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png)
-| Runs near vanilla speed | ![](../../static/img/yes.png) | ![](../../static/img/no.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png)
-| Supports hydration | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/no.png)
-| Uses explicit declarations | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/no.png) | ![](../../static/img/yes.png)
-| Can be used on server | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/no.png) | ![](../../static/img/no.png)
-| Includes component system | ![](../../static/img/yes.png) | ![](../../static/img/no.png) | ![](../../static/img/no.png) | ![](../../static/img/yes.png)
-| Built-in sequence functionality | ![](../../static/img/yes.png) | ![](../../static/img/no.png) | ![](../../static/img/no.png) | ![](../../static/img/no.png)
-| Built into UI Labs‡ | ![](../../static/img/no.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png) | ![](../../static/img/yes.png)
-| Mature and guaranteed stability | ![](../../static/img/no.png) | ![](../../static/img/no.png) | ![](../../static/img/no.png) | ![](../../static/img/yes.png)
-| Well-supported for Typescript | ![](../../static/img/no.png) | ![](../../static/img/no.png) | ![](../../static/img/no.png) | ![](../../static/img/yes.png)
+| Reactive states | ![](/img/yes.png)|![](/img/yes.png)|![](/img/yes.png)|![](/img/yes.png)
+| Has scopes | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
+| Used by top developers | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
+| Scalable for any team or game size | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
+| Runs near vanilla speed | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/yes.png) | ![](/img/yes.png)
+| Supports hydration | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/no.png)
+| Uses explicit declarations | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/yes.png)
+| Can be used on server | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/no.png)
+| Includes component system | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/yes.png)
+| Built-in sequence functionality | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/no.png)
+| Built into UI Labs‡ | ![](/img/no.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
+| Mature and guaranteed stability | ![](/img/no.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/yes.png)
+| Well-supported for Typescript | ![](/img/no.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/yes.png)
 
 ‡ *You can use Seam in UI labs with the [SeamStoryUtils](https://praxis.igottic.com/api/SeamStoryUtils) library.*
 

@@ -7,7 +7,7 @@ Sprinting is a movement mechanic that belongs to many, many games. We can use Se
 
 Below is what the result looks like:
 
-![](../../static/img/examples/sprinting.gif)
+![](/img/examples/sprinting.gif)
 
 This the entire script for it:
 
