@@ -2,44 +2,39 @@
 sidebar_position: 1
 ---
 
-# Why use Seam?
-Seam is three parts: states, animation, and component management.
+# What is Seam?
+Seam is here to help you write your UI/UX and gameplay in a declarative way. This means your write things as how they *should be*, not as *how we get there*.
 
-Using states is a great way to solve many messy systems, especially frontend, because reactivity can be directly hooked into instances and components. You can use Seam to:
-* Create source and reactive states to create a control flow for information
-* Hook states directly to instances, which prevents you from manually needing to update instances
-* Treat animation as states, resulting in an easy way to get things moving
-* Create and use reusable components to simplify a codebase
-* Explicitly define cause and effect, improving readability of code
+For example, what if you wanted to animate a button in Roblox? Natively, you would need to use `TweenService` and re-call the `Tween` action every time you do something. You also have to manage all of the in-between steps, such as transitions between hover and press.
 
-Seam was originally built for UI and has since expanded to be for your entire game, both server and client. Seam states are simple and generic, meaning they can be used in many different places. Compared to other state libraries, Seam is much more feature-rich, flexible, and more performant.
+In this example, Seam can do all of this for you with just two things: a value to say what your button is doing ("idle", "hover", or "press"), and a Tween state to react to it. You can then just say "this buttons property is equal to this tween", and it will update as your state updates.
 
-# Comparison to other reactive state libraries
-Seam has the ease of use of Fusion, the speed of Vide, and scalability of React-luau, plus additional features that no other state or UI library has. Take a peek at the chart below to see how Seam compares.
+## Why is Seam better than others?
+Seam is one of the many declarative and reactive state libraries out there. Asking why this is better is a fair question!
 
-Looking for a mature and stable UI library for Typescript? It might be better to use React-luau. Otherwise, Seam might be for you!
+To begin, it has all of the stuff you would expect out of it, including:
+* Source states ("Value") and reaction states (e.g. "Computed" or "Effect")
+* Core animation states (Spring and Tween)
+* Creation and hydration via `New` to make your states give objects life
+* Extra declarative tools, like `Attribute`, `Tags`, `Children`, and more
+* Scopes for memory management (scopes in Seam are optional too)
 
-| *(Library feature)* | Seam | Fusion | Vide | React-luau |
-|---------------------|------|--------|------|------------|
-| Reactive states | ![](/img/yes.png)|![](/img/yes.png)|![](/img/yes.png)|![](/img/yes.png)
-| Has scopes | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
-| Used by top developers | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
-| Scalable for any team or game size | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
-| Runs near vanilla speed | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/yes.png) | ![](/img/yes.png)
-| Supports hydration | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/no.png)
-| Uses explicit declarations | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/yes.png)
-| Can be used on server | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/no.png)
-| Includes component system | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/yes.png)
-| Built-in sequence functionality | ![](/img/yes.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/no.png)
-| Built into UI Labs‡ | ![](/img/no.png) | ![](/img/yes.png) | ![](/img/yes.png) | ![](/img/yes.png)
-| Mature and guaranteed stability | ![](/img/no.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/yes.png)
-| Well-supported for Typescript | ![](/img/no.png) | ![](/img/no.png) | ![](/img/no.png) | ![](/img/yes.png)
+But you can expect more with this library!
 
-‡ *You can use Seam in UI labs with the [SeamStoryUtils](https://praxis.igottic.com/api/SeamStoryUtils) library.*
+With Seam, you're also getting some cool stuff, including:
+* Bezier states, which is handy for curved animation
+* Effect sequences, making it easy to create a series of events that can be looped and replayed
+* Style sheets, for making your interface consistent
+* Resource states, which is great for handing async behavior
+* Tons of utilities, such as inspecting, locking, safe setting and getting, etc
+* Timed cleanup with "lifetime" declaration
+* And much more!
 
-## Assumptions made about you
-All tutorials and examples assume the following:
-* You are experienced with Luau enough to understand the nuances of syntax and more
-* You know Roblox Studio
+**Don't understand what all of this means?** That's okay! You can scroll through the tutorials to get started.
 
-That being said, there is no expectation that you've ever tried a reactive state framework before, nor are you expected to be a top-tier expert in programming. Seam is easy to learn!
+## Performance benchmarks
+Seam is incredibly performant, making it a competitive option for your UI and gameplay work.
+
+Here are some reactivity benchmarks to see where Seam lies compared to other major libraries:
+
+TBD
