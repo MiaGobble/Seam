@@ -16,6 +16,7 @@ const FADE_TIME = 0.4
 const SCENE_HOLD = 2
 const STAGE_WIDTH = 0.6
 const INPUT_PRIORITY = 2000
+const START_DELAY = 5 -- Lets the place finish loading so hiccups do not land in the recording
 
 -- Services
 const PlayersService = game:GetService("Players")
@@ -209,6 +210,7 @@ function Tour.Play(scenes : {Scene})
 	})
 
 	CreateControls()
+	task.wait(START_DELAY)
 	JumpToScene(1)
 end
 
