@@ -53,6 +53,7 @@ const COMPUTED_TEMPLATE = Graph.CreateTemplate({
 	IsInitialized = false,
 	Get = Get,
 	Bind = StateManager.Bind,
+	OnAttached = StateManager.OnAttached,
 	Destroy = Destroy,
 }, Update)
 

@@ -159,6 +159,7 @@ return function(thisValue : any)
 		Get = Get,
 		Set = Set,
 		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,
 		Lock = Lock,
 		TableInsert = TableInsert,

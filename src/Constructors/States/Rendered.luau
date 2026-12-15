@@ -54,6 +54,7 @@ return function(callback : (number) -> any?)
 		__SEAM_BUCKET = BucketInstance,
 		Get = Get,
 		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,
 	}
 

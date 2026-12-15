@@ -1,10 +1,12 @@
 -- Imports
 local InstanceTypeMap = require(script.Parent.InstanceTypeMap)
+local Signal = require(script.Parent.Signal)
 
 -- Primitives
 export type BaseState<T> = {
 	Get : (self : BaseState<T>) -> T,
 	Bind : (self : BaseState<T>, object : Instance, propertyName : string) -> BaseState<T>,
+	OnAttached : (self : BaseState<T>, callback : (attachedInstance : Instance) -> ()) -> Signal.Connection,
 	Destroy : (self : BaseState<T>) -> (),
 }
 
@@ -192,7 +194,6 @@ export type ScopeInstance = {
 	OnChanged : (self : ScopeInstance, object : any, callback : (propertyChanged : string, newValue : any) -> nil) -> RBXScriptConnection,
 	OnAttributeChanged : (self : ScopeInstance, attributeName : string) -> (...any) -> RBXScriptConnection,
 	OnEvent : (self : ScopeInstance, eventName : string) -> (...any) -> RBXScriptConnection,
-	OnAttached : (self : ScopeInstance, object : any, callback : (attachedInstance : Instance) -> nil) -> RBXScriptConnection,
 
 	InnerScope : (self : ScopeInstance, scopedObjects : {[string] : any}?) -> ScopeInstance,
 	AddObject : <T>(self : ScopeInstance, object : T) -> (T),

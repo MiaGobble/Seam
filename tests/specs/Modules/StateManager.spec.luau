@@ -150,3 +150,21 @@ it("rejects objects that cannot receive a state", function()
 		})
 	end).toThrow("Attempted to attach non-state")
 end)
+
+it("runs OnAttached callbacks each time the state is bound, until disconnected", function()
+	local state = Value("Panel")
+	local folder = Instance.new("Folder")
+	local hits = 0
+	local connection = state:OnAttached(function(attached)
+		hits += 1
+		expect(attached).toBe(folder)
+	end)
+
+	state:Bind(folder, "Name")
+	expect(hits).toBe(1)
+	expect(folder.Name).toBe("Panel")
+
+	connection:Disconnect()
+	state:Bind(folder, "Name")
+	expect(hits).toBe(1)
+end)

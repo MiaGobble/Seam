@@ -22,7 +22,6 @@ it("exports every public feature", function()
 		"IsState",
 		"Lifetime",
 		"New",
-		"OnAttached",
 		"OnAttributeChanged",
 		"OnChanged",
 		"OnEvent",

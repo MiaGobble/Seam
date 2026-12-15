@@ -22,10 +22,10 @@ The latest computed result. Read-only. The first read runs the callback if it ha
 #### `Changed`
 Fired when the computed result changes. Connecting to `Changed` also triggers the first computation if needed.
 
-#### `AttachedToInstance`
-Fired when this state is bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `Destroy()`
 Disconnects dependency listeners and cleans up the state.
 

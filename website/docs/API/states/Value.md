@@ -24,10 +24,10 @@ The current value. Readable and writable. After the first non-nil write, the val
 #### `Changed`
 Fired when `.Value` changes. Listeners receive `"Value"` and the new value (through Seam's batching layer).
 
-#### `AttachedToInstance`
-Fired when this state is bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `TableSet(NewTargetValue : any, Path : {any}?)`
 Replaces a nested table entry by cloning the path to that entry, then assigning. An empty or omitted path replaces the entire `.Value`.
 

@@ -11,6 +11,7 @@ type StateInstance = {
 local Bucket = require(script.Parent.Bucket)
 local Graph = require(script.Parent.Graph)
 local IsValueChanged = require(script.Parent.IsValueChanged)
+local Signal = require(script.Parent.Signal)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
@@ -190,6 +191,19 @@ function StateManager.Bind(state : any, object : any, propertyName : string)
 	}))
 
 	return state
+end
+
+-- Shared by every state as its OnAttached method. Runs the callback each time Bind attaches the state to an object.
+function StateManager.OnAttached(state : any, callback : (attachedInstance : Instance) -> ())
+	local AttachedSignal = state.AttachedToInstance
+
+	-- Created on first use, so a state nobody watches does not carry a signal.
+	if AttachedSignal == nil then
+		AttachedSignal = Signal.new()
+		state.AttachedToInstance = AttachedSignal
+	end
+
+	return AttachedSignal:Connect(callback)
 end
 
 return StateManager

@@ -287,6 +287,7 @@ return function(value : any, speed : any, dampening : any)
 		GetDampening = GetDampening,
 		SetDampening = SetDampening,
 		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,
 	}
 

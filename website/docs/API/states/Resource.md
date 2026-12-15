@@ -30,10 +30,10 @@ Error from the last failed callback, if any. Writable for manual overrides.
 #### `Changed`
 Fired when `Value`, `Status`, or `Error` transitions.
 
-#### `AttachedToInstance`
-Fired when bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `Refresh()`
 Starts a new load. Increments an internal request id so stale async completions are ignored.
 

@@ -22,10 +22,10 @@ Latest callback result. Read-only. The first read forces one compute if the fram
 #### `Changed`
 Fired each frame after the callback runs (when the value updates through the batching layer).
 
-#### `AttachedToInstance`
-Fired when bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `Destroy()`
 Disconnects the frame listener and cleans up.
 

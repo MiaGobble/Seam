@@ -159,6 +159,7 @@ return function(value : any, tweenInformation : any)
 		GetTweenInfo = GetTweenInfo,
 		SetTweenInfo = SetTweenInfo,
 		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,
 	}
 

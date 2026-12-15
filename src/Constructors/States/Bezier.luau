@@ -192,6 +192,7 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 		GetAlpha = GetAlpha,
 		SetAlpha = SetAlpha,
 		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,
 	}
 

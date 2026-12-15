@@ -27,10 +27,10 @@ A table of per-key results. Read-only. Unchanged keys reuse their previous outpu
 #### `Changed`
 Fired when the mapped table changes. Inherited from the inner `Computed`.
 
-#### `AttachedToInstance`
-Fired when bound to an instance property through `New`.
-
 ## Methods
+#### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
+Runs `Callback` each time this state is bound to an instance property through `New` or `Bind`. Reading the state does not count. Disconnect the returned connection to stop.
+
 #### `Destroy()`
 Cleans up the underlying computed state.
 

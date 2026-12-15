@@ -90,6 +90,7 @@ return function(callback : () -> any)
 		SetError = SetError,
 		Refresh = Refresh,
 		Bind = StateManager.Bind,
+		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,
 	}
 
