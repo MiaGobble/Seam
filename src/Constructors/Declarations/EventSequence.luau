@@ -101,5 +101,8 @@ return function(sequenceKeyframes : {{any}}) : any
 		IsPaused = false
 	end
 
+	-- Lets a scope or Bucket clean the sequence up
+	EventSequenceInstance.Destroy = EventSequenceInstance.Stop
+
 	return EventSequenceInstance
 end
