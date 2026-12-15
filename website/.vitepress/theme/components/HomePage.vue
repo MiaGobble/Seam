@@ -1,10 +1,10 @@
 <template>
   <main class="hero">
     <div class="inner">
-      <img src="/img/seam.png" alt="Seam" class="logo" />
-      <h1 class="tagline">Code really can be beautiful.</h1>
+      <img src="/img/seam.png" alt="Seam" class="logo spring-in" />
+      <h1 class="tagline spring-in">Code really can be beautiful.</h1>
 
-      <section class="features">
+      <section class="features fade-in">
         <div class="feature">
           <h3>Easy to learn</h3>
           <p>Seam borrows the easiest parts from other libraries while still being feature-rich and production-ready.</p>
@@ -23,12 +23,12 @@
         </div>
       </section>
 
-      <section class="cta">
+      <section class="cta fade-in">
         <h3>It takes just a moment to try</h3>
         <p>It's open-source, free, and easy to use... why not see how much you like it?</p>
       </section>
 
-      <div class="buttons">
+      <div class="buttons fade-in">
         <a href="/docs/getting-started" class="button primary">Tutorials</a>
         <a href="/docs/API/declarations/New" class="button">API</a>
         <a href="/blog/" class="button">Blog</a>
@@ -116,6 +116,39 @@
 .button.primary {
   background-color: #dbdbdb;
   color: #000000;
+}
+
+/* Sampled from a damped spring (damping ratio 0.7), so it overshoots slightly and settles like Seam's Spring state */
+.spring-in {
+  animation: spring-in 900ms both linear(0, 0.03, 0.107, 0.211, 0.329, 0.449, 0.563, 0.668, 0.759, 0.836, 0.899, 0.948, 0.985, 1.012, 1.029, 1.04, 1.045, 1.046, 1.044, 1.04, 1.035, 1.03, 1.024, 1.019, 1.014, 1.01, 1.007, 1.004, 1);
+}
+
+.tagline.spring-in {
+  animation-delay: 80ms;
+}
+
+.fade-in {
+  animation: fade-in 500ms 350ms both ease-out;
+}
+
+@keyframes spring-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spring-in,
+  .fade-in {
+    animation: none;
+  }
 }
 
 @media (max-width: 700px) {
