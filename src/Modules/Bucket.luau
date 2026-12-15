@@ -1,9 +1,15 @@
+--[[
+	CleanupQueue is a flat array of (object, cleanupCallback) pairs:
+	queue[1] is the first object, queue[2] its callback, queue[3] the
+	second object, and so on. Objects are cleaned in the order they were added.
+]]
+
 local Bucket = {}
 Bucket.__index = Bucket
 
 -- Types
 export type Bucket = typeof(setmetatable({} :: {
-	CleanupQueue : {[any] : (any) -> nil},
+	CleanupQueue : {any},
 	IsCleaning : boolean,
 }, Bucket))
 
@@ -91,7 +97,11 @@ function Bucket.Add(self : Bucket, object : any, cleanupMethodName : string?)
 		error("Cannot add an object to bucket during cleanup")
 	end
 
-	self.CleanupQueue[object] = GetMatchingCleanupCallback(object, cleanupMethodName)
+	local Queue = self.CleanupQueue
+	local PairIndex = #Queue + 1
+
+	Queue[PairIndex] = object
+	Queue[PairIndex + 1] = GetMatchingCleanupCallback(object, cleanupMethodName)
 
 	return object
 end
@@ -109,7 +119,7 @@ function Bucket.AddPromise(self : Bucket, object : any)
 				return
 			end
 
-			self.CleanupQueue[object] = nil
+			self:Remove(object)
 		end)
 
 		self:Add(object)
@@ -151,7 +161,21 @@ function Bucket.Remove(self : Bucket, object : any)
 		error("Can't remove object when cleaning")
 	end
 
-	self.CleanupQueue[object] = nil
+	local Queue = self.CleanupQueue
+
+	for index = 1, #Queue, 2 do
+		if Queue[index] == object then
+			-- Swap-remove: the last pair fills the gap.
+			local LastIndex = #Queue - 1
+
+			Queue[index] = Queue[LastIndex]
+			Queue[index + 1] = Queue[LastIndex + 1]
+			Queue[LastIndex + 1] = nil
+			Queue[LastIndex] = nil
+
+			return
+		end
+	end
 end
 
 function Bucket.GetWrappedDestroy(self : Bucket)
@@ -165,23 +189,28 @@ function Bucket.Destroy(self : Bucket)
 		return
 	end
 
+	local Queue = self.CleanupQueue
+
 	self.IsCleaning = true
 
 	task.spawn(function()
-		for object : any, cleanupCallback : (any) -> nil in self.CleanupQueue do
+		for index = 1, #Queue, 2 do
+			local Object = Queue[index]
+			local CleanupCallback : (any) -> nil = Queue[index + 1]
+
 			-- Engine cleanups never yield, so they run in place instead of costing a thread each.
-			if cleanupCallback == DestroyInstance or cleanupCallback == DisconnectConnection then
-				local IsSuccess, ErrorMessage = pcall(cleanupCallback, object)
-	
+			if CleanupCallback == DestroyInstance or CleanupCallback == DisconnectConnection then
+				local IsSuccess, ErrorMessage = pcall(CleanupCallback, Object)
+
 				if not IsSuccess then
 					warn(ErrorMessage)
 				end
 			else
-				cleanupCallback(object)
+				CleanupCallback(Object)
 			end
-	
-			self.CleanupQueue[object] = nil
 		end
+
+		table.clear(Queue)
 	end)
 
 	table.clear(self :: any)
