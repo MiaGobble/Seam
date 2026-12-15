@@ -60,6 +60,17 @@ This is unsafe. Without copies, code that holds the table can change it without 
 
 :::
 
+#### `AllowBatching : boolean`
+Whether `Seam.Batch` holds updates back. Defaults to `true`, where changes made during a batch reach listeners once, when the outermost batch ends. Seam also batches each animation frame, so everything that moves in one frame updates together.
+
+When `false`, every change goes out the moment it's made, even inside `Seam.Batch`. `Seam.Batch` still runs its callback and returns its results.
+
+:::warning
+
+This is unsafe for performance. A state that several changes feed into can recalculate once per change instead of once per batch, and every spring and tween in a frame notifies on its own. Turn it off to debug the order things update in, not as a default.
+
+:::
+
 #### `AnimationSignal : RBXScriptSignal | Signal`
 The signal that springs and tweens update on. Each time it fires counts as one frame. When unset, Seam uses `PreRender` on the client and `Heartbeat` on the server.
 

@@ -193,3 +193,33 @@ it("copies tables by default", function()
 	expect(state:Get() == inventory).toBe(false)
 	expect(inventory.Weapons).toEqual({ "Sword" })
 end)
+
+it("sends every update right away with AllowBatching off", function()
+	expect(Configuration.Get("AllowBatching")).toBe(true)
+
+	Configure({ AllowBatching = false })
+
+	local state = Seam.Value(1)
+	local seen = {}
+	Seam.OnChanged(state, function(_property, value)
+		table.insert(seen, value)
+	end)
+
+	local result = Seam.Batch(function()
+		state:Set(2)
+		expect(seen).toEqual({ 2 }) -- Not held until the batch ends
+		state:Set(3)
+		return "done"
+	end)
+
+	expect(result).toBe("done")
+	expect(seen).toEqual({ 2, 3 })
+
+	Configure({ AllowBatching = true })
+
+	Seam.Batch(function()
+		state:Set(4)
+		state:Set(5)
+	end)
+	expect(seen).toEqual({ 2, 3, 5 })
+end)

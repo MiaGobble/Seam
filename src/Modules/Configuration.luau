@@ -6,6 +6,7 @@ const DEFAULTS = {
 	MaxRenderedFPS = math.huge, -- How many times a second Rendered callbacks run
 	IgnoreValueType = false, -- Lets a Value change type after its first non-nil value
 	CloneTableValues = true, -- Values copy tables they are given, and copy along the path when edited
+	AllowBatching = true, -- Batches hold updates back until the outermost one ends
 	-- AnimationSignal starts unset, which means PreRender on the client and Heartbeat on the server
 }
 

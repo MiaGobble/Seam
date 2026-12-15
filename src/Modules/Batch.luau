@@ -14,6 +14,9 @@ export type Batch = {
 	SetGraphFlush : (graphFlush : () -> ()) -> (),
 } & ((callback : (...any) -> ...any, ...any) -> ...any)
 
+-- Imports
+local Configuration = require(script.Parent.Configuration)
+
 -- Variables
 local ActiveDepth = 0
 local PendingSignals : {[any] : BatchedArguments} = {}
@@ -56,8 +59,9 @@ function Batch.End()
 	end
 end
 
+-- With AllowBatching off, a batch still counts its depth but never holds updates back
 function Batch.IsOpen() : boolean
-	return ActiveDepth > 0
+	return ActiveDepth > 0 and Configuration.Get("AllowBatching")
 end
 
 function Batch.SetGraphFlush(graphFlush : () -> ())
@@ -68,7 +72,7 @@ end
 -- If there is no active batch, then the signal fires normally.
 -- Otherwise, it adds it to pending signals.
 function Batch.Fire(changedSignal : any, ... : any)
-	if ActiveDepth <= 0 then
+	if not Batch.IsOpen() then
 		changedSignal:Fire(...)
 		return
 	end

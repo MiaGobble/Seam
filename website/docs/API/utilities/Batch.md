@@ -16,6 +16,8 @@ Seam.Batch(Callback : (...any) -> ...any, ...any) -> ...any
 
 Wraps `Begin` / `End` around the callback. Errors are re-raised after the batch ends.
 
+With [`AllowBatching`](/docs/API/utilities/Configure#allowbatching-boolean) turned off, batches still run their callback but hold nothing back.
+
 ## Methods
 #### `Begin()`
 Starts (or nests) a batch transaction.
