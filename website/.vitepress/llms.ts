@@ -8,7 +8,10 @@ import {apiSidebar, tutorialsSidebar} from './sidebar'
 
 type Page = {title: string; link: string; description?: string; content: string}
 
-const INTRO = fs.readFileSync(new URL('./llms-intro.md', import.meta.url), 'utf8').trim()
+const readText = (file: string) => fs.readFileSync(new URL(file, import.meta.url), 'utf8').trim()
+
+// The rules live in their own file so the "Using Seam with AI" page can show the same text
+const INTRO = `${readText('./llms-intro.md')}\n\n${readText('./seam-rules.md')}`
 
 // Pages opt out with `llms: false`. Site-relative links become absolute, since these files are read outside the site.
 function readPages(items: DefaultTheme.SidebarItem[], srcDir: string): Page[] {
