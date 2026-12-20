@@ -9,11 +9,8 @@ const NOT_PROSE = /^(#|\||!\[|<|>|[-*+] |\d+\. )/
 
 const isProse = (line: string) => line.trim() !== '' && !NOT_PROSE.test(line.trim())
 
-// The first paragraph of a page already summarizes it, so it doubles as the meta description
-export function describePage(pageData: PageData, siteConfig: SiteConfig) {
-  if (pageData.description) return
-
-  const {content} = matter.read(path.join(siteConfig.srcDir, pageData.relativePath))
+// The first paragraph of a page already summarizes it, so it doubles as the page's description
+export function describeMarkdown(content: string) {
   const lines = content.replace(CODE_AND_CONTAINERS, '').split('\n')
   const start = lines.findIndex(isProse)
 
@@ -27,10 +24,16 @@ export function describePage(pageData: PageData, siteConfig: SiteConfig) {
     .replace(/[*`]/g, '')
     .trim()
 
-  pageData.description =
-    text.length > MAX_DESCRIPTION_LENGTH
-      ? `${text.slice(0, text.lastIndexOf(' ', MAX_DESCRIPTION_LENGTH - 3))}...`
-      : text
+  return text.length > MAX_DESCRIPTION_LENGTH
+    ? `${text.slice(0, text.lastIndexOf(' ', MAX_DESCRIPTION_LENGTH - 3))}...`
+    : text
+}
+
+export function describePage(pageData: PageData, siteConfig: SiteConfig) {
+  if (pageData.description) return
+
+  const {content} = matter.read(path.join(siteConfig.srcDir, pageData.relativePath))
+  pageData.description = describeMarkdown(content)
 }
 
 export function seoHead({pageData, title, description}: TransformContext): HeadConfig[] {

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 4
 aside: false
+llms: false
 # Each clip is a YouTube video ID with the game and feature it shows:
 # - game: Game name
 #   feature: Feature name

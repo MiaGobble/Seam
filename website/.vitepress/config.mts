@@ -1,5 +1,6 @@
 import {defineConfig} from 'vitepress'
 import {apiMarkdown} from './apiMarkdown'
+import {buildLlms} from './llms'
 import {buildFeed, SITE_URL} from './feed'
 import {describePage, seoHead} from './seo'
 import {apiSidebar, blogSidebar, tutorialsSidebar} from './sidebar'
@@ -66,5 +67,8 @@ export default defineConfig({
   },
 
   transformHead: seoHead,
-  buildEnd: buildFeed,
+  async buildEnd(config) {
+    await buildFeed(config)
+    buildLlms(config)
+  },
 })
