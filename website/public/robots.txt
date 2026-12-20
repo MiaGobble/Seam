@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://seam.igottic.com/sitemap.xml

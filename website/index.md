@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Seam
+title: Seam | States and animation for Roblox
 titleTemplate: false
 ---
 
