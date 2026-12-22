@@ -170,6 +170,14 @@ local function RunDeferredFlush()
 	end
 end
 
+-- Every deferred flush runs on this one thread, because starting a new one each time costs more than a small flush
+local FlushThread = coroutine.create(function()
+	while true do
+		RunDeferredFlush()
+		coroutine.yield()
+	end
+end)
+
 -- Flushes what is queued, unless an outer call will. With DeferUpdates on, only an immediate node flushes right away.
 @native
 function Scheduler.RequestFlush(isImmediate : boolean?)
@@ -177,11 +185,8 @@ function Scheduler.RequestFlush(isImmediate : boolean?)
 		return
 	end
 
-	local BeImmediate = false
-
-	if not IsFlushDeferred then
-		BeImmediate = isImmediate or not Configuration.Get("DeferUpdates")
-	end
+	-- The setting is only read when no flush is waiting yet
+	local BeImmediate = isImmediate or (not IsFlushDeferred and not Configuration.Get("DeferUpdates"))
 
 	if Batch.IsOpen() then
 		Hold.IsActive = true
@@ -192,7 +197,7 @@ function Scheduler.RequestFlush(isImmediate : boolean?)
 
 		if not IsFlushDeferred then
 			IsFlushDeferred = true
-			task.defer(RunDeferredFlush)
+			task.defer(FlushThread)
 		end
 	end
 end
