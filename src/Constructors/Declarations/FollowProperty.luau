@@ -1,70 +1,23 @@
--- Types
-type EventBinding = {
-	Destroy : (self : EventBinding) -> (),
-	Bind : (self : EventBinding, object : Instance, valueState : any) -> (() -> ())?,
-}
-
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local CreateBinding = require(Modules.CreateBinding)
 local Descriptions = require(Modules.Descriptions)
 
-return Descriptions.Describe(function(propertyName : string) : EventBinding
-	local EventBinding = {} :: EventBinding
-	local ActiveConnections = setmetatable({}, {__mode = "k"})
-
-	local function CleanupObjectConnection(object : Instance)
-		local ConnectionBucket = ActiveConnections[object]
-
-		if ConnectionBucket == nil then
-			return
-		end
-
-		if ConnectionBucket.PropertyConnection ~= nil and ConnectionBucket.PropertyConnection.Connected then
-			ConnectionBucket.PropertyConnection:Disconnect()
-		end
-
-		if ConnectionBucket.DestroyingConnection ~= nil and ConnectionBucket.DestroyingConnection.Connected then
-			ConnectionBucket.DestroyingConnection:Disconnect()
-		end
-
-		ActiveConnections[object] = nil
-	end
-
-	EventBinding.__SEAM_INDEX = "FollowProperty"
-
-	function EventBinding.Destroy(_ : EventBinding)
-		for object in ActiveConnections do
-			CleanupObjectConnection(object)
-		end
-	end
-
-	function EventBinding.Bind(_ : EventBinding, object : Instance, valueState : any)
-		-- Literally just a simple connection and value update
-		CleanupObjectConnection(object)
-
-		local PropertyConnection = object:GetPropertyChangedSignal(propertyName):Connect(function()
-			local PropertyValue = object[propertyName]
+return Descriptions.Describe(function(propertyName : string)
+	return CreateBinding("FollowProperty", function(bucket, object : Instance, valueState : any) : () -> ()
+		bucket:Add(object:GetPropertyChangedSignal(propertyName):Connect(function()
+			local PropertyValue = (object :: any)[propertyName]
 
 			if PropertyValue == valueState:Get() then
 				return
 			end
 
 			valueState:Set(PropertyValue)
-		end)
+		end))
 
-		local DestroyingConnection = object.Destroying:Connect(function()
-			CleanupObjectConnection(object)
-		end)
+		local StopFollowing = bucket:GetWrappedDestroy()
+		bucket:Add(object.Destroying:Once(StopFollowing))
 
-		ActiveConnections[object] = {
-			PropertyConnection = PropertyConnection,
-			DestroyingConnection = DestroyingConnection,
-		}
-
-		return function()
-			CleanupObjectConnection(object)
-		end
-	end
-
-	return EventBinding
+		return StopFollowing
+	end)
 end, {Scoping = "Forbidden"})
