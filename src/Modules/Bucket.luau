@@ -186,6 +186,23 @@ function Bucket.Remove(self : Bucket, object : any)
 	end
 end
 
+-- Makes Destroy clean the newest object first, for cleanups that undo each other in layers
+function Bucket.Reverse(self : Bucket)
+	if self.IsCleaning then
+		error("Can't reverse bucket when cleaning")
+	end
+
+	local Queue = self.CleanupQueue
+	local ReversedQueue = {}
+
+	for index = #Queue - 1, 1, -2 do
+		table.insert(ReversedQueue, Queue[index])
+		table.insert(ReversedQueue, Queue[index + 1])
+	end
+
+	self.CleanupQueue = ReversedQueue
+end
+
 function Bucket.GetWrappedDestroy(self : Bucket)
 	return function()
 		self:Destroy()

@@ -106,3 +106,20 @@ it("rejects new work while cleaning and validates promises", function()
 	live:Destroy()
 	expect(running.isCancelled).toBe(true)
 end)
+
+it("cleans the newest object first after a reverse", function()
+	local bucket = Bucket.new()
+	local cleaned = {}
+
+	for index = 1, 3 do
+		bucket:Add({
+			Destroy = function()
+				table.insert(cleaned, index)
+			end,
+		})
+	end
+
+	bucket:Reverse()
+	bucket:Destroy()
+	expect(cleaned).toEqual({ 3, 2, 1 })
+end)

@@ -5,6 +5,7 @@ type Properties = {[any] : any}
 type Log = {[Instance] : Properties}
 type StyleRule = {Selector : string, Properties : Properties}
 type ScopeLike = {
+	Bucket : any,
 	AddObject : (self : ScopeLike, object : any) -> any,
 	Destroy : (self : ScopeLike) -> (),
 }
@@ -261,6 +262,8 @@ function StyleSheet.new() : StyleSheetInstance
 		end
 
 		if ApplyScope then
+			-- Two rules can set the same attribute, so the newest is undone first to get back to the original
+			ApplyScope.Bucket:Reverse()
 			ApplyScope:Destroy()
 		end
 	end
