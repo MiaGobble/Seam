@@ -6,7 +6,7 @@ local StateManager = require(Modules.StateManager)
 local IsValueChanged = require(Modules.IsValueChanged)
 
 -- Variables
-local IsWaiting = Graph.IsWaiting -- Every read calls it, so it skips the lookup
+local Hold = Graph.Hold
 
 -- Called by the graph when a source changed, or by Get when the value is stale.
 local function Update(self)
@@ -31,7 +31,12 @@ local function Update(self)
 end
 
 local function Get(self) : any
-	if self.Status == "Clean" and IsWaiting() then
+	if self.Status == "Clean" and self.IsInitialized then
+		-- Nearly every read ends here
+		if not Hold.IsActive then
+			return self.__SEAM_VALUE
+		end
+
 		Graph.Refresh(self)
 	end
 

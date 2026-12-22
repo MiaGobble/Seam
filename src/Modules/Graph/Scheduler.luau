@@ -27,7 +27,12 @@ type Node = any
 local Batch = require(script.Parent.Parent.Batch)
 local Configuration = require(script.Parent.Parent.Configuration)
 
+-- IsActive is true while a batch or DeferUpdates holds updates back, so a clean computed can still hold an old value.
+-- It is a table so that a read, which checks it every time, does not pay for a function call.
+Scheduler.Hold = {IsActive = false}
+
 -- Variables
+local Hold = Scheduler.Hold
 local Buckets : {[number] : {Node}} = {} -- Queued nodes, by rank
 local BucketSizes : {[number] : number} = {}
 local LowestRank = math.huge -- math.huge means nothing is queued
@@ -41,10 +46,6 @@ local PassEndRank = 0
 local RunningNode : Node = nil
 local CaptureEvaluation : () -> (Node, number, number)
 local RestoreEvaluation : (reader : Node, evaluatingCount : number, depth : number) -> ()
-
-local function CanFlushNow() : boolean
-	return OpenNotifyCount == 0 and not IsFlushing and not Batch.IsOpen()
-end
 
 -- A computed with no readers can wait until something reads it. Effects and listeners have no Get, so they always run.
 local function CanWaitForRead(node : Node) : boolean
@@ -132,6 +133,7 @@ function Scheduler.Flush()
 	end
 
 	IsFlushing = true
+	Hold.IsActive = false
 
 	-- A flush can start inside another node's callback, so an error only undoes what this flush began
 	local Reader, EvaluatingCount, Depth = CaptureEvaluation()
@@ -171,22 +173,22 @@ end
 -- Flushes what is queued, unless an outer call will. With DeferUpdates on, only an immediate node flushes right away.
 @native
 function Scheduler.RequestFlush(isImmediate : boolean?)
-	if LowestRank == math.huge or not CanFlushNow() then
+	if LowestRank == math.huge or OpenNotifyCount > 0 or IsFlushing then
 		return
 	end
 
-	if isImmediate or not Configuration.Get("DeferUpdates") then
+	if Batch.IsOpen() then
+		Hold.IsActive = true
+	elseif isImmediate or not Configuration.Get("DeferUpdates") then
 		Scheduler.Flush()
-	elseif not IsFlushDeferred then
-		IsFlushDeferred = true
-		task.defer(RunDeferredFlush)
-	end
-end
+	else
+		Hold.IsActive = true
 
--- True while a write has not reached everything that depends on it, so a clean computed can still hold an old value
-@native
-function Scheduler.IsWaiting() : boolean
-	return LowestRank ~= math.huge and not IsFlushing
+		if not IsFlushDeferred then
+			IsFlushDeferred = true
+			task.defer(RunDeferredFlush)
+		end
+	end
 end
 
 function Scheduler.GetWriteCount() : number

@@ -70,7 +70,7 @@ Graph.Evaluate = Tracking.Evaluate
 Graph.Commit = Tracking.Commit
 Graph.Pull = Pull.Run
 Graph.Refresh = Pull.Refresh
-Graph.IsWaiting = Scheduler.IsWaiting
+Graph.Hold = Scheduler.Hold
 Graph.SetImmediate = Edges.SetImmediate
 
 local function UpdateListener(node : any)

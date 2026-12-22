@@ -191,3 +191,97 @@ it("still runs a waiting flush after deferring is turned off", function()
 	task.wait()
 	expect(seen).toEqual({ 1 })
 end)
+
+it("never reads an old value or misses a listener in random graphs", function()
+	local seed = 1
+
+	local function pick(low, high)
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return low + math.floor(seed / 65536) % (high - low + 1)
+	end
+
+	-- Returns the states, and for each one a function that works its value out from scratch
+	local function createGraph(valueCount, computedCount)
+		local states, expected = {}, {}
+
+		for index = 1, valueCount do
+			local value = Value(pick(0, 5))
+			states[index] = value
+			expected[index] = function()
+				return value:Get()
+			end
+		end
+
+		for index = valueCount + 1, valueCount + computedCount do
+			local first, second, third = pick(1, index - 1), pick(1, index - 1), pick(1, index - 1)
+			local limit = pick(2, 7)
+
+			-- Which states it reads depends on the first one
+			local function combine(read)
+				local start = read(first)
+				return (start + read(if start % 2 == 0 then second else third)) % limit
+			end
+
+			states[index] = Computed(function(use)
+				return combine(function(source)
+					return use(states[source])
+				end)
+			end)
+			expected[index] = function()
+				return combine(function(source)
+					return expected[source]()
+				end)
+			end
+		end
+
+		return states, expected
+	end
+
+	local function checkGraph(isDeferred)
+		local valueCount = pick(1, 4)
+		local states, expected = createGraph(valueCount, pick(2, 10))
+		local lastSeen = {}
+
+		for _ = 1, pick(1, 4) do
+			local index = pick(1, #states)
+			lastSeen[index] = states[index]:Get()
+			OnChanged(states[index], function(_, value)
+				lastSeen[index] = value
+			end)
+		end
+
+		if pick(1, 3) == 1 then
+			Seam.Immediate(states[pick(1, #states)])
+		end
+
+		local function writeAndRead()
+			for _ = 1, 10 do
+				local index = pick(1, #states)
+				states[pick(1, valueCount)]:Set(pick(0, 5))
+				expect(states[index]:Get()).toBe(expected[index]())
+			end
+		end
+
+		writeAndRead()
+		Batch(writeAndRead)
+		writeAndRead()
+
+		if isDeferred then
+			task.wait()
+		end
+
+		for index, value in lastSeen do
+			expect(value).toBe(expected[index]())
+		end
+	end
+
+	for _ = 1, 100 do
+		checkGraph(false)
+	end
+
+	whileDeferred(function()
+		for _ = 1, 100 do
+			checkGraph(true)
+		end
+	end)
+end)
