@@ -1,9 +1,10 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 
-return function(sequenceKeyframes : {{any}}) : any
+return Descriptions.Describe(function(sequenceKeyframes : {{any}}) : any
 	local CurrentTime = 0
 	local PlayedIndexes = {}
 	local EventSequenceInstance = {}
@@ -105,4 +106,4 @@ return function(sequenceKeyframes : {{any}}) : any
 	EventSequenceInstance.Destroy = EventSequenceInstance.Stop
 
 	return EventSequenceInstance
-end
+end, {Scoping = "Allowed"})

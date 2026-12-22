@@ -16,6 +16,7 @@ export type Batch = {
 
 -- Imports
 local Configuration = require(script.Parent.Configuration)
+local Descriptions = require(script.Parent.Descriptions)
 
 -- Variables
 local ActiveDepth = 0
@@ -98,14 +99,8 @@ function Batch.__call(_, callback : (...any) -> ...any, ... : any)
 	return table.unpack(Results, 2, Results.n)
 end
 
-function Batch.__index(_, key : string)
-	if key == "__SEAM_CAN_BE_SCOPED" then
-		return false
-	end
+Batch.__index = Batch
 
-	return rawget(Batch, key)
-end
-
-local Meta = setmetatable({}, Batch)
+local Meta = Descriptions.Describe(setmetatable({}, Batch), {Scoping = "Forbidden"})
 
 return Meta :: Batch

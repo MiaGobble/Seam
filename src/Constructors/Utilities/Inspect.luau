@@ -1,8 +1,9 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 
-return function(object : any, debugName : string)
+return Descriptions.Describe(function(object : any, debugName : string)
 	if not debugName then
 		error("Expected DebugName, got nil")
 	end
@@ -14,4 +15,4 @@ return function(object : any, debugName : string)
 	return Graph.Listen(object, function()
 		print(`SEAM_{debugName} = {object:Get()}`)
 	end)
-end
+end, {Scoping = "Allowed"})

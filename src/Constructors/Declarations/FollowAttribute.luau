@@ -4,7 +4,11 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, valueState : any) -> (() -> ())?,
 }
 
-return function(attributeName : string) : EventBinding
+-- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
+
+return Descriptions.Describe(function(attributeName : string) : EventBinding
 	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
@@ -27,7 +31,6 @@ return function(attributeName : string) : EventBinding
 	end
 
 	EventBinding.__SEAM_INDEX = "FollowAttribute"
-	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	function EventBinding.Destroy(_ : EventBinding)
 		for object in ActiveConnections do
@@ -64,4 +67,4 @@ return function(attributeName : string) : EventBinding
 	end
 
 	return EventBinding
-end
+end, {Scoping = "Forbidden"})

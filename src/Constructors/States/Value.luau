@@ -1,5 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local IsValueChanged = require(Modules.IsValueChanged)
@@ -177,7 +178,7 @@ local function TableSet(self, newTargetValue : any, path : {any}?)
 	CommitTable(self, NewRoot)
 end
 
-return function(thisValue : any)
+return Descriptions.Describe(function(thisValue : any)
 	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
 
 	if ValueType == "table" and Configuration.Get("CloneTableValues") then
@@ -201,4 +202,4 @@ return function(thisValue : any)
 		TableRemove = TableRemove,
 		TableSet = TableSet,
 	}
-end
+end, {Scoping = "Allowed"})

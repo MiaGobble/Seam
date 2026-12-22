@@ -1,5 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
@@ -7,7 +8,7 @@ local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 local FrameLimiter = require(Modules.FrameLimiter)
 
-return function(callback : (number) -> any?)
+return Descriptions.Describe(function(callback : (number) -> any?)
 	-- The callback runs every frame. Listeners wake only when the value changes.
 	local BucketInstance = Bucket.new()
 	local CurrentValue = nil
@@ -66,4 +67,4 @@ return function(callback : (number) -> any?)
 	}
 
 	return ActiveComputation
-end
+end, {Scoping = "Allowed"})

@@ -2,6 +2,7 @@
 local Constructors = script.Parent.Parent.Parent
 local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
@@ -77,7 +78,7 @@ local function ConvertValueToUnpackedSprings(value : any)
 	return UnpackedValue
 end
 
-return function(value : any, speed : any, dampening : any)
+return Descriptions.Describe(function(value : any, speed : any, dampening : any)
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
 	local UnpackedSprings = ConvertValueToUnpackedSprings(CurrentTarget)
@@ -333,4 +334,4 @@ return function(value : any, speed : any, dampening : any)
 	end)
 
 	return ActiveValue
-end
+end, {Scoping = "Allowed"})

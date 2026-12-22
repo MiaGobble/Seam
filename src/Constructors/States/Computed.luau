@@ -1,5 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local IsValueChanged = require(Modules.IsValueChanged)
@@ -57,10 +58,10 @@ const COMPUTED_TEMPLATE = Graph.CreateTemplate({
 	Destroy = Destroy,
 }, Update)
 
-return function(callback : ((value : any) -> any) -> any?)
+return Descriptions.Describe(function(callback : ((value : any) -> any) -> any?)
 	local ActiveComputation = table.clone(COMPUTED_TEMPLATE)
 
 	ActiveComputation.Callback = callback
 
 	return ActiveComputation
-end
+end, {Scoping = "Allowed"})

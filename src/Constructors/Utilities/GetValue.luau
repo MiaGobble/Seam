@@ -1,7 +1,9 @@
 -- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local IsState = require(script.Parent.IsState)
 
-return function(state : any?) : any?
+return Descriptions.Describe(function(state : any?) : any?
 	-- Nothing exists? No problem.
 	if state == nil then
 		return nil
@@ -14,4 +16,4 @@ return function(state : any?) : any?
 
 	-- Just normal userdata? That's cool too.
 	return state
-end
+end, {Scoping = "Forbidden"})

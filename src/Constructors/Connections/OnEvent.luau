@@ -4,12 +4,15 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> RBXScriptConnection,
 }
 
-return function(eventName : string) : EventBinding
+-- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
+
+return Descriptions.Describe(function(eventName : string) : EventBinding
 	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
 	EventBinding.__SEAM_INDEX = "OnEvent"
-	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	function EventBinding.Destroy(_ : EventBinding)
 		for object, connection in ActiveConnections do
@@ -35,4 +38,4 @@ return function(eventName : string) : EventBinding
 	end
 
 	return EventBinding
-end
+end, {Scoping = "Allowed"})

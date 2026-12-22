@@ -4,6 +4,7 @@ local Modules = Constructors.Parent.Modules
 local Memory = Constructors.Memory
 local Bucket = require(Modules.Bucket)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
+local Descriptions = require(Modules.Descriptions)
 local Computed = require(script.Parent.Computed)
 local Scope = require(Memory.Scope)
 
@@ -35,7 +36,7 @@ local function BuildEntry(entryScopes : {[any] : any}, entriesScope : any, callb
 	return callback(use, index, value, entryScopes[index])
 end
 
-return function(trackedValue : any, callback : (use : (any) -> any, index : any, value : any, entryScope : any) -> any, isEqual : ((oldValue : any, newValue : any) -> boolean)?, scope : any?)
+local function ForPairs(trackedValue : any, callback : (use : (any) -> any, index : any, value : any, entryScope : any) -> any, isEqual : ((oldValue : any, newValue : any) -> boolean)?, scope : any?)
 	local LastValues = {}
 	local OutputtedValues = {}
 	local EntryScopes = {}
@@ -87,3 +88,12 @@ return function(trackedValue : any, callback : (use : (any) -> any, index : any,
 
 	return ActiveComputation
 end
+
+return Descriptions.Describe(ForPairs, {
+	Scoping = "Allowed",
+
+	-- Made through a scope, each entry gets an inner scope of it
+	CallInScope = function(scope : any, trackedValue : any, callback : any, isEqual : any)
+		return ForPairs(trackedValue, callback, isEqual, scope)
+	end,
+})

@@ -56,3 +56,9 @@ it("warns when a state type does not match the property", function()
 
 	expect(takeWarns()[1]).toContain("expected type")
 end)
+
+it("rejects a constructor that is not a property key", function()
+	expect(function()
+		Seam.New("Folder", { [Seam.Value] = 1 })
+	end).toThrow("invalid index type")
+end)

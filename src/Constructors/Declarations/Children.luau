@@ -1,5 +1,6 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 
 local function SetParent(child : Instance, parent : Instance)
@@ -51,7 +52,7 @@ local function GetOldChildren(oldChildren : {Instance}, newChildren : {Instance}
 	return DifferenceSet
 end
 
-return function(object : Instance, children : any) : {Destroy : () -> ()} | {Instance}
+return Descriptions.Describe(function(object : Instance, children : any) : {Destroy : () -> ()} | {Instance}
 	if typeof(children) ~= "table" or children.__SEAM_OBJECT ~= "ComputedInstance" then
 		return ApplyChildren(object, children)
 	end
@@ -96,4 +97,4 @@ return function(object : Instance, children : any) : {Destroy : () -> ()} | {Ins
 	end
 
 	return Cleanup
-end
+end, {Scoping = "Forbidden", IsPropertyKey = true})

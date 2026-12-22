@@ -2,6 +2,7 @@
 local Constructors = script.Parent.Parent
 local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Computed = require(script.Parent.Computed)
 local Value = require(script.Parent.Value)
 local GetValue = require(Utilities.GetValue)
@@ -47,7 +48,7 @@ local function GetBezierValue(alphaValue : number, originValue : any, midpointVa
 	return ValuePacker.PackValue(UnpackedBezier, valueType)
 end
 
-return function(alpha : any, origin : any, midpoint : any, target : any)
+return Descriptions.Describe(function(alpha : any, origin : any, midpoint : any, target : any)
 	local BucketInstance = Bucket.new()
 	local AlphaValue = Value(GetValue(alpha))
 	local OriginValue = Value(GetValue(origin))
@@ -201,4 +202,4 @@ return function(alpha : any, origin : any, midpoint : any, target : any)
 	end))
 
 	return ActiveValue
-end
+end, {Scoping = "Allowed"})

@@ -33,13 +33,10 @@ local Constructors = script.Parent.Parent
 local Memory = Constructors.Memory
 local Modules = Constructors.Parent.Modules
 local Scope = require(Memory.Scope)
-local ConstructorMetadata = require(Modules.ConstructorMetadata)
+local Descriptions = require(Modules.Descriptions)
 
 -- Variables
 local ActiveStyleSheets : {[Instance] : StyleSheetInstance} = {}
-
-StyleSheet.__SEAM_INDEX = "StyleSheet"
-StyleSheet.__SEAM_CAN_BE_SCOPED = false
 
 local function TrackResult(scope : ScopeLike, result : any)
 	if result == nil then
@@ -98,7 +95,7 @@ local function ApplyProperties(instance : Instance, properties : Properties, sco
 			continue
 		end
 
-		if ConstructorMetadata.GetType(propertyName) == "index" then
+		if Descriptions.IsPropertyKey(propertyName) then
 			TrackResult(scope, propertyName(instance, value))
 			continue
 		end
@@ -292,7 +289,4 @@ local StyleSheetCallable = setmetatable({
 	group = StyleSheet.group,
 }, {__call = ApplyStyleSheet})
 
-StyleSheetCallable.__SEAM_INDEX = StyleSheet.__SEAM_INDEX
-StyleSheetCallable.__SEAM_CAN_BE_SCOPED = StyleSheet.__SEAM_CAN_BE_SCOPED
-
-return StyleSheetCallable
+return Descriptions.Describe(StyleSheetCallable, {Scoping = "Forbidden", IsPropertyKey = true})

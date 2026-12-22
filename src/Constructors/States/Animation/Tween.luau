@@ -5,6 +5,7 @@ const TweenService = game:GetService("TweenService")
 local Constructors = script.Parent.Parent.Parent
 local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
@@ -14,7 +15,7 @@ local Bucket = require(Modules.Bucket)
 local IsValueChanged = require(Modules.IsValueChanged)
 local Follow = require(Modules.Follow)
 
-return function(value : any, tweenInformation : any)
+return Descriptions.Describe(function(value : any, tweenInformation : any)
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
 
@@ -169,4 +170,4 @@ return function(value : any, tweenInformation : any)
 	end)
 
 	return ActiveValue
-end
+end, {Scoping = "Allowed"})

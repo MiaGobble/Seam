@@ -4,12 +4,15 @@ type EventBinding = {
 	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> (),
 }
 
-return function(attributeName : string)
+-- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
+
+return Descriptions.Describe(function(attributeName : string)
 	local EventBinding = {} :: EventBinding
 	local ActiveConnections = setmetatable({}, {__mode = "k"})
 
 	EventBinding.__SEAM_INDEX = "OnAttributeChanged"
-	EventBinding.__SEAM_CAN_BE_SCOPED = false
 
 	function EventBinding.Destroy(_ : EventBinding)
 		for object, connection in ActiveConnections do
@@ -33,4 +36,4 @@ return function(attributeName : string)
 	end
 
 	return EventBinding
-end
+end, {Scoping = "Allowed"})
