@@ -4,12 +4,13 @@ local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Computed = require(script.Parent.Computed)
-local Value = require(script.Parent.Value)
 local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
-local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 local ValuePacker = require(Modules.ValuePacker)
-local Bucket = require(Modules.Bucket)
+
+-- Constants
+const INPUT_NAMES = {"Alpha", "Origin", "Midpoint", "Target"}
 
 local function ClampAlpha(alphaValue : number) : number
 	return math.clamp(alphaValue, 0, 1)
@@ -48,158 +49,88 @@ local function GetBezierValue(alphaValue : number, originValue : any, midpointVa
 	return ValuePacker.PackValue(UnpackedBezier, valueType)
 end
 
-return Descriptions.Describe(function(alpha : any, origin : any, midpoint : any, target : any)
-	local BucketInstance = Bucket.new()
-	local AlphaValue = Value(GetValue(alpha))
-	local OriginValue = Value(GetValue(origin))
-	local MidpointValue = Value(GetValue(midpoint))
-	local TargetValue = Value(GetValue(target))
-	local ValueType = typeof(OriginValue:Get())
-	local ActiveValue : any
+return Descriptions.Describe(function(alpha : any, origin : any, midpoint : any, target : any) : Types.BezierInstance<any>
+	local ValueType = typeof(GetValue(origin))
 
-	local function BindInput(source : any, targetState : any)
-		targetState:Set(GetValue(source))
+	-- Each input is a constant or a state. The curve reads them through this source, so replacing one updates it.
+	local Inputs = {Alpha = alpha, Origin = origin, Midpoint = midpoint, Target = target}
+	local InputSource = {__SEAM_STATE = true}
 
-		if typeof(source) == "table" and source.__SEAM_STATE == true then
-			return Graph.Listen(source, function()
-				targetState:Set(GetValue(source))
-			end)
-		end
-
-		return nil
+	function InputSource.Get()
+		return Inputs
 	end
 
-	if typeof(AlphaValue:Get()) ~= "number" then
-		error("Bezier alpha must resolve to a number")
-	end
-
-	if typeof(MidpointValue:Get()) ~= ValueType or typeof(TargetValue:Get()) ~= ValueType then
-		error("Bezier origin, midpoint, and target must resolve to the same type")
-	end
-
-	local BoundInputConnections = {
-		Alpha = BindInput(alpha, AlphaValue),
-		Origin = BindInput(origin, OriginValue),
-		Midpoint = BindInput(midpoint, MidpointValue),
-		Target = BindInput(target, TargetValue),
-	}
-
-	local ComputedValue = Computed(function(use)
-		local CurrentAlpha = use(AlphaValue)
-		local CurrentOrigin = use(OriginValue)
-		local CurrentMidpoint = use(MidpointValue)
-		local CurrentTarget = use(TargetValue)
-
-		if typeof(CurrentAlpha) ~= "number" then
+	local function AssertValidInput(name : string, value : any)
+		if name == "Alpha" and typeof(value) ~= "number" then
 			error("Bezier alpha must resolve to a number")
-		end
-
-		if typeof(CurrentOrigin) ~= ValueType or typeof(CurrentMidpoint) ~= ValueType or typeof(CurrentTarget) ~= ValueType then
+		elseif name ~= "Alpha" and typeof(value) ~= ValueType then
 			error("Bezier origin, midpoint, and target must resolve to the same type")
 		end
+	end
 
-		return GetBezierValue(ClampAlpha(CurrentAlpha), CurrentOrigin, CurrentMidpoint, CurrentTarget, ValueType)
+	local function SetInputs(names : {string}, newInput : any)
+		for _, name in names do
+			AssertValidInput(name, GetValue(newInput))
+			Inputs[name] = newInput
+		end
+
+		Graph.Notify(InputSource)
+	end
+
+	for _, name in INPUT_NAMES do
+		AssertValidInput(name, GetValue(Inputs[name]))
+	end
+
+	-- The curve is a computed, with the inputs' getters and setters added
+	local ActiveBezier : any = Computed(function(use)
+		local CurrentInputs = use(InputSource)
+		local Values = {}
+
+		for _, name in INPUT_NAMES do
+			Values[name] = use(CurrentInputs[name])
+			AssertValidInput(name, Values[name])
+		end
+
+		return GetBezierValue(ClampAlpha(Values.Alpha), Values.Origin, Values.Midpoint, Values.Target, ValueType)
 	end)
 
-	BucketInstance:Add(AlphaValue)
-	BucketInstance:Add(OriginValue)
-	BucketInstance:Add(MidpointValue)
-	BucketInstance:Add(TargetValue)
-	BucketInstance:Add(ComputedValue)
+	ActiveBezier.__SEAM_OBJECT = "Bezier"
 
-	local function RebindInput(key : string, source : any, targetState : any)
-		local CurrentConnection = BoundInputConnections[key]
-
-		if CurrentConnection ~= nil and CurrentConnection.Connected then
-			CurrentConnection:Disconnect()
-		end
-
-		BoundInputConnections[key] = BindInput(source, targetState)
+	function ActiveBezier.GetAlpha() : any
+		return Inputs.Alpha
 	end
 
-	local function Get() : any
-		return ComputedValue:Get()
+	function ActiveBezier.SetAlpha(_, newAlpha : any)
+		SetInputs({"Alpha"}, newAlpha)
 	end
 
-	local function Set(_, newValue : any)
-		origin = newValue
-		midpoint = newValue
-		target = newValue
-		RebindInput("Origin", newValue, OriginValue)
-		RebindInput("Midpoint", newValue, MidpointValue)
-		RebindInput("Target", newValue, TargetValue)
+	function ActiveBezier.GetOrigin() : any
+		return Inputs.Origin
 	end
 
-	local function GetOrigin() : any
-		return origin
+	function ActiveBezier.SetOrigin(_, newOrigin : any)
+		SetInputs({"Origin"}, newOrigin)
 	end
 
-	local function SetOrigin(_, newOrigin : any)
-		origin = newOrigin
-		RebindInput("Origin", newOrigin, OriginValue)
+	function ActiveBezier.GetMidpoint() : any
+		return Inputs.Midpoint
 	end
 
-	local function GetMidpoint() : any
-		return midpoint
+	function ActiveBezier.SetMidpoint(_, newMidpoint : any)
+		SetInputs({"Midpoint"}, newMidpoint)
 	end
 
-	local function SetMidpoint(_, newMidpoint : any)
-		midpoint = newMidpoint
-		RebindInput("Midpoint", newMidpoint, MidpointValue)
+	function ActiveBezier.GetTarget() : any
+		return Inputs.Target
 	end
 
-	local function GetTarget() : any
-		return target
+	function ActiveBezier.SetTarget(_, newTarget : any)
+		SetInputs({"Target"}, newTarget)
 	end
 
-	local function SetTarget(_, newTarget : any)
-		target = newTarget
-		RebindInput("Target", newTarget, TargetValue)
+	function ActiveBezier.Set(_, newValue : any)
+		SetInputs({"Origin", "Midpoint", "Target"}, newValue)
 	end
 
-	local function GetAlpha() : any
-		return alpha
-	end
-
-	local function SetAlpha(_, newAlpha : any)
-		alpha = newAlpha
-		RebindInput("Alpha", newAlpha, AlphaValue)
-	end
-
-	local function Destroy()
-		for _, connection in BoundInputConnections do
-			if connection ~= nil and connection.Connected then
-				connection:Disconnect()
-			end
-		end
-
-		table.clear(BoundInputConnections)
-		BucketInstance:Destroy()
-		BucketInstance = nil
-	end
-
-	ActiveValue = {
-		__SEAM_STATE = true,
-		__SEAM_OBJECT = "Bezier",
-		__SEAM_BUCKET = BucketInstance,
-		Get = Get,
-		Set = Set,
-		GetOrigin = GetOrigin,
-		SetOrigin = SetOrigin,
-		GetMidpoint = GetMidpoint,
-		SetMidpoint = SetMidpoint,
-		GetTarget = GetTarget,
-		SetTarget = SetTarget,
-		GetAlpha = GetAlpha,
-		SetAlpha = SetAlpha,
-		Bind = StateManager.Bind,
-		OnAttached = StateManager.OnAttached,
-		Destroy = Destroy,
-	}
-
-	BucketInstance:Add(Graph.Listen(ComputedValue, function()
-		Graph.Notify(ActiveValue)
-	end))
-
-	return ActiveValue
+	return ActiveBezier
 end, {Scoping = "Allowed"})
