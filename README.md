@@ -8,6 +8,8 @@ In this example, Seam can do all of this for you with just two things: a value t
 ## Why is Seam better than others?
 Seam is one of the many declarative and reactive state libraries out there. Asking why this is better is a fair question!
 
+In short: **Seam is more performant, feature-rich, and easy-to-use than other declarative + reactive state libraries.**
+
 To begin, it has all of the stuff you would expect out of it, including:
 * Source states ("Value") and reaction states (e.g. "Computed" or "Effect")
 * Core animation states (Spring and Tween)
@@ -33,7 +35,7 @@ Seam is incredibly performant, making it a competitive option for your UI and ga
 
 Below are some reactivity benchmarks compared to other libraries, including bleeding-edge ones. It also includes an old version of Seam (v1.1.0) to compare performance gains in Seam v2.0.
 
-Seam sits just around the performance of bleeding-edge libraries, and crushes established giants.
+Seam sits just around the performance of bleeding-edge libraries, and crushes established giants. It's leagues faster than Fusion and React-luau, and hovers near the performance of Vide and Charm.
 
 ![](./img/chart.svg)
 

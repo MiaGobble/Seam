@@ -1,6 +1,8 @@
 import {defineConfig} from 'vitepress'
 import {apiMarkdown} from './apiMarkdown'
-import {buildFeed} from './feed'
+import {buildLlms} from './llms'
+import {buildFeed, SITE_URL} from './feed'
+import {describePage, seoHead} from './seo'
 import {apiSidebar, blogSidebar, tutorialsSidebar} from './sidebar'
 
 export default defineConfig({
@@ -10,6 +12,7 @@ export default defineConfig({
   cleanUrls: true,
   appearance: 'force-dark',
   srcExclude: ['README.md'],
+  sitemap: {hostname: SITE_URL},
 
   head: [
     ['link', {rel: 'icon', href: '/img/favicon.ico'}],
@@ -26,8 +29,10 @@ export default defineConfig({
     },
   },
 
-  // API pages get their own styling, and list every method in the page outline
-  transformPageData(pageData) {
+  transformPageData(pageData, {siteConfig}) {
+    describePage(pageData, siteConfig)
+
+    // API pages get their own styling, and list every method in the page outline
     if (!pageData.relativePath.startsWith('docs/API/')) {
       return
     }
@@ -61,5 +66,9 @@ export default defineConfig({
     },
   },
 
-  buildEnd: buildFeed,
+  transformHead: seoHead,
+  async buildEnd(config) {
+    await buildFeed(config)
+    buildLlms(config)
+  },
 })

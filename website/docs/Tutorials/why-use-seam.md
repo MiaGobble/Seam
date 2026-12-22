@@ -12,6 +12,8 @@ In this example, Seam can do all of this for you with just two things: a value t
 ## Why is Seam better than others?
 Seam is one of the many declarative and reactive state libraries out there. Asking why this is better is a fair question!
 
+In short: **Seam is more performant, feature-rich, and easy-to-use than other declarative + reactive state libraries.**
+
 To begin, it has all of the stuff you would expect out of it, including:
 * Source states ("Value") and reaction states (e.g. "Computed" or "Effect")
 * Core animation states (Spring and Tween)

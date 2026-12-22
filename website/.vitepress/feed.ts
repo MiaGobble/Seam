@@ -3,7 +3,7 @@ import path from 'node:path'
 import {Feed} from 'feed'
 import {createContentLoader, type SiteConfig} from 'vitepress'
 
-const SITE_URL = 'https://seam.igottic.com'
+export const SITE_URL = 'https://seam.igottic.com'
 
 export async function buildFeed(config: SiteConfig) {
   const feed = new Feed({
