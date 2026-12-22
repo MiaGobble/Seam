@@ -12,6 +12,7 @@ local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
 local IsValueChanged = require(Modules.IsValueChanged)
+local Follow = require(Modules.Follow)
 
 return function(value : any, tweenInformation : any)
 	local CurrentTarget = GetValue(value)
@@ -163,9 +164,9 @@ return function(value : any, tweenInformation : any)
 		Destroy = Destroy,
 	}
 
-	if typeof(value) == "table" and value.__SEAM_OBJECT then
-		value:Bind(ActiveValue, "Target")
-	end
+	Follow(value, BucketInstance, function(newValue : any)
+		SetTarget(nil, newValue)
+	end)
 
 	return ActiveValue
 end

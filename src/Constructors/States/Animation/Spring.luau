@@ -9,6 +9,7 @@ local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
 local IsValueChanged = require(Modules.IsValueChanged)
+local Follow = require(Modules.Follow)
 
 -- Constants
 const EPSILON = 0.001
@@ -291,9 +292,9 @@ return function(value : any, speed : any, dampening : any)
 		Destroy = Destroy,
 	}
 
-	if typeof(value) == "table" and value.__SEAM_OBJECT then
-		value:Bind(ActiveValue, "Target")
-	end
+	Follow(value, BucketInstance, function(newValue : any)
+		SetTarget(nil, newValue)
+	end)
 
 	return ActiveValue
 end
