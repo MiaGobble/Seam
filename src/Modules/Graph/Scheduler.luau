@@ -177,9 +177,17 @@ function Scheduler.RequestFlush(isImmediate : boolean?)
 		return
 	end
 
+	local BeImmediate = false
+
+	if IsFlushDeferred then
+		BeImmediate = false
+	else
+		BeImmediate = isImmediate or not Configuration.Get("DeferUpdates")
+	end
+
 	if Batch.IsOpen() then
 		Hold.IsActive = true
-	elseif isImmediate or not Configuration.Get("DeferUpdates") then
+	elseif BeImmediate then
 		Scheduler.Flush()
 	else
 		Hold.IsActive = true
