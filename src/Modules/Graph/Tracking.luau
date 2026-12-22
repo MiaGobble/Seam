@@ -26,7 +26,7 @@ local IsState = require(Utilities.IsState)
 
 -- Variables
 local Reader : Node = nil -- The node whose callback is running
-local Evaluating : {Node} = {} -- Nodes between Evaluate and Commit, innermost last. Pull clears their flags if a read throws
+local Evaluating : {Node} = {} -- Nodes between Evaluate and Commit, innermost last. Restore clears their flags after an error
 local EvaluatingCount = 0
 local NewReadsByDepth : {{any}} = {} -- Reads collected after a run stops matching, one reusable list per nesting depth
 
@@ -167,9 +167,14 @@ function Tracking.Commit(node : Node)
 	end
 end
 
--- Marks clean every node a failed read left evaluating.
-function Tracking.Reset()
-	for index = EvaluatingCount, 1, -1 do
+-- The reader and evaluation depth right now, for Restore to go back to
+function Tracking.Capture() : (Node, number)
+	return Reader, EvaluatingCount
+end
+
+-- Goes back to a captured point after an error, and marks clean every node that started evaluating since.
+function Tracking.Restore(reader : Node, evaluatingCount : number)
+	for index = EvaluatingCount, evaluatingCount + 1, -1 do
 		local Node = Evaluating[index]
 
 		if Node.Status == "Evaluating" then
@@ -185,8 +190,8 @@ function Tracking.Reset()
 		end
 	end
 
-	EvaluatingCount = 0
-	Reader = nil
+	EvaluatingCount = evaluatingCount
+	Reader = reader
 end
 
 return Tracking

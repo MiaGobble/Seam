@@ -99,6 +99,28 @@ function Graph.CreateTemplate(fields : any, update : (any) -> ()) : Node
 	return fields
 end
 
+local function CaptureEvaluation() : (any, number, number)
+	local Reader, EvaluatingCount = Tracking.Capture()
+
+	return Reader, EvaluatingCount, Pull.GetDepth()
+end
+
+local function RestoreEvaluation(reader : any, evaluatingCount : number, depth : number)
+	Tracking.Restore(reader, evaluatingCount)
+	Pull.SetDepth(depth)
+end
+
+-- Runs a new node for the first time. An error goes to whoever is creating it.
+function Graph.RunFirst(node : any)
+	local Reader, EvaluatingCount, Depth = CaptureEvaluation()
+	local IsSuccess, ErrorMessage = pcall(node.Update, node)
+
+	if not IsSuccess then
+		RestoreEvaluation(Reader, EvaluatingCount, Depth)
+		error(ErrorMessage, 0)
+	end
+end
+
 const LISTENER_TEMPLATE = Graph.CreateTemplate({
 	Connected = true,
 	Source = false,
@@ -139,6 +161,7 @@ function Graph.DestroyNode(node : any)
 	node.Dependents = nil
 end
 
+Scheduler.SetEvaluationState(CaptureEvaluation, RestoreEvaluation)
 Batch.SetGraphFlush(Scheduler.Flush)
 
 return Graph

@@ -41,6 +41,7 @@ local specGlobals = {
 	fireEvent = package.fireEvent,
 	takePrints = package.takePrints,
 	takeWarns = package.takeWarns,
+	takeErrors = package.takeErrors,
 }
 
 for name, value in package.datatypes do

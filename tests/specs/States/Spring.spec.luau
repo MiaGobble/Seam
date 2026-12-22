@@ -92,3 +92,15 @@ it("sleeps until its target moves", function()
 	step(0)
 	expect(reads).toBe(settledReads)
 end)
+
+it("stops following its source once destroyed", function()
+	local goal = Value(0)
+	local spring = Spring(goal, 10, 1)
+	expect(#goal.Dependents).toBe(1)
+
+	spring:Destroy()
+	expect(goal.Dependents).toBeNil()
+
+	goal:Set(10)
+	expect(#takeErrors()).toBe(0)
+end)

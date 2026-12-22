@@ -98,3 +98,15 @@ it("snaps values that cannot be interpolated", function()
 	step(0)
 	expect(tween:Get()).toBe("Open")
 end)
+
+it("stops following its source once destroyed", function()
+	local goal = Value(0)
+	local tween = Tween(goal, { Time = 1 })
+	expect(#goal.Dependents).toBe(1)
+
+	tween:Destroy()
+	expect(goal.Dependents).toBeNil()
+
+	goal:Set(10)
+	expect(#takeErrors()).toBe(0)
+end)

@@ -12,6 +12,9 @@
 
 	Flush waits while a Notify, a Flush, or a Batch is still open. The
 	outermost one flushes.
+
+	A node that throws is reported and skipped. The rest of the queue still
+	runs, and the node runs again after its next change.
 ]]
 
 local Scheduler = {}
@@ -29,6 +32,11 @@ local LowestRank = math.huge -- math.huge means nothing is queued
 local HighestRank = 0
 local OpenNotifyCount = 0
 local IsFlushing = false
+local PassRank = 0 -- Where the running pass is, so Flush can continue it after an error
+local PassEndRank = 0
+local RunningNode : Node = nil
+local CaptureEvaluation : () -> (Node, number, number)
+local RestoreEvaluation : (reader : Node, evaluatingCount : number, depth : number) -> ()
 
 local function CanFlushNow() : boolean
 	return OpenNotifyCount == 0 and not IsFlushing and not Batch.IsOpen()
@@ -66,21 +74,18 @@ end
 
 -- Runs queued nodes from low rank to high. Anything queued while running is picked up by the next pass.
 @native
-function Scheduler.Flush()
-	if IsFlushing then
-		return
-	end
-
-	IsFlushing = true
-
+local function RunQueue()
 	while LowestRank ~= math.huge do
 		local StartRank = LowestRank
 		local EndRank = HighestRank
 
 		LowestRank = math.huge
 		HighestRank = 0
+		PassEndRank = EndRank
 
 		for rank = StartRank, EndRank do
+			PassRank = rank
+
 			local Bucket = Buckets[rank]
 
 			if Bucket == nil then
@@ -101,6 +106,7 @@ function Scheduler.Flush()
 					continue
 				end
 
+				RunningNode = Node
 				Node.Status = "Clean"
 				Node.Update(Node)
 			end
@@ -108,7 +114,44 @@ function Scheduler.Flush()
 			BucketSizes[rank] = 0
 		end
 	end
+end
 
+-- Set by Graph, because Tracking and Pull already depend on this module
+function Scheduler.SetEvaluationState(capture : () -> (Node, number, number), restore : (reader : Node, evaluatingCount : number, depth : number) -> ())
+	CaptureEvaluation = capture
+	RestoreEvaluation = restore
+end
+
+function Scheduler.Flush()
+	if IsFlushing then
+		return
+	end
+
+	IsFlushing = true
+
+	-- A flush can start inside another node's callback, so an error only undoes what this flush began
+	local Reader, EvaluatingCount, Depth = CaptureEvaluation()
+
+	while true do
+		local IsSuccess, ErrorMessage = xpcall(RunQueue, debug.traceback)
+
+		if IsSuccess then
+			break
+		end
+
+		RestoreEvaluation(Reader, EvaluatingCount, Depth)
+
+		if RunningNode.Status == "Evaluating" then
+			RunningNode.Status = "Clean"
+		end
+
+		-- Nodes that already ran left empty slots, so the pass can restart at the same rank
+		LowestRank = math.min(LowestRank, PassRank)
+		HighestRank = math.max(HighestRank, PassEndRank)
+		task.spawn(error, ErrorMessage, 0)
+	end
+
+	RunningNode = nil
 	IsFlushing = false
 end
 

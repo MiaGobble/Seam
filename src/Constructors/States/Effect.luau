@@ -20,7 +20,7 @@ return function(callback : ((value : any) -> any) -> ())
 	local ActiveEffect = table.clone(EFFECT_TEMPLATE)
 
 	ActiveEffect.Callback = callback
-	Update(ActiveEffect)
+	Graph.RunFirst(ActiveEffect)
 
 	return ActiveEffect
 end

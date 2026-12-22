@@ -94,15 +94,25 @@ function Pull.Run(node : Node)
 		return
 	end
 
+	local Reader, EvaluatingCount = Tracking.Capture()
+
 	-- The outermost pull cleans up if anything in the chain throws.
 	local IsSuccess, ErrorMessage = pcall(RunNested, node)
 
 	if not IsSuccess then
 		Depth = 0
 		IsDrivingSegments = false
-		Tracking.Reset()
+		Tracking.Restore(Reader, EvaluatingCount)
 		error(ErrorMessage, 0)
 	end
+end
+
+function Pull.GetDepth() : number
+	return Depth
+end
+
+function Pull.SetDepth(depth : number)
+	Depth = depth
 end
 
 return Pull
