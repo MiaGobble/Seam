@@ -23,18 +23,43 @@ local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
 -- Variables
 -- One live binding per source, object, and property. A second attach replaces it.
--- The values are weak too, because a binding points back at its source and would keep it alive. Each binding holds its own entry.
+-- The values are weak too, because a binding points back at its source and would keep it alive. The source's bucket holds them.
 local BindingsBySource = setmetatable({}, {__mode = "kv"})
 local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, {__mode = "k"}) :: any -- One Destroying connection per instance, shared by its bindings
 
-local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
-	local SourceBindings = BindingsBySource[source]
+-- The source's bindings, by object and then property. Destroying the source destroys them.
+local function GetSourceBindings(source : any) : {[any] : {[string] : any}}
+	local ExistingBindings = BindingsBySource[source]
 
-	if SourceBindings == nil then
-		SourceBindings = setmetatable({}, {__mode = "k"})
-		BindingsBySource[source] = SourceBindings
+	if ExistingBindings ~= nil then
+		return ExistingBindings
 	end
 
+	local SourceBindings = {}
+	local SourceBucket = source.__SEAM_BUCKET
+
+	if SourceBucket == nil then
+		SourceBucket = Bucket.new()
+		source.__SEAM_BUCKET = SourceBucket
+	end
+
+	SourceBucket:Add(function()
+		BindingsBySource[source] = nil
+
+		for _, propertyBindings in SourceBindings do
+			for _, binding in propertyBindings do
+				binding:Destroy()
+			end
+		end
+	end)
+
+	BindingsBySource[source] = SourceBindings
+
+	return SourceBindings
+end
+
+local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
+	local SourceBindings = GetSourceBindings(source)
 	local PropertyBindings = SourceBindings[object]
 
 	if PropertyBindings == nil then
@@ -56,7 +81,6 @@ local function RememberBinding(source : any, object : any, propertyName : string
 			PropertyBindings[propertyName] = nil
 		end
 
-		-- This closure is what holds SourceBindings
 		if next(PropertyBindings) == nil then
 			SourceBindings[object] = nil
 		end
@@ -190,7 +214,7 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	return BucketInstance
 end
 
--- Shared by every state as its Bind method. The bucket is created on first use.
+-- Shared by every state as its Bind method.
 function StateManager.Bind(state : any, object : any, propertyName : string)
 	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
 
@@ -203,18 +227,11 @@ function StateManager.Bind(state : any, object : any, propertyName : string)
 		end
 	end
 
-	local BucketInstance = state.__SEAM_BUCKET
-
-	if BucketInstance == nil then
-		BucketInstance = Bucket.new()
-		state.__SEAM_BUCKET = BucketInstance
-	end
-
-	BucketInstance:Add(StateManager.AttachStateToObject(object, {
+	StateManager.AttachStateToObject(object, {
 		Value = state.Get,
 		Source = state,
 		PropertyName = propertyName,
-	}))
+	})
 
 	return state
 end
