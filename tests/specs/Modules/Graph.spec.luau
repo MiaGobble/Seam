@@ -196,3 +196,37 @@ it("keeps its links right when a source is destroyed while it runs", function()
 	first:Set(5)
 	expect(total:Get()).toBe(11)
 end)
+
+it("keeps its links right when it destroys a source it already read", function()
+	local kept, dropped, added, trigger = Value(1), Value(1), Value(1), Value(false)
+	local doomed = Computed(function()
+		return 1
+	end)
+
+	local total = Computed(function(use)
+		if not use(trigger) then
+			return use(doomed) + use(dropped) + use(kept)
+		end
+
+		local result = use(doomed) + use(added) + use(kept)
+		doomed:Destroy()
+		return result
+	end)
+	OnChanged(total, function() end)
+	expect(total:Get()).toBe(3)
+
+	trigger:Set(true)
+	expect(#total).toBe(6) -- Three sources, each with its index
+	expect(#kept.Dependents).toBe(1)
+	expect(dropped.Dependents).toBeNil()
+
+	kept:Set(5)
+	expect(total:Get()).toBe(7)
+	added:Set(5)
+	expect(total:Get()).toBe(11)
+
+	total:Destroy()
+	for _, source in { kept, added, trigger } do
+		expect(source.Dependents).toBeNil()
+	end
+end)
