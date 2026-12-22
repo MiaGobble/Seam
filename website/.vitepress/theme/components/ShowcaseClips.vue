@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {useData} from 'vitepress'
 
-type Clip = {game: string; feature: string; youtube: string}
+type Clip = {game: string; feature: string; gif: string}
 
 const {frontmatter} = useData()
 const clips: Clip[] = frontmatter.value.clips ?? []
@@ -9,15 +9,8 @@ const clips: Clip[] = frontmatter.value.clips ?? []
 
 <template>
   <div v-if="clips.length" class="clips">
-    <figure v-for="clip in clips" :key="clip.youtube" class="clip">
-      <iframe
-        :src="`https://www.youtube-nocookie.com/embed/${clip.youtube}?rel=0`"
-        :title="`${clip.game}: ${clip.feature}`"
-        loading="lazy"
-        allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen
-      ></iframe>
+    <figure v-for="clip in clips" :key="clip.gif" class="clip">
+      <img :src="`/img/showcase/${clip.gif}`" :alt="`${clip.game}: ${clip.feature}`" loading="lazy" />
       <figcaption>
         <span class="game">{{ clip.game }}</span>
         <span class="feature">{{ clip.feature }}</span>
@@ -42,11 +35,11 @@ const clips: Clip[] = frontmatter.value.clips ?? []
   border: 1px solid var(--vp-c-divider);
 }
 
-.clip iframe {
+.clip img {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border: 0;
+  object-fit: cover;
 }
 
 figcaption {
