@@ -22,7 +22,9 @@ local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
 -- Variables
-local BindingsBySource = setmetatable({}, {__mode = "k"}) -- One live binding per source, object, and property. A second attach replaces it
+-- One live binding per source, object, and property. A second attach replaces it.
+-- The values are weak too, because a binding points back at its source and would keep it alive. Each binding holds its own entry.
+local BindingsBySource = setmetatable({}, {__mode = "kv"})
 local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, {__mode = "k"}) :: any -- One Destroying connection per instance, shared by its bindings
 
 local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
@@ -42,16 +44,21 @@ local function RememberBinding(source : any, object : any, propertyName : string
 
 	local Previous = PropertyBindings[propertyName]
 
+	-- Replaced first, so the previous binding does not clear the entry as it goes
+	PropertyBindings[propertyName] = bucket
+
 	if Previous ~= nil then
-		PropertyBindings[propertyName] = nil
 		Previous:Destroy()
 	end
-
-	PropertyBindings[propertyName] = bucket
 
 	function bucket.Destroy(self)
 		if PropertyBindings[propertyName] == self then
 			PropertyBindings[propertyName] = nil
+		end
+
+		-- This closure is what holds SourceBindings
+		if next(PropertyBindings) == nil then
+			SourceBindings[object] = nil
 		end
 
 		Bucket.Destroy(self)
@@ -67,9 +74,8 @@ local function TrackInstanceBinding(object : Instance, bucket : any)
 		Bindings = NewBindings
 		BindingsByInstance[object] = NewBindings
 
+		-- Does not mention the instance, because the connection would then keep it alive
 		object.Destroying:Once(function()
-			BindingsByInstance[object] = nil
-
 			for binding in NewBindings do
 				binding:Destroy()
 			end
