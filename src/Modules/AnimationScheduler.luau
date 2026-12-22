@@ -6,6 +6,7 @@ type Step = () -> boolean
 -- Imports
 local Batch = require(script.Parent.Batch)
 local FrameLimiter = require(script.Parent.FrameLimiter)
+local Graph = require(script.Parent.Graph)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 
 -- Variables
@@ -54,6 +55,11 @@ local function OnFrame()
 	end
 
 	Batch.End()
+
+	-- The frame already grouped its updates, so they are not deferred past it
+	if not Batch.IsOpen() then
+		Graph.Flush()
+	end
 
 	if #Active == 0 and FrameConnection ~= nil then
 		FrameConnection:Disconnect()

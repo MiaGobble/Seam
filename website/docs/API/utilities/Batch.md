@@ -18,6 +18,8 @@ Wraps `Begin` / `End` around the callback. Errors are re-raised after the batch 
 
 With [`AllowBatching`](/docs/API/utilities/Configure#allowbatching-boolean) turned off, batches still run their callback but hold nothing back.
 
+With [`DeferUpdates`](/docs/API/utilities/Configure#deferupdates-boolean) turned on, updates are already grouped, so you rarely need a batch. Held updates then run after the current code finishes, not when the batch ends.
+
 ## Methods
 #### `Begin()`
 Starts (or nests) a batch transaction.
@@ -26,7 +28,7 @@ Starts (or nests) a batch transaction.
 Ends the current transaction. When the outermost batch closes, the held updates run. Calling `End` without a matching `Begin` errors.
 
 ## Usage
-While a batch is open, state changes are held back. Computeds, effects, `OnChanged` callbacks, and properties driven by states update once, when the outermost batch ends, and see the final values. Nested batches are supported.
+While a batch is open, state changes are held back. Computeds, effects, `OnChanged` callbacks, and properties driven by states update once, when the outermost batch ends, and see the final values. Reading a state inside the batch still gives its latest value. Nested batches are supported.
 
 ```luau
 Seam.Batch(function()

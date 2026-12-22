@@ -71,6 +71,36 @@ This is unsafe for performance. A state that several changes feed into can recal
 
 :::
 
+#### `DeferUpdates : boolean`
+Whether updates wait until the current code finishes. Defaults to `false`, where every `Set` updates everything that depends on it before the next line runs.
+
+When `true`, computeds, effects, `OnChanged` callbacks, and properties driven by states update once, after the current code finishes or yields, and see the final values. It's like putting all of your code in a `Seam.Batch`.
+
+```luau
+Seam.Configure({DeferUpdates = true})
+
+local Coins = Seam.Value(0)
+local CoinText = Seam.Computed(function(Use)
+	return `{Use(Coins)} coins`
+end)
+
+local Label = Seam.New("TextLabel", {Text = CoinText})
+
+Coins:Set(5)
+Coins:Set(10)
+
+print(CoinText:Get()) -- 10 coins
+print(Label.Text) -- 0 coins, until this code finishes or yields
+```
+
+`Get` on a `Value`, `Computed`, `ForPairs`, or `Bezier` always gives the latest value. Springs and tweens pick up a new target when the updates run, which is still before the next frame. Use [`Seam.Immediate`](/docs/API/utilities/Immediate) for a state that can't wait.
+
+:::info
+
+This is an early access feature, and is planned to become the default in a later version. Turn it on once, before creating any states.
+
+:::
+
 #### `AllowScopeReuse : boolean`
 Whether a destroyed scope can be used again. Defaults to `false`, where using a destroyed scope warns and does nothing, and destroying it twice warns.
 

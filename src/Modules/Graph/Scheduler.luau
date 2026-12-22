@@ -11,7 +11,8 @@
 	is marked dirty but not queued. It recomputes when something reads it.
 
 	Flush waits while a Notify, a Flush, or a Batch is still open. The
-	outermost one flushes.
+	outermost one asks for a flush. It runs right away, or with DeferUpdates
+	on, once the current code finishes. An immediate node never waits for that.
 
 	A node that throws is reported and skipped. The rest of the queue still
 	runs, and the node runs again after its next change.
@@ -24,6 +25,7 @@ type Node = any
 
 -- Imports
 local Batch = require(script.Parent.Parent.Batch)
+local Configuration = require(script.Parent.Parent.Configuration)
 
 -- Variables
 local Buckets : {[number] : {Node}} = {} -- Queued nodes, by rank
@@ -32,6 +34,8 @@ local LowestRank = math.huge -- math.huge means nothing is queued
 local HighestRank = 0
 local OpenNotifyCount = 0
 local IsFlushing = false
+local IsFlushDeferred = false -- A deferred flush is already on its way
+local WriteCount = 0 -- Goes up with every write to a plain source, so Pull knows when a computed was last checked
 local PassRank = 0 -- Where the running pass is, so Flush can continue it after an error
 local PassEndRank = 0
 local RunningNode : Node = nil
@@ -43,7 +47,7 @@ local function CanFlushNow() : boolean
 end
 
 -- A computed with no readers can wait until something reads it. Effects and listeners have no Get, so they always run.
-local function ShouldDefer(node : Node) : boolean
+local function CanWaitForRead(node : Node) : boolean
 	return node.Dependents == nil and node.Get ~= nil
 end
 
@@ -155,17 +159,48 @@ function Scheduler.Flush()
 	IsFlushing = false
 end
 
--- Queues a dirty node, and flushes unless an outer call will.
-function Scheduler.Queue(node : Node)
-	Scheduler.Enqueue(node)
+local function RunDeferredFlush()
+	IsFlushDeferred = false
 
-	if CanFlushNow() then
+	-- A batch that is still open flushes when it ends
+	if not Batch.IsOpen() then
 		Scheduler.Flush()
 	end
 end
 
+-- Flushes what is queued, unless an outer call will. With DeferUpdates on, only an immediate node flushes right away.
 @native
-function Scheduler.MarkDirty(node : Node)
+function Scheduler.RequestFlush(isImmediate : boolean?)
+	if LowestRank == math.huge or not CanFlushNow() then
+		return
+	end
+
+	if isImmediate or not Configuration.Get("DeferUpdates") then
+		Scheduler.Flush()
+	elseif not IsFlushDeferred then
+		IsFlushDeferred = true
+		task.defer(RunDeferredFlush)
+	end
+end
+
+-- True while a write has not reached everything that depends on it, so a clean computed can still hold an old value
+@native
+function Scheduler.IsWaiting() : boolean
+	return LowestRank ~= math.huge and not IsFlushing
+end
+
+function Scheduler.GetWriteCount() : number
+	return WriteCount
+end
+
+function Scheduler.Queue(node : Node)
+	Scheduler.Enqueue(node)
+	Scheduler.RequestFlush(node.IsImmediate)
+end
+
+-- Notify asks for the flush once every reader is marked.
+@native
+local function MarkDirty(node : Node)
 	-- A running node already reads the latest values, and a destroyed one never runs again.
 	if node.Status ~= "Clean" then
 		return
@@ -173,11 +208,9 @@ function Scheduler.MarkDirty(node : Node)
 
 	node.Status = "Dirty"
 
-	if ShouldDefer(node) then
-		return
+	if not CanWaitForRead(node) then
+		Scheduler.Enqueue(node)
 	end
-
-	Scheduler.Queue(node)
 end
 
 -- Called by a state after a write that changed its value.
@@ -189,17 +222,20 @@ function Scheduler.Notify(source : any)
 		return
 	end
 
+	-- Only plain sources have no rank. A computed that changed is still part of an earlier write.
+	if source.Rank == nil then
+		WriteCount += 1
+	end
+
 	OpenNotifyCount += 1
 
 	for index = 1, #Dependents do
-		Scheduler.MarkDirty(Dependents[index])
+		MarkDirty(Dependents[index])
 	end
 
 	OpenNotifyCount -= 1
 
-	if LowestRank ~= math.huge and CanFlushNow() then
-		Scheduler.Flush()
-	end
+	Scheduler.RequestFlush(source.IsImmediate)
 end
 
 return Scheduler

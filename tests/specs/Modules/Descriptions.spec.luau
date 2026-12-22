@@ -9,6 +9,7 @@ local FORBIDDEN = {
 	"FollowAttribute",
 	"FollowProperty",
 	"GetValue",
+	"Immediate",
 	"IsState",
 	"Lifetime",
 	"SetValue",

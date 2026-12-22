@@ -15,6 +15,9 @@
 	A computed nobody is listening to is marked dirty and left there. It
 	runs when something reads it, through Pull.
 
+	With DeferUpdates on, step 1 only marks and queues. One flush runs once
+	the current code finishes. Reads still give the latest value.
+
 	The node is the state
 
 	There is no separate node object. A computed, an effect, or a listener
@@ -49,6 +52,9 @@ export type Node = {
 	-- Read tracking (see Tracking). Set by the first Evaluate
 	ReadIndex : number?,
 	IsReadStable : boolean?,
+
+	-- Set by Seam.Immediate. Plain sources can have it too
+	IsImmediate : boolean?,
 }
 
 -- Imports
@@ -63,6 +69,9 @@ Graph.Flush = Scheduler.Flush
 Graph.Evaluate = Tracking.Evaluate
 Graph.Commit = Tracking.Commit
 Graph.Pull = Pull.Run
+Graph.Refresh = Pull.Refresh
+Graph.IsWaiting = Scheduler.IsWaiting
+Graph.SetImmediate = Edges.SetImmediate
 
 local function UpdateListener(node : any)
 	if node.Status == "Destroyed" or node.Status == "Evaluating" then
@@ -162,6 +171,6 @@ function Graph.DestroyNode(node : any)
 end
 
 Scheduler.SetEvaluationState(CaptureEvaluation, RestoreEvaluation)
-Batch.SetGraphFlush(Scheduler.Flush)
+Batch.SetGraphFlush(Scheduler.RequestFlush)
 
 return Graph

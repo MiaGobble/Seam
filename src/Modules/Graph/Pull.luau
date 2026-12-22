@@ -10,6 +10,10 @@
 	and resumes the waiting one once it finishes, so the parent continues
 	exactly where it stopped.
 
+	While updates are held back, by a batch or by DeferUpdates, a write has
+	only reached its direct readers. A computed further down still looks
+	clean, so Refresh brings everything it reads up to date before the read.
+
 	Not native: a full segment yields, and a yield cannot cross a native frame.
 ]]
 
@@ -22,11 +26,14 @@ type Node = any
 const SEGMENT_DEPTH = 128
 
 -- Imports
+local Scheduler = require(script.Parent.Scheduler)
 local Tracking = require(script.Parent.Tracking)
 
 -- Variables
 local Depth = 0 -- Nested calls in the current segment
 local IsDrivingSegments = false
+local FreshNodes : {[Node] : boolean} = setmetatable({}, {__mode = "k"}) :: any -- Up to date as of FreshWriteCount
+local FreshWriteCount = 0
 
 -- Runs nodes in segment coroutines until the first one and everything it waited on have finished.
 local function RunInSegments(node : Node)
@@ -105,6 +112,71 @@ function Pull.Run(node : Node)
 		Tracking.Restore(Reader, EvaluatingCount)
 		error(ErrorMessage, 0)
 	end
+end
+
+local function IsLowerRank(a : Node, b : Node) : boolean
+	return a.Rank < b.Rank
+end
+
+-- Finds every computed this one depends on, however far up, skipping the ones already up to date.
+local function CollectSources(node : Node) : {Node}
+	local Sources = {}
+	local IsCollected = {}
+	local Current = node
+	local Index = 0
+
+	while Current ~= nil do
+		for pairIndex = 1, #Current, 2 do
+			local Source = Current[pairIndex]
+
+			-- A plain source has no rank, and is always up to date
+			if Source.Rank ~= nil and not IsCollected[Source] and not FreshNodes[Source] then
+				IsCollected[Source] = true
+				table.insert(Sources, Source)
+			end
+		end
+
+		Index += 1
+		Current = Sources[Index]
+	end
+
+	return Sources
+end
+
+-- Runs the stale computeds a clean one depends on. If any of them changed, the clean one ends up dirty.
+function Pull.Refresh(node : Node)
+	local WriteCount = Scheduler.GetWriteCount()
+
+	if FreshWriteCount ~= WriteCount then
+		table.clear(FreshNodes)
+		FreshWriteCount = WriteCount
+	end
+
+	if FreshNodes[node] then
+		return
+	end
+
+	local Sources = CollectSources(node)
+
+	-- Lowest rank first, so each one is only run after everything it reads
+	table.sort(Sources, IsLowerRank)
+
+	for _, source in Sources do
+		if source.Status == "Dirty" then
+			Pull.Run(source)
+		end
+	end
+
+	-- A callback that wrote to a state made this check out of date
+	if Scheduler.GetWriteCount() ~= WriteCount then
+		return
+	end
+
+	for _, source in Sources do
+		FreshNodes[source] = true
+	end
+
+	FreshNodes[node] = true
 end
 
 function Pull.GetDepth() : number

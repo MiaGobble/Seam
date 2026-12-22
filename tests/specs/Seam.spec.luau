@@ -19,6 +19,7 @@ it("exports every public feature", function()
 		"FollowProperty",
 		"ForPairs",
 		"GetValue",
+		"Immediate",
 		"Inspect",
 		"IsState",
 		"Lifetime",

@@ -75,6 +75,20 @@ function Edges.SetRank(node : Node, rank : number)
 	RaisingNodes[node] = nil
 end
 
+-- Makes changes to the node flush right away. Its sources are marked too, because a change to them is a change to
+-- the node. Like a rank, the mark is never taken back.
+function Edges.SetImmediate(node : any)
+	if node.IsImmediate then
+		return
+	end
+
+	node.IsImmediate = true
+
+	for index = 1, #node, 2 do
+		Edges.SetImmediate(node[index])
+	end
+end
+
 function Edges.Subscribe(source : any, node : Node)
 	if Edges.FindSource(node, source) ~= nil then
 		return
@@ -95,6 +109,10 @@ function Edges.Subscribe(source : any, node : Node)
 	node[PairIndex + 1] = DependentIndex
 
 	Edges.SetRank(node, (source.Rank or 0) + 1)
+
+	if node.IsImmediate then
+		Edges.SetImmediate(source)
+	end
 
 	-- A computed that was left dirty for lack of readers has one now.
 	if source.Status == "Dirty" then
