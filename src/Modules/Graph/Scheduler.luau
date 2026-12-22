@@ -179,9 +179,7 @@ function Scheduler.RequestFlush(isImmediate : boolean?)
 
 	local BeImmediate = false
 
-	if IsFlushDeferred then
-		BeImmediate = false
-	else
+	if not IsFlushDeferred then
 		BeImmediate = isImmediate or not Configuration.Get("DeferUpdates")
 	end
 
