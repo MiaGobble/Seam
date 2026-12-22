@@ -17,6 +17,12 @@ const EPSILON = 0.001
 local function GetPositionAndVelocity(oldPosition : number, oldVelocity : number, target : number, dampening : any, speed : any, timeStarted : number) : (number, number)
 	local Dampening = (dampening :: any) :: number
 	local Speed = (speed :: any) :: number
+
+	-- The motion below divides by speed, so a stopped spring holds where it is.
+	if Speed == 0 then
+		return oldPosition, oldVelocity
+	end
+
 	local TimePassed = os.clock() - timeStarted
 	local TimeValue = TimePassed * Speed
 	local DampeningSquared = Dampening ^ 2
@@ -81,7 +87,38 @@ return function(value : any, speed : any, dampening : any)
 	local CurrentValue = CurrentTarget
 	local LastValue = CurrentTarget
 	local IsSleeping = true
+	local ActiveSpeed = nil -- The speed and dampening the current motion started with, unset until the spring first moves
+	local ActiveDampening = nil
 	local ActiveValue : any
+
+	local function GetMotion(thisSpring : any) : (number, number)
+		return GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, ActiveDampening, ActiveSpeed, thisSpring.StartingTime)
+	end
+
+	-- Starts the motion again from where the spring is now, so a change does not rewrite how it got here
+	local function RestartMotion()
+		for _, thisSpring in UnpackedSprings do
+			thisSpring.StartingPosition, thisSpring.Velocity = GetMotion(thisSpring)
+			thisSpring.StartingTime = os.clock()
+		end
+	end
+
+	-- Reads speed and dampening, which can be states, and moves on to them without a jump
+	local function RefreshConstants()
+		local CurrentSpeed = GetValue(speed)
+		local CurrentDampening = GetValue(dampening)
+
+		if CurrentSpeed == ActiveSpeed and CurrentDampening == ActiveDampening then
+			return
+		end
+
+		if ActiveSpeed ~= nil then
+			RestartMotion()
+		end
+
+		ActiveSpeed = CurrentSpeed
+		ActiveDampening = CurrentDampening
+	end
 
 	-- Returns true once every component has settled, which puts the spring to sleep.
 	local function Step() : boolean
@@ -89,14 +126,14 @@ return function(value : any, speed : any, dampening : any)
 			return true
 		end
 
-		local CurrentDampening = GetValue(dampening)
-		local CurrentSpeed = GetValue(speed)
+		RefreshConstants()
+
 		local IsSettled = true
 
 		-- Each part of a value is separated into separate springs. For example, a Vector3 is three separate springs.
 		for index, thisSpring in UnpackedSprings do
 			-- Do the math to get position and velocity of spring
-			local Position, Velocity = GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, CurrentDampening, CurrentSpeed, thisSpring.StartingTime)
+			local Position, Velocity = GetMotion(thisSpring)
 
 			-- Snap to value based on epsilon to prevent forever retargeting
 			if math.abs(Position) <= EPSILON then
@@ -167,12 +204,11 @@ return function(value : any, speed : any, dampening : any)
 
 		local UnpackedNewValue = ValuePacker.UnpackValue(newValue, ValueType)
 
-		for index, thisSpring in UnpackedSprings do
-			local _, Velocity = GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, GetValue(dampening), GetValue(speed), thisSpring.StartingTime)
+		RefreshConstants()
+		RestartMotion()
 
+		for index, thisSpring in UnpackedSprings do
 			thisSpring.StartingPosition = UnpackedNewValue[index]
-			thisSpring.Velocity = Velocity
-			thisSpring.StartingTime = os.clock()
 		end
 
 		Wake()
@@ -204,12 +240,10 @@ return function(value : any, speed : any, dampening : any)
 			end
 		end
 
-		for index, thisSpring in UnpackedSprings do
-			local Position, Velocity = GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, GetValue(dampening), GetValue(speed), thisSpring.StartingTime)
+		RefreshConstants()
+		RestartMotion()
 
-			thisSpring.StartingPosition = Position
-			thisSpring.Velocity = Velocity
-			thisSpring.StartingTime = os.clock()
+		for index, thisSpring in UnpackedSprings do
 			thisSpring.Target = UnpackedNewValue[index]
 		end
 
@@ -219,8 +253,10 @@ return function(value : any, speed : any, dampening : any)
 	local function GetVelocity() : any
 		local VelocityValues = {}
 
+		RefreshConstants()
+
 		for index, thisSpring in UnpackedSprings do
-			local _, Velocity = GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, GetValue(dampening), GetValue(speed), thisSpring.StartingTime)
+			local _, Velocity = GetMotion(thisSpring)
 
 			VelocityValues[index] = Velocity
 		end
@@ -231,12 +267,11 @@ return function(value : any, speed : any, dampening : any)
 	local function SetVelocity(_, newVelocity : any)
 		local UnpackedNewValue = ValuePacker.UnpackValue(newVelocity, ValueType)
 
-		for index, thisSpring in UnpackedSprings do
-			local Position = GetPositionAndVelocity(thisSpring.StartingPosition, thisSpring.Velocity, thisSpring.Target, GetValue(dampening), GetValue(speed), thisSpring.StartingTime)
+		RefreshConstants()
+		RestartMotion()
 
+		for index, thisSpring in UnpackedSprings do
 			thisSpring.Velocity = UnpackedNewValue[index]
-			thisSpring.StartingPosition = Position
-			thisSpring.StartingTime = os.clock()
 		end
 
 		Wake()
@@ -251,7 +286,7 @@ return function(value : any, speed : any, dampening : any)
 
 		-- Only a moving spring changes course when its constants change.
 		if not IsSleeping then
-			Wake()
+			RefreshConstants()
 		end
 	end
 
@@ -263,12 +298,13 @@ return function(value : any, speed : any, dampening : any)
 		dampening = newDampening
 
 		if not IsSleeping then
-			Wake()
+			RefreshConstants()
 		end
 	end
 
 	local function Destroy()
 		AnimationScheduler.Remove(Step)
+		IsSleeping = true
 		UnpackedSprings = nil
 		BucketInstance:Destroy()
 		BucketInstance = nil

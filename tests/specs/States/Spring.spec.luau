@@ -104,3 +104,87 @@ it("stops following its source once destroyed", function()
 	goal:Set(10)
 	expect(#takeErrors()).toBe(0)
 end)
+
+-- A spring partway to 100, with the position and velocity it had there
+local function createMovingSpring(speed, dampening)
+	local spring = Spring(0, speed, dampening)
+
+	spring:SetTarget(100)
+	advance(0.1)
+	step(0)
+
+	return spring, spring:Get(), spring:GetVelocity()
+end
+
+it("keeps its position and velocity when speed or dampening changes mid-motion", function()
+	for _, change in { { "SetSpeed", 20 }, { "SetSpeed", 2 }, { "SetDampening", 0.3 }, { "SetDampening", 3 } } do
+		local spring, position, velocity = createMovingSpring(10, 1)
+
+		spring[change[1]](spring, change[2])
+		step(0)
+		expect(spring:Get()).toBeCloseTo(position)
+		expect(spring:GetVelocity()).toBeCloseTo(velocity)
+
+		advance(20)
+		step(0)
+		expect(spring:Get()).toBeCloseTo(100)
+		spring:Destroy()
+	end
+end)
+
+it("keeps its position and velocity when a speed or dampening state changes mid-motion", function()
+	local speed = Value(10)
+	local dampening = Value(1)
+	local spring, position, velocity = createMovingSpring(speed, dampening)
+
+	speed:Set(20)
+	dampening:Set(0.5)
+	step(0)
+	expect(spring:Get()).toBeCloseTo(position)
+	expect(spring:GetVelocity()).toBeCloseTo(velocity)
+
+	advance(5)
+	step(0)
+	expect(spring:Get()).toBeCloseTo(100)
+end)
+
+it("moves at the new speed after a change", function()
+	local changed = Spring(0, 10, 1)
+	local unchanged = Spring(0, 10, 1)
+
+	changed:SetTarget(100)
+	unchanged:SetTarget(100)
+	advance(0.1)
+	step(0)
+
+	changed:SetSpeed(40)
+	advance(0.1)
+	step(0)
+	expect(changed:Get() > unchanged:Get()).toBe(true)
+end)
+
+it("holds in place at zero speed, then carries on", function()
+	local spring, position = createMovingSpring(10, 1)
+
+	spring:SetSpeed(0)
+	advance(5)
+	step(0)
+	expect(spring:Get()).toBeCloseTo(position)
+
+	spring:SetSpeed(10)
+	step(0)
+	expect(spring:Get()).toBeCloseTo(position)
+
+	advance(5)
+	step(0)
+	expect(spring:Get()).toBeCloseTo(100)
+end)
+
+it("ignores speed and dampening changes once destroyed mid-motion", function()
+	local spring = createMovingSpring(10, 1)
+
+	spring:Destroy()
+	spring:SetSpeed(20)
+	spring:SetDampening(0.5)
+	expect(spring:GetSpeed()).toBe(20)
+end)
