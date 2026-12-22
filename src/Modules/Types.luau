@@ -206,4 +206,4 @@ export type ScopeInstance = {
 	Destroy : (self : ScopeInstance) -> (),
 }
 
-return nil
+return {}

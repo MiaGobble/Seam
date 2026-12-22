@@ -6498,4 +6498,4 @@ export type Properties = {
 	},
 }
 
-return nil
+return {}
