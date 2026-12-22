@@ -3,6 +3,17 @@ local Computed = Seam.Computed
 
 local StateManager = requirePath("Modules", "StateManager")
 
+-- collectgarbage("collect") is not available, so allocate until unused tables are gone
+local function collectUnused()
+	for _ = 1, 3 do
+		local canary = setmetatable({ {} }, { __mode = "v" })
+
+		while canary[1] ~= nil do
+			table.create(1000)
+		end
+	end
+end
+
 it("copies a state onto a Seam object through its setter when the source changes", function()
 	local source = Value("Open")
 	local target = Seam.Spring("Closed", 20, 1)
@@ -56,7 +67,8 @@ it("replaces a previous binding of the same source, object, and property", funct
 	local folder = Instance.new("Folder")
 	local source = Value("Panel")
 	local reads = 0
-	StateManager.AttachStateToObject(folder, {
+	local buckets = {} -- Whoever attaches a state holds the binding
+	buckets[1] = StateManager.AttachStateToObject(folder, {
 		Value = function()
 			reads += 1
 			return source:Get()
@@ -66,7 +78,7 @@ it("replaces a previous binding of the same source, object, and property", funct
 	})
 	local readsAfterFirst = reads
 
-	StateManager.AttachStateToObject(folder, {
+	buckets[2] = StateManager.AttachStateToObject(folder, {
 		Value = function()
 			reads += 1
 			return source:Get()
@@ -81,6 +93,8 @@ it("replaces a previous binding of the same source, object, and property", funct
 	source:Set("Drawer")
 	expect(reads - readsAfterSecond).toBe(1)
 	expect(folder.Name).toBe("Drawer")
+	buckets[2]:Destroy()
+	expect(source.Dependents).toBeNil()
 end)
 
 it("updates an instance bound to a Value as soon as it changes, without a heartbeat", function()
@@ -167,4 +181,51 @@ it("runs OnAttached callbacks each time the state is bound, until disconnected",
 	connection:Disconnect()
 	state:Bind(folder, "Name")
 	expect(hits).toBe(1)
+end)
+
+it("frees a bound state once nothing uses it", function()
+	local alive = setmetatable({}, { __mode = "v" })
+
+	local function bindAndDrop()
+		alive.instanceState = Value("Panel")
+		alive.instanceState:Bind(Instance.new("Folder"), "Name")
+
+		alive.object = Seam.Spring(0, 20, 1)
+		alive.objectState = Value(0) -- Already the target, because a moving spring stays alive
+		alive.objectState:Bind(alive.object, "Target")
+	end
+
+	bindAndDrop()
+	collectUnused()
+	expect(alive.instanceState).toBeNil()
+	expect(alive.objectState).toBeNil()
+	expect(alive.object).toBeNil()
+end)
+
+it("keeps a bound state that only its sources and its instance know about", function()
+	local folder, source = Instance.new("Folder"), Value("Panel")
+
+	local function bind()
+		Computed(function(use)
+			return `{use(source)}Label`
+		end):Bind(folder, "Name")
+	end
+
+	bind()
+	collectUnused()
+	source:Set("Drawer")
+	expect(folder.Name).toBe("DrawerLabel")
+
+	destroyInstance(folder)
+	expect(source.Dependents[1].Dependents).toBeNil()
+end)
+
+it("still replaces a binding after unused memory is collected", function()
+	local folder, name = Instance.new("Folder"), Value("Panel")
+
+	for _ = 1, 3 do
+		name:Bind(folder, "Name")
+		collectUnused()
+		expect(#name.Dependents).toBe(1)
+	end
 end)
