@@ -118,6 +118,7 @@ local function Destroy(self)
 	local BucketInstance = self.__SEAM_BUCKET
 
 	if BucketInstance ~= nil then
+		self.__SEAM_BUCKET = nil -- A destroyed bucket takes nothing new, so a later Bind makes its own
 		BucketInstance:Destroy()
 	end
 end
