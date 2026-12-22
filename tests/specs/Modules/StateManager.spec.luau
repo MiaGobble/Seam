@@ -67,8 +67,7 @@ it("replaces a previous binding of the same source, object, and property", funct
 	local folder = Instance.new("Folder")
 	local source = Value("Panel")
 	local reads = 0
-	local buckets = {} -- Whoever attaches a state holds the binding
-	buckets[1] = StateManager.AttachStateToObject(folder, {
+	StateManager.AttachStateToObject(folder, {
 		Value = function()
 			reads += 1
 			return source:Get()
@@ -78,7 +77,7 @@ it("replaces a previous binding of the same source, object, and property", funct
 	})
 	local readsAfterFirst = reads
 
-	buckets[2] = StateManager.AttachStateToObject(folder, {
+	StateManager.AttachStateToObject(folder, {
 		Value = function()
 			reads += 1
 			return source:Get()
@@ -93,8 +92,6 @@ it("replaces a previous binding of the same source, object, and property", funct
 	source:Set("Drawer")
 	expect(reads - readsAfterSecond).toBe(1)
 	expect(folder.Name).toBe("Drawer")
-	buckets[2]:Destroy()
-	expect(source.Dependents).toBeNil()
 end)
 
 it("updates an instance bound to a Value as soon as it changes, without a heartbeat", function()
@@ -227,5 +224,32 @@ it("still replaces a binding after unused memory is collected", function()
 		name:Bind(folder, "Name")
 		collectUnused()
 		expect(#name.Dependents).toBe(1)
+	end
+end)
+
+it("leaves nothing on the state when a bound instance is destroyed", function()
+	local name = Value("Panel")
+	name:Bind(Instance.new("Folder"), "Name")
+
+	local entries = #name.__SEAM_BUCKET.CleanupQueue
+	for _ = 1, 10 do
+		local folder = Instance.new("Folder")
+		name:Bind(folder, "Name")
+		destroyInstance(folder)
+	end
+
+	expect(#name.__SEAM_BUCKET.CleanupQueue).toBe(entries)
+	expect(#name.Dependents).toBe(1)
+end)
+
+it("stops every binding when the state is destroyed", function()
+	for _, state in { Value("Panel"), Seam.Spring("Panel", 20, 1) } do
+		local first, second = Instance.new("Folder"), Instance.new("Folder")
+		state:Bind(first, "Name")
+		state:Bind(second, "Name")
+		collectUnused()
+
+		state:Destroy()
+		expect(state.Dependents).toBeNil()
 	end
 end)
