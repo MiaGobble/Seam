@@ -285,3 +285,22 @@ it("never reads an old value or misses a listener in random graphs", function()
 		end
 	end)
 end)
+
+it("keeps flushing after a callback yields during a flush", function()
+	whileDeferred(function()
+		local source = Value(0)
+		local finished = {}
+
+		OnChanged(source, function(_, value)
+			task.wait()
+			table.insert(finished, value)
+		end)
+
+		for round = 1, 3 do
+			source:Set(round)
+			task.wait(0.05)
+			expect(#finished).toBe(round)
+		end
+		expect(finished).toEqual({ 1, 2, 3 })
+	end)
+end)
