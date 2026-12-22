@@ -131,3 +131,68 @@ it("throws to the creator when an effect fails its first run, and leaves the out
 	readAfter:Set(5)
 	expect(seen).toBe(5)
 end)
+
+it("keeps its links right as reads are added, dropped, reordered and repeated", function()
+	local sources, order = {}, Value({})
+	for index = 1, 6 do
+		sources[index] = Value(index)
+	end
+
+	local runs = 0
+	local list = Computed(function(use)
+		runs += 1
+		local result = {}
+		for _, index in use(order) do
+			table.insert(result, use(sources[index]))
+		end
+		return result
+	end)
+	OnChanged(list, function() end)
+	list:Get()
+
+	local orders =
+		{ { 1, 2, 3 }, { 3, 2, 1 }, { 1, 1, 4 }, { 4 }, {}, { 5, 6, 5, 2, 1 }, { 5, 2 }, { 2, 5, 6, 3, 4, 1 } }
+	for _, reads in orders do
+		order:Set(reads)
+
+		for index, source in sources do
+			local before = runs
+			source:Set(source:Get() + 10)
+			expect(runs - before).toBe(if table.find(reads, index) then 1 else 0)
+		end
+
+		local expected = {}
+		for position, index in reads do
+			expected[position] = sources[index]:Get()
+		end
+		expect(list:Get()).toEqual(expected)
+	end
+
+	list:Destroy()
+	for _, source in sources do
+		expect(source.Dependents).toBeNil()
+	end
+end)
+
+it("keeps its links right when a source is destroyed while it runs", function()
+	local first, last = Value(1), Value(1)
+	local doomed = Computed(function()
+		return 1
+	end)
+	local shouldDestroy = Value(false)
+	local total = Computed(function(use)
+		local result = use(doomed) + use(first)
+		if use(shouldDestroy) then
+			doomed:Destroy()
+		end
+		return result + use(last)
+	end)
+	OnChanged(total, function() end)
+	expect(total:Get()).toBe(3)
+
+	shouldDestroy:Set(true)
+	last:Set(5)
+	expect(total:Get()).toBe(7)
+	first:Set(5)
+	expect(total:Get()).toBe(11)
+end)
