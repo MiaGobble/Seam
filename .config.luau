@@ -45,6 +45,7 @@ const config: Config = {
 				fireEvent = true,
 				takePrints = true,
 				takeWarns = true,
+				takeErrors = true,
 			},
 			ruleconfigs = {
 				unused_variable = {
