@@ -54,7 +54,7 @@ end
 -- Makes the node's source pairs match this run: the matching prefix, then the new reads, in read order.
 local function Relink(node : Node)
 	local NewReads = GetNewReads() -- Holds each source once, and none from the prefix (see Use)
-	local FirstNewIndex = math.min(node.ReadIndex, #node + 1) -- A source destroyed during the run took its pair with it
+	local FirstNewIndex = node.ReadIndex
 
 	-- Drop the sources nobody read. Unsubscribe swaps the last pair into this index, so only move on after a kept one.
 	local Index = FirstNewIndex
@@ -65,20 +65,19 @@ local function Relink(node : Node)
 		if table.find(NewReads, Source) then
 			Index += 2
 		else
-			Edges.Unsubscribe(Source, node)
+			Edges.Unsubscribe(node, Index)
 		end
 	end
 
 	-- Link what is missing, then put every pair at its read position so the next run can compare in order.
 	for position, source in NewReads do
-		local Found = Edges.FindSource(node, source)
+		local Target = FirstNewIndex + (position - 1) * 2
+		local Found = Edges.FindSource(node, source, Target) -- Everything before Target is already in place
 
 		if Found == nil then
 			Edges.Subscribe(source, node)
 			Found = #node - 1
 		end
-
-		local Target = FirstNewIndex + (position - 1) * 2
 
 		if Found ~= Target then
 			node[Found], node[Target] = node[Target], node[Found]

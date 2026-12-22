@@ -93,8 +93,7 @@ local function DisconnectListener(node : any)
 	end
 
 	node.Connected = false
-	node.Status = "Destroyed"
-	Edges.Unsubscribe(node.Source, node)
+	Graph.DestroyNode(node)
 end
 
 -- Adds the graph fields to a state's fields. Build it once per kind of node, then table.clone it for each
@@ -132,7 +131,6 @@ end
 
 const LISTENER_TEMPLATE = Graph.CreateTemplate({
 	Connected = true,
-	Source = false,
 	Disconnect = DisconnectListener,
 }, UpdateListener)
 
@@ -141,7 +139,6 @@ const LISTENER_TEMPLATE = Graph.CreateTemplate({
 function Graph.Listen(source : any, callback : () -> ())
 	local Listener = table.clone(LISTENER_TEMPLATE)
 
-	Listener.Source = source
 	Listener.Callback = callback
 	Edges.Subscribe(source, Listener)
 
@@ -154,7 +151,7 @@ function Graph.DestroyNode(node : any)
 
 	-- Each Unsubscribe removes the last pair.
 	for index = #node - 1, 1, -2 do
-		Edges.Unsubscribe(node[index], node)
+		Edges.Unsubscribe(node, index)
 	end
 
 	local Dependents = node.Dependents
