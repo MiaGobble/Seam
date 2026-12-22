@@ -50,7 +50,12 @@ end
 local specEnvironment = setmetatable(specGlobals, { __index = getfenv() })
 
 local function loadSpecs(directory: string)
-	for _, entry in fs.readDir(directory) do
+	local entries = fs.readDir(directory)
+
+	-- readDir order differs between machines, and specs share one clock
+	table.sort(entries)
+
+	for _, entry in entries do
 		local fullPath = `{directory}/{entry}`
 
 		if fs.isDir(fullPath) then

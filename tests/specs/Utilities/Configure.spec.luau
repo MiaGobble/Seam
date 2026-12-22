@@ -34,9 +34,9 @@ it("limits how often tweens update with MaxAnimationFPS", function()
 	step(0)
 	expect(tween:Get()).toBeCloseTo(5)
 
-	advance(0.05) -- The tween keeps its speed, it just updates less often
+	advance(0.06) -- The tween keeps its speed, it just updates less often
 	step(0)
-	expect(tween:Get()).toBeCloseTo(6)
+	expect(tween:Get()).toBeCloseTo(6.1)
 
 	Configure({ MaxAnimationFPS = math.huge })
 	tween:Destroy()
@@ -73,10 +73,10 @@ it("limits how often Rendered runs with MaxRenderedFPS", function()
 	step(0.05)
 	expect(#deltaTimes).toBe(2)
 
-	advance(0.05) -- The callback is told about both frames' worth of time
-	step(0.05)
+	advance(0.06) -- The callback is told about both frames' worth of time
+	step(0.06)
 	expect(#deltaTimes).toBe(3)
-	expect(deltaTimes[3]).toBeCloseTo(0.1)
+	expect(deltaTimes[3]).toBeCloseTo(0.11)
 
 	Configure({ MaxRenderedFPS = math.huge })
 	rendered:Destroy()
