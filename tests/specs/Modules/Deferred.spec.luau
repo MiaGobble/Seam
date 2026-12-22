@@ -250,6 +250,13 @@ it("never reads an old value or misses a listener in random graphs", function()
 			end)
 		end
 
+		if pick(1, 2) == 1 then
+			for _ = 1, 10 do
+				OnChanged(states[pick(1, valueCount)], function() end)
+				OnChanged(states[1], function() end)
+			end
+		end
+
 		if pick(1, 3) == 1 then
 			Seam.Immediate(states[pick(1, #states)])
 		end
@@ -302,5 +309,80 @@ it("keeps flushing after a callback yields during a flush", function()
 			expect(#finished).toBe(round)
 		end
 		expect(finished).toEqual({ 1, 2, 3 })
+	end)
+end)
+
+-- A state with many readers, where skipping work on repeated writes would be tempting
+local function addReaders(state)
+	for _ = 1, 10 do
+		OnChanged(state, function() end)
+	end
+end
+
+it("marks readers again when one was read between two writes", function()
+	local source = Value(1)
+	local doubled = Computed(function(use)
+		return use(source) * 2
+	end)
+	addReaders(source)
+	local seen = watch(doubled)
+	doubled:Get()
+
+	Batch(function()
+		source:Set(2)
+		source:Set(3)
+		expect(doubled:Get()).toBe(6)
+		source:Set(4)
+		expect(doubled:Get()).toBe(8)
+		source:Set(5)
+	end)
+	expect(seen[#seen]).toBe(10)
+end)
+
+it("marks a reader that was added between two writes", function()
+	local source = Value(1)
+	local seen
+	addReaders(source)
+
+	Batch(function()
+		source:Set(2)
+		seen = watch(source)
+		source:Set(3)
+	end)
+	expect(seen).toEqual({ 3 })
+end)
+
+it("marks a reader that wrote to its own source while it ran", function()
+	local source, trigger = Value(1), Value(0)
+	local total = Computed(function(use)
+		local result = use(trigger) + use(source)
+		if result == 11 then
+			source:Set(5)
+		end
+		return result
+	end)
+	addReaders(source)
+	OnChanged(total, function() end)
+	total:Get()
+
+	Batch(function()
+		trigger:Set(10)
+		expect(total:Get()).toBe(11)
+		source:Set(6)
+		expect(total:Get()).toBe(16)
+	end)
+end)
+
+it("sends a repeated write once a state becomes immediate", function()
+	whileDeferred(function()
+		local source = Value(1)
+		addReaders(source)
+		local seen = watch(source)
+
+		source:Set(2)
+		Seam.Immediate(source)
+		source:Set(3)
+		expect(seen).toEqual({ 3 })
+		task.wait()
 	end)
 end)
