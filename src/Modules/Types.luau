@@ -198,6 +198,7 @@ export type ScopeInstance = {
 	Computed : (self : ScopeInstance, callback : ((value : ValueInstance<any>) -> any) -> any?) -> ComputedInstance<any>,
 	ForPairs : (self : ScopeInstance, trackedValue : ValueInstance<any>, callback : (use : (any) -> any, index : any, value : any, entryScope : ScopeInstance) -> any?, isEqual : ((oldValue : any, newValue : any) -> boolean)?) -> ForPairsInstance<any>,
 	Bezier : (self : ScopeInstance, alpha : any, origin : any, midpoint : any, target : any) -> BezierInstance<any>,
+	MapValues : (self : ScopeInstance, userdata : {[any] : any}) -> {[any] : ValueInstance<any>},
 	Lerp : (self : ScopeInstance, state : any, min : any, max : any) -> LerpInstance<any>,
 	Match : (self : ScopeInstance, source : any, conditions : any) -> MatchInstance<any>,
 	Not : (self : ScopeInstance, source : any) -> ComputedInstance<boolean>,
