@@ -3,177 +3,148 @@ sidebar_position: 3
 ---
 
 # Using states and connections
-The heart of Seam is designed around reactive states. States take an input, and extract an output. The most basic form of a state in Seam is `Seam.Value`. A value does one thing: hold a value.
+A state holds a value, and other things can react when that value changes. In this tutorial we'll build a health bar out of a few states that react to each other.
 
-Here is an example of a value in action:
-
-```luau
-local Seam = require(ReplicatedFirst.Seam)
-
-local MyValue = Seam.Value("Kiwi")
-
-task.wait(1)
-
-MyValue:Set("Orange")
-```
-
-`MyValue` is initialized with the value "Kiwi", and it will remain that way until it's manually changed. This means if you were to print `MyValue:Get()`, you would get "Kiwi". In the example code, we wait one second and change it with `MyValue:Set("Orange")`. Once changed, it remains that way until changed again, meaning that reading it until then will give you "Orange".
-
-You can connect to these changes by using `Seam.OnChanged`. This means you can have a basic reaction. Changing `MyValue` will do something!
-
-We can use the same example as above, but now introduce `Seam.OnChanged`:
+## Holding a value
+`Seam.Value` holds whatever you put in it:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
+local Health = Seam.Value(100)
 
-local MyValue = Seam.Value("Kiwi")
+print(Health:Get()) -- 100
 
-Seam.OnChanged(MyValue, function(PropertyChanged : string, NewValue : string)
-	print(`My value changed! It's now: {NewValue}`)
-end)
+Health:Set(80)
 
-task.wait(1)
-
-MyValue:Set("Orange")
+print(Health:Get()) -- 80
 ```
 
-`Seam.OnChanged` takes two parameters: the value being tracked (`MyValue`, in this case), and the function to be called back when reacting. For a Seam state, that callback receives `"Value"` and the new value. When using it in this example, we print "My value changed, it's now xyz", where *xyz* is whatever the value is. In this case, it will print "My value changed! It's now Orange". It won't print Kiwi because it was connected *after* the value was created.
+Use `Get` to read it and `Set` to change it. A `Value` keeps the type it started with, so `Health:Set("full")` errors.
 
-`Seam.OnChanged` isn't a state, rather a connection. But what if we wanted one state to react to another? Say hi to `Seam.Computed`, a state that takes one or more other states and spits out one resulting value.
-
-Creating a computed value works like this:
+## Working out a value from other states
+The bar needs to know how full it is, which depends on both the health and the max health. `Seam.Computed` makes a state out of other states:
 
 ```luau
-local Bar = Seam.Value("abc")
-local Where = Seam.Value("xyz")
+local Health = Seam.Value(100)
+local MaxHealth = Seam.Value(100)
 
-local MyComputed = Seam.Computed(function(Use)
-    local Foo = Use(Bar)
-    local What = Use(Where)
-
-    return Foo .. What -- Concatenate the two
+local HealthPercent = Seam.Computed(function(Use)
+	return Use(Health) / Use(MaxHealth)
 end)
 
-print(MyComputed:Get()) -- Prints "abcxyz"
+print(HealthPercent:Get()) -- 1
 
-Where:Set("lmnop")
+Health:Set(80)
 
-print(MyComputed:Get()) -- Prints "abclmnop"
+print(HealthPercent:Get()) -- 0.8
 ```
 
-When creating a computed state, you input a function, which has a `Use` parameter (and that is a function). That function returns a resulting value.
+`Use` reads a state, and also tells the `Computed` to update when that state changes. If you call `Health:Get()` in there instead, you still get the number, but the `Computed` won't know that it should update later.
 
-Think of `Use` as a declaration of you're, well, using. In the above example, we want to react to `Bar` and `Where`, and produce a new value that concatenates the two. So for example, we can have `Bar` be a value that is equal to `"abcd"`, and have `Where` be `"wxyz"`.
+You can't call `Set` on a `Computed`, since its value always comes from the function.
 
-Calling `Use` on a state will return the value of that state, so `Foo` is `Bar`'s value, and `What` is `Where`'s value.
-
-So, as a result, by doing `return Foo .. What`, we are returning `"abcd" .. "wxyz"`. This means that if you were to read `MyComputed:Get()`, you would get `"abcdwxyz"`.
-
-`Seam.OnChanged` also works on computed states, so let's do that in the context of our initial example:
+## Running code on a change
+Some changes need to *do* something, like play a sound. `Seam.OnChanged` runs a function each time a state changes:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
-
-local MyValue = Seam.Value("Kiwi")
-
-local MyComputed = Seam.Computed(function(Use)
-	local CurrentValue = Use(MyValue)
-	
-	return `The current value is: {CurrentValue}`
+local Connection = Seam.OnChanged(Health, function(_, NewHealth)
+	print(`Health is now {NewHealth}`)
 end)
 
-Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
-	print(NewValue)
-end)
+Health:Set(60) -- Prints "Health is now 60"
 
-task.wait(1)
+Connection:Disconnect()
 
-print("changed")
-MyValue:Set("Orange")
+Health:Set(40) -- Prints nothing
 ```
 
-In this case, we are taking `MyValue:Get()` and turning it into a final string to be printed, which is printed from `OnChanged`. This means that the initial value of `MyComputed` is "The current value is Kiwi" (which is not printed), and the new value is "The current value is Orange" (which is printed).
+The first parameter is there because `OnChanged` also works on instances, where it's the name of the property that changed. For a state it's always `"Value"`, so we ignore it with `_`.
 
-It works with any data type, including numbers, like this for example:
+To react to more than one state, use `Seam.Effect`. It reads states with `Use` like a `Computed` does, and it also runs once right away:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
+Seam.Effect(function(Use)
+	print(`{Use(Health)} / {Use(MaxHealth)}`)
+end) -- Prints "40 / 100"
 
-local MyValue = Seam.Value(0)
-
-local MyComputed = Seam.Computed(function(Use)
-	local CurrentValue = Use(MyValue)
-	
-	return `Current value: {CurrentValue}`
-end)
-
-Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
-	print(NewValue)
-end)
-
-task.wait(1)
-
-MyValue:Set(1)
+MaxHealth:Set(150) -- Prints "40 / 150"
 ```
 
-But what if we didn't want to just set a value, and instead wanted to animate it with a tween or spring? In this case, we can use `Seam.Tween` or `Seam.Spring`, respectively.
-
-Both animation states are super simple to use. If we, in this example, represent `MyValue` as a static value that is only what you set it to (0 or 1 in this case), then we can have a tween state be the animated version of it, like this:
+## Animating a value
+A bar that jumps from full to nearly empty is easy to miss. `Seam.Spring` follows a state over time, and since it's a state too, we can read it anywhere we'd read `HealthPercent`:
 
 ```luau
-local TweenedValue = Seam.Tween(MyValue, TweenInfo.new(1, Enum.EasingStyle.Linear))
+local AnimatedPercent = Seam.Spring(HealthPercent, 15, 1)
 ```
 
-You don't need to keep calling `Seam.Tween` to keep animating it; it will automatically animate any changes to `MyValue` when `MyValue` is changed. You can read this animated value at any time like any other state, such as checking `TweenedValue:Get()` for example.
-
-We can implment this into our previous example, and call `Use` in a computed value to instead react to the animated value:
+## Building the health bar
+Here are all of those states driving some UI. Put it in a LocalScript:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local PlayersService = game:GetService("Players")
 
-local MyValue = Seam.Value(0)
+local Seam = require(ReplicatedFirst:WaitForChild("Seam"))
 
-local TweenedValue = Seam.Tween(MyValue, TweenInfo.new(1, Enum.EasingStyle.Linear))
+local Health = Seam.Value(100)
+local MaxHealth = Seam.Value(100)
 
-local MyComputed = Seam.Computed(function(Use)
-	local CurrentValue = Use(TweenedValue)
-
-	return `Current value: {CurrentValue}`
+local HealthPercent = Seam.Computed(function(Use)
+	return Use(Health) / Use(MaxHealth)
 end)
 
-Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
-	print(NewValue)
-end)
+local AnimatedPercent = Seam.Spring(HealthPercent, 15, 1)
 
-task.wait(1)
+Seam.New("ScreenGui", {
+	ResetOnSpawn = false,
+	Parent = PlayersService.LocalPlayer:WaitForChild("PlayerGui"),
 
-MyValue:Set(1)
+	[Seam.Children] = {
+		Seam.New("Frame", {
+			Size = UDim2.fromOffset(300, 30),
+			Position = UDim2.fromOffset(20, 20),
+			BackgroundColor3 = Color3.fromRGB(40, 40, 40),
+
+			[Seam.Children] = {
+				-- The part of the bar that shrinks
+				Seam.New("Frame", {
+					BackgroundColor3 = Color3.fromRGB(0, 200, 100),
+
+					Size = Seam.Computed(function(Use)
+						return UDim2.fromScale(Use(AnimatedPercent), 1)
+					end),
+				}),
+
+				Seam.New("TextLabel", {
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+
+					Text = Seam.Computed(function(Use)
+						return `{Use(Health)} / {Use(MaxHealth)}`
+					end),
+				}),
+			},
+		}),
+	},
+})
+
+while Health:Get() > 0 do
+	task.wait(1)
+	Health:Set(Health:Get() - 20)
+end
 ```
 
-It works exactly the same way for `Seam.Spring`, which is a different animation type. Here is an example using `Seam.Spring` as the animator:
+The loop at the bottom only touches `Health`. The bar reads the spring, so it slides, while the text reads `Health` directly, so it changes right away.
+
+## When something isn't updating
+`Seam.Inspect` prints a state each time it changes, which helps you find where a value goes wrong:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
+Seam.Inspect(HealthPercent, "HealthPercent")
 
-local MyValue = Seam.Value(0)
-
-local SpringedValue = Seam.Spring(MyValue, 30, 1) -- 30 speed, 1 dampening
-
-local MyComputed = Seam.Computed(function(Use)
-	local CurrentValue = Use(SpringedValue)
-
-	return `Current value: {CurrentValue}`
-end)
-
-Seam.OnChanged(MyComputed, function(PropertyChanged : string, NewValue : string)
-	print(NewValue)
-end)
-
-task.wait(1)
-
-MyValue:Set(1)
+Health:Set(50) -- Prints "SEAM_HealthPercent = 0.5"
 ```
 
-You can read more about the specifics of animation states in their respective documentation pages.
+If the state never prints, check the `Computed` for a `Get` that should be a `Use`.
 
-That's the basics of states and connections! Use this knowledge when reading the next page about using declarations.
+Next, [Using declarations](/docs/Tutorials/using-declarations) covers what else you can put in `Seam.New`.
