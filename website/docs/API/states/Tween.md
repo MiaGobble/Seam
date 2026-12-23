@@ -72,4 +72,4 @@ for _, Star in Stars do
 end
 ```
 
-Like springs, multi-component types are unpacked per channel. When the tween settles, it sleeps until retargeted.
+As with springs, multi-component types are unpacked per channel. When the tween settles, it sleeps until retargeted.

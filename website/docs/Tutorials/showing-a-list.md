@@ -3,7 +3,7 @@ sidebar_position: 9
 ---
 
 # Showing a list
-Inventories, shops, and leaderboards all show one piece of UI for each entry in a table. In this tutorial we'll make a quest log where quests can be added and finished, and each row animates in.
+Inventories, shops, and leaderboards all show one piece of UI for each entry in a table. In this tutorial, we'll make a quest log where quests can be added and finished, and each row animates in.
 
 ## Making a row for each entry
 Start with the quests in a `Value`, where each quest has an ID as its key. `ForPairs` runs a function for every entry in the table, and what you return becomes a child:

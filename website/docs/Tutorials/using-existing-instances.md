@@ -46,6 +46,6 @@ Seam.New(PlayButton, {
 
 `RestingColor` is read from the button, so you can recolor it in Studio without touching the script.
 
-Turn off `ResetOnSpawn` on the ScreenGui, or put the script inside it. Otherwise Roblox makes a new copy of the menu each time you respawn, and the script is still holding the old one.
+Turn off `ResetOnSpawn` on the ScreenGui, or put the script inside it. Otherwise, Roblox makes a new copy of the menu each time you respawn, and the script is still holding the old one.
 
 The next page covers [scopes](/docs/Tutorials/using-scopes), which clean up everything you've made in one go.

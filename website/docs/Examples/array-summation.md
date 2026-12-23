@@ -3,7 +3,7 @@ sidebar_position: 4
 ---
 
 # Array summation
-This is a simple example where we have a `Computed` represent a total value between a table of numbers. This state changes whenever the table changes!
+This is a simple example where we have a `Computed` represent the total of a table of numbers. This state changes whenever the table changes!
 
 It looks like this:
 

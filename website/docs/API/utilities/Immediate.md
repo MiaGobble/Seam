@@ -11,7 +11,7 @@ Makes a state's changes go out right away when updates are deferred.
 
 :::info
 
-This is an early access feature. It does nothing unless [`DeferUpdates`](/docs/API/utilities/Configure#deferupdates-boolean) is turned on.
+This is an early-access feature. It does nothing unless [`DeferUpdates`](/docs/API/utilities/Configure#deferupdates-boolean) is turned on.
 
 :::
 

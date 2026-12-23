@@ -47,7 +47,7 @@ Keys like `Seam.Children` and `Seam.OnEvent` stay as they are, since the instanc
 A destroyed scope can't be used again, so make a new one for the next round.
 
 ## Scopes inside scopes
-In a real round there are lots of coins, and each one should disappear when a player touches it. Destroying `RoundScope` would remove all of them, so give each coin an inner scope:
+In a real round, there are lots of coins, and each one should disappear when a player touches it. Destroying `RoundScope` would remove all of them, so give each coin an inner scope:
 
 ```luau
 local PlayersService = game:GetService("Players")
@@ -85,7 +85,7 @@ task.wait(60)
 RoundScope:Destroy() -- Every coin that's left
 ```
 
-Destroying a scope also destroys the scopes inside it, so when the round ends you don't have to know which coins were collected.
+Destroying a scope also destroys the scopes inside it, so when the round ends, you don't have to know which coins were collected.
 
 ## Adding other things
 `AddObject` puts something you didn't make with Seam in the scope, like a connection:

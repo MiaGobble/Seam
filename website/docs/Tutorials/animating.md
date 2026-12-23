@@ -3,7 +3,7 @@ sidebar_position: 8
 ---
 
 # Animating with Seam
-In the first tutorial, we made a square chase your mouse with a spring, but skipped over what the spring's numbers meant. Here we'll cover those while building an animated menu, starting from one plain button.
+In the first tutorial, we made a square chase your mouse with a spring, but skipped over what the spring's numbers meant. Here, we'll cover those while building an animated menu, starting from one plain button.
 
 We'll be using scopes the whole way through and a component near the end, so read [Using scopes](/docs/Tutorials/using-scopes) and [Making a component](/docs/Tutorials/components) first if you haven't.
 
@@ -184,6 +184,6 @@ local Hover = Scope:Hold(Scope:Spring(HoverTarget, 20, 0.5), 0.08)
 Position = Scope:Bezier(Open, UDim2.fromOffset(-150, 0), UDim2.fromOffset(150, 0), UDim2.fromOffset(150, Index * 70)),
 ```
 
-If you try the stop motion one, take out the `SetVelocity` line, since a [`Hold`](/docs/API/states/Hold) only copies the spring and can't be shoved. The curve also stops at the end instead of bouncing past it, because [`Bezier`](/docs/API/states/Bezier) never goes beyond its last point.
+If you try the stop-motion one, take out the `SetVelocity` line, since a [`Hold`](/docs/API/states/Hold) only copies the spring and can't be shoved. The curve also stops at the end instead of bouncing past it, because [`Bezier`](/docs/API/states/Bezier) never goes beyond its last point.
 
 For animations that play on their own, like a loading icon, take a look at [`Sequenced`](/docs/API/states/Sequenced).

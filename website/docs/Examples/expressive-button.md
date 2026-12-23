@@ -3,9 +3,9 @@ sidebar_position: 1
 ---
 
 # Expressive button
-Who doesn't want a bouncy button? Below is an example script that makes a gui with a button, and makes that button bouncy.
+Who doesn't want a bouncy button? Below is an example script that makes a GUI with a button, and makes that button bouncy.
 
-Keep in mind that this script is lengthy because we are making the gui and button via code, but you can also just input existing UI you already designed!
+Keep in mind that this script is lengthy because we are making the GUI and button via code, but you can also just use existing UI you already designed!
 
 ![](/img/examples/expressive-button.gif)
 
@@ -58,7 +58,7 @@ local RotationSpring = Seam.Spring(Seam.Computed(function(Use)
 	end
 end), 10, 0.3)
 
--- We make the button programatically here, but you can
+-- We make the button programmatically here, but you can
 -- also use an existing button you designed if you want!
 local ExampleButton = Seam.New("TextButton", {
 	Text = "Hello, world!",
@@ -69,7 +69,7 @@ local ExampleButton = Seam.New("TextButton", {
 	TextScaled = true,
 	Font = Enum.Font.BuilderSansBold,
 	AutoButtonColor = false,
-	Parent = Gui, -- A screen gui in player gui that we made beforehand
+	Parent = Gui, -- A ScreenGui in PlayerGui that we made beforehand
 	
 	-- Making a bouncy size
 	Size = SizeSpring,
@@ -92,12 +92,12 @@ local ExampleButton = Seam.New("TextButton", {
 	
 	[Seam.OnEvent "MouseButton1Up"] = function()
 		State:Set("Idle")
-		SizeSpring:Set(SizeSpring:Get() + UDim2.fromOffset(50, 50)) -- Impulse size spring, giving it a pop
-		RotationSpring:Set(math.random(-10, 10)) -- And same for rotation spring
+		SizeSpring:Set(SizeSpring:Get() + UDim2.fromOffset(50, 50)) -- Impulse the size spring, giving it a pop
+		RotationSpring:Set(math.random(-10, 10)) -- And the same for the rotation spring
 	end,
 	
 	[Seam.Children] = {
-		-- Add a UI padding,
+		-- Add UI padding,
 		Seam.New("UIPadding", {
 			PaddingTop = UDim.new(0.1, 0),
 			PaddingLeft = UDim.new(0.1, 0),

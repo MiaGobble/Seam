@@ -35,7 +35,7 @@ Button(MenuScope, {
 })
 ```
 
-The component uses whichever scope it's given, so the code that asks for the button decides when it's cleaned up. Here that's when `MenuScope` is destroyed.
+The component uses whichever scope it's given, so the code that asks for the button decides when it's cleaned up. Here, that's when `MenuScope` is destroyed.
 
 ## Giving it its own state
 States made inside the function belong to that one button. This version grows when you hover over it:

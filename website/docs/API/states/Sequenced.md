@@ -54,7 +54,7 @@ Seam.New(MyFrame, {
 })
 ```
 
-Give the first entry a time of `0` so the state has a value right away. Otherwise it's `nil` until the first callback runs, which doesn't work for properties, springs, or tweens.
+Give the first entry a time of `0` so the state has a value right away. Otherwise, it's `nil` until the first callback runs, which doesn't work for properties, springs, or tweens.
 
 When a sequence loops, it waits `LoopDelayTime` before going back to the first entry. Without it, a first entry of `0` would replace the last value right away.
 

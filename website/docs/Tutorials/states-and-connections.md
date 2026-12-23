@@ -3,7 +3,7 @@ sidebar_position: 3
 ---
 
 # Using states and connections
-A state holds a value, and other things can react when that value changes. In this tutorial we'll build a health bar out of a few states that react to each other.
+A state holds a value, and other things can react when that value changes. In this tutorial, we'll build a health bar out of a few states that react to each other.
 
 ## Holding a value
 `Seam.Value` holds whatever you put in it:
@@ -57,7 +57,7 @@ Connection:Disconnect()
 Health:Set(40) -- Prints nothing
 ```
 
-The first parameter is there because `OnChanged` also works on instances, where it's the name of the property that changed. For a state it's always `"Value"`, so we ignore it with `_`.
+The first parameter is there because `OnChanged` also works on instances, where it's the name of the property that changed. For a state, it's always `"Value"`, so we ignore it with `_`.
 
 To react to more than one state, use `Seam.Effect`. It reads states with `Use` like a `Computed` does, and it also runs once right away:
 

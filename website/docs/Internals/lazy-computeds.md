@@ -58,4 +58,4 @@ If you read it anyway, Seam goes up through everything it depends on and runs wh
 ## Very long chains
 Reading a computed can run another computed, which can run another, and so on. Luau limits how deep calls like that can go, and a chain of a few hundred computeds would hit it.
 
-After 128 levels, Seam moves the rest of the chain into a new coroutine, which starts with a fresh call stack. When that one fills up it makes another. Chains that long are rare, but they work.
+After 128 levels, Seam moves the rest of the chain into a new coroutine, which starts with a fresh call stack. When that one fills up, it makes another. Chains that long are rare, but they work.

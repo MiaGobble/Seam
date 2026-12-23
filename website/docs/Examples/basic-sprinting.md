@@ -9,7 +9,7 @@ Below is what the result looks like:
 
 ![](/img/examples/sprinting.gif)
 
-This the entire script for it:
+This is the entire script for it:
 
 ```luau
 local WALK_SPEED = 16
@@ -24,7 +24,7 @@ local Scope = Seam.Scope(Seam)
 
 local Player = PlayersService.LocalPlayer
 
-local IsSprinting = Scope:Value(false) -- The value we changed
+local IsSprinting = Scope:Value(false) -- The value we change
 
 local SprintTargetSpeed = Scope:Computed(function(Use) -- The speed based on whether we are sprinting
 	if Use(IsSprinting) then

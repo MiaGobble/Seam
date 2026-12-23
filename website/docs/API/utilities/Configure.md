@@ -29,7 +29,7 @@ A setting with the wrong type errors, and nothing from that call is applied.
 #### `MaxAnimationFPS : number`
 How many times a second springs, tweens, and the timed states (`Hold`, `Delay`, `Randomizer`, `Derivative`, and `Sequenced`) update. Defaults to `math.huge`, which means every frame.
 
-Lower it for a choppier, stop-motion look, or to save work when lots of things animate at once. Animations keep their speed and still finish on time, they just move in fewer steps. For example, at `10` a one-second tween updates 10 times instead of 60.
+Lower it for a choppier, stop-motion look, or to save work when lots of things animate at once. Animations keep their speed and still finish on time, but they move in fewer steps. For example, at `10` a one-second tween updates 10 times instead of 60.
 
 Must be above `0`. It can be changed at any time, and running animations pick it up on their next frame. `Rendered` states are not limited by it. Use `MaxRenderedFPS` for those.
 
@@ -97,7 +97,7 @@ print(Label.Text) -- 0 coins, until this code finishes or yields
 
 :::info
 
-This is an early access feature, and is planned to become the default in a later version. Turn it on once, before creating any states.
+This is an early-access feature and is planned to become the default in a later version. Turn it on once, before creating any states.
 
 :::
 
