@@ -188,3 +188,30 @@ it("ignores speed and dampening changes once destroyed mid-motion", function()
 	spring:SetDampening(0.5)
 	expect(spring:GetSpeed()).toBe(20)
 end)
+
+it("moves every part of a value along the same curve as a spring of its own", function()
+	for _, dampening in { 0.4, 1, 2 } do
+		local whole = Spring(Vector3.new(0, 5, -20), 12, dampening)
+		local parts = { Spring(0, 12, dampening), Spring(5, 12, dampening), Spring(-20, 12, dampening) }
+
+		local function expectSame()
+			for index, axis in { "X", "Y", "Z" } do
+				expect(math.abs(whole:Get()[axis] - parts[index]:Get()) < 0.001).toBe(true)
+				expect(math.abs(whole:GetVelocity()[axis] - parts[index]:GetVelocity()) < 0.001).toBe(true)
+			end
+		end
+
+		for _, target in { Vector3.new(10, -5, 40), Vector3.new(-30, 0, 8) } do
+			whole:SetTarget(target)
+			parts[1]:SetTarget(target.X)
+			parts[2]:SetTarget(target.Y)
+			parts[3]:SetTarget(target.Z)
+
+			for _ = 1, 5 do
+				advance(0.03)
+				step(0)
+				expectSame()
+			end
+		end
+	end
+end)
