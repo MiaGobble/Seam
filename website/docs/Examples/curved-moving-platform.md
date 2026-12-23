@@ -23,24 +23,23 @@ local StartPoint = workspace:WaitForChild("StartPoint") -- An existing part in w
 local MidPoint = workspace:WaitForChild("MidPoint") -- An existing part in workspace
 local EndPoint = workspace:WaitForChild("EndPoint") -- An existing part in workspace
 
-local AlphaTarget = Scope:Value(0)
-local AnimatedAlpha = Scope:Tween(AlphaTarget, TweenInfo.new(PLATFORM_MOVE_TIME))
-local Bezier = Scope:Bezier(AnimatedAlpha, StartPoint.Position, MidPoint.Position, EndPoint.Position)
-
-local Platform = Scope:New(workspace:WaitForChild("Platform"), {
-	Position = Bezier,
-}) -- An existing part in workspace
-
-local Animation = Seam.EventSequence({
-	{5, function()
-		AlphaTarget:Set(1)
+-- 0 is the start and 1 is the end. It switches every 5 seconds
+local AlphaTarget = Scope:Sequenced({
+	{0, function()
+		return 0
 	end},
 
 	{5, function()
-		AlphaTarget:Set(0)
+		return 1
 	end},
+}, {
+	Looped = true,
+	LoopDelayTime = 5,
 })
 
-Animation.Looped = true
-Animation:Play()
+local AnimatedAlpha = Scope:Tween(AlphaTarget, TweenInfo.new(PLATFORM_MOVE_TIME))
+
+Scope:New(workspace:WaitForChild("Platform"), { -- An existing part in workspace
+	Position = Scope:Bezier(AnimatedAlpha, StartPoint.Position, MidPoint.Position, EndPoint.Position),
+})
 ```

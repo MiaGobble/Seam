@@ -27,7 +27,7 @@ A setting with the wrong type errors, and nothing from that call is applied.
 
 ## Options
 #### `MaxAnimationFPS : number`
-How many times a second springs, tweens, and the timed states (`Hold`, `Delay`, and `Randomizer`) update. Defaults to `math.huge`, which means every frame.
+How many times a second springs, tweens, and the timed states (`Hold`, `Delay`, `Randomizer`, `Derivative`, and `Sequenced`) update. Defaults to `math.huge`, which means every frame.
 
 Lower it for a choppier, stop-motion look, or to save work when lots of things animate at once. Animations keep their speed and still finish on time, they just move in fewer steps. For example, at `10` a one-second tween updates 10 times instead of 60.
 
