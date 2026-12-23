@@ -89,9 +89,32 @@ it("loops once a frame when it has no waits", function()
 		},
 	}, { Looped = true })
 
+	expect(count).toBe(1)
 	wait(1)
 	wait(1)
-	expect(count).toBe(2)
+	expect(count).toBe(3)
+	sequenced:Destroy()
+end)
+
+it("starts with a value when its first keyframe has no wait, so it can drive properties and animations", function()
+	local sequenced = Sequenced({ { 0, returns(0) }, { 1, returns(10) } }, { Looped = true, LoopDelayTime = 1 })
+	local tween = Seam.Tween(sequenced, { Time = 0.5 })
+	local direct = Seam.New("NumberValue", { Value = sequenced })
+	local animated = Seam.New("NumberValue", { Value = tween })
+	expect(sequenced:Get()).toBe(0)
+
+	wait(1.01)
+	expect(direct.Value).toBe(10)
+	expect(animated.Value).toBe(0)
+	wait(0.6)
+	expect(animated.Value).toBeCloseTo(10)
+
+	wait(0.5)
+	expect(direct.Value).toBe(0)
+	wait(0.6)
+	expect(animated.Value).toBeCloseTo(0)
+
+	tween:Destroy()
 	sequenced:Destroy()
 end)
 
@@ -167,7 +190,7 @@ it("can be paused or destroyed by its own callback", function()
 	local hits = 0
 	scope:Sequenced({
 		{
-			0,
+			0.5,
 			function()
 				hits += 1
 				scope:Destroy()
