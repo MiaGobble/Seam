@@ -7,7 +7,7 @@ A state that blends between two values, based on a number state.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|2.1.0|Yes|
+|State|2.1|Yes|
 
 ## Constructor
 ```luau

@@ -7,7 +7,7 @@ Sets options for how Seam works internally.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|Utility|2.0.0|No|
+|Utility|2.0|No|
 
 ## Constructor
 ```luau

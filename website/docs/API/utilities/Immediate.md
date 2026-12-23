@@ -7,7 +7,7 @@ Makes a state's changes go out right away when updates are deferred.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|Utility|2.1.0|No|
+|Utility|2.1|No|
 
 :::info
 

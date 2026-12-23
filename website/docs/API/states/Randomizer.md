@@ -7,7 +7,7 @@ A state that picks a new random number every so often.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|2.1.0|Yes|
+|State|2.1|Yes|
 
 ## Constructor
 ```luau

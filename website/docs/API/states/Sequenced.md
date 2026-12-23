@@ -7,7 +7,7 @@ A state that changes its value on a timeline.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|2.1.0|Yes|
+|State|2.1|Yes|
 
 ## Constructor
 ```luau

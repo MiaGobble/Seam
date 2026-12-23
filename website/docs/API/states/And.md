@@ -7,7 +7,7 @@ A state that's `true` when all of its inputs are.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|2.1.0|Yes|
+|State|2.1|Yes|
 
 ## Constructor
 ```luau

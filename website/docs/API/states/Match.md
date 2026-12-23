@@ -7,7 +7,7 @@ A state that picks a value from a table, using another state's value as the key.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|2.1.0|Yes|
+|State|2.1|Yes|
 
 ## Constructor
 ```luau

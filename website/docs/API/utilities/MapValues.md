@@ -7,7 +7,7 @@ Turns a table into a table of separate `Value` states, one for each entry.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|Utility|2.1.0|Yes|
+|Utility|2.1|Yes|
 
 ## Constructor
 ```luau

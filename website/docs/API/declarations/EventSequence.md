@@ -7,7 +7,7 @@ A playable sequence of timed callbacks.
 
 :::warning
 
-`EventSequence` is deprecated since 2.1.0. It still works, but warns the first time you use it. Use [`Seam.Sequenced`](/docs/API/states/Sequenced) instead.
+`EventSequence` is deprecated since 2.1. It still works, but warns the first time you use it. Use [`Seam.Sequenced`](/docs/API/states/Sequenced) instead.
 
 :::
 
