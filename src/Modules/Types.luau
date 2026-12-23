@@ -207,6 +207,8 @@ export type ScopeInstance = {
 	Hold : (self : ScopeInstance, target : any, interval : any) -> BaseState<any>,
 	Delay : (self : ScopeInstance, source : any, delayTime : any) -> BaseState<any>,
 	Randomizer : (self : ScopeInstance, min : any, max : any, updateInterval : any) -> BaseState<number>,
+	Derivative : (self : ScopeInstance, mover : any) -> BaseState<any>,
+	Sequenced : (self : ScopeInstance, sequence : {{any}}, properties : {[string] : any}?) -> BaseState<any>,
 	Resource : (self : ScopeInstance, callback : () -> any) -> ResourceInstance<any>,
 	OnChanged : (self : ScopeInstance, object : any, callback : (propertyChanged : string, newValue : any) -> nil) -> RBXScriptConnection,
 	OnAttributeChanged : (self : ScopeInstance, attributeName : string) -> (...any) -> RBXScriptConnection,
