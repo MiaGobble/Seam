@@ -28,6 +28,9 @@ Scoped version of `Seam.New`.
 #### `Bezier(Alpha, Origin, Midpoint, Target) -> Bezier`
 #### `Lerp(State, Min, Max) -> Lerp`
 #### `Match(Source, Conditions) -> Match`
+#### `Not(Source) -> Computed`
+#### `And(...) -> Computed`
+#### `Or(...) -> Computed`
 #### `Spring(Target, Speed, Dampening) -> Spring`
 #### `Tween(Target, TweenInfo) -> Tween`
 #### `Rendered(Callback) -> Rendered`

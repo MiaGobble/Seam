@@ -93,7 +93,7 @@ print(CoinText:Get()) -- 10 coins
 print(Label.Text) -- 0 coins, until this code finishes or yields
 ```
 
-`Get` on a `Value`, `Computed`, `ForPairs`, `Bezier`, `Lerp`, or `Match` always gives the latest value. Springs and tweens pick up a new target when the updates run, which is still before the next frame. Use [`Seam.Immediate`](/docs/API/utilities/Immediate) for a state that can't wait.
+`Get` on a `Value`, `Computed`, `ForPairs`, `Bezier`, `Lerp`, `Match`, `Not`, `And`, or `Or` always gives the latest value. Springs and tweens pick up a new target when the updates run, which is still before the next frame. Use [`Seam.Immediate`](/docs/API/utilities/Immediate) for a state that can't wait.
 
 :::info
 
