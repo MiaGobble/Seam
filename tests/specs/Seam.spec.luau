@@ -25,6 +25,7 @@ it("exports every public feature", function()
 		"IsState",
 		"Lerp",
 		"Lifetime",
+		"MapValues",
 		"Match",
 		"New",
 		"Not",
