@@ -179,6 +179,8 @@ export type SpringInstance<T> = {
 	SetSpeed : (self : SpringInstance<T>, newSpeed : any) -> (),
 	GetDampening : (self : SpringInstance<T>) -> any,
 	SetDampening : (self : SpringInstance<T>, newDampening : any) -> (),
+	RandomizeSpeed : (self : SpringInstance<T>, change : number) -> SpringInstance<T>,
+	RandomizeDampening : (self : SpringInstance<T>, change : number) -> SpringInstance<T>,
 } & BaseState<T>
 
 export type TweenInstance<T> = {
@@ -186,6 +188,7 @@ export type TweenInstance<T> = {
 	SetTarget : (self : TweenInstance<T>, newTarget : T) -> (),
 	GetTweenInfo : (self : TweenInstance<T>) -> any,
 	SetTweenInfo : (self : TweenInstance<T>, newTweenInfo : any) -> (),
+	RandomizeTime : (self : TweenInstance<T>, change : number) -> TweenInstance<T>,
 } & BaseState<T>
 
 -- Memory

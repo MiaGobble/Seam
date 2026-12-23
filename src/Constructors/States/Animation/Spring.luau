@@ -99,6 +99,8 @@ return Descriptions.Describe(function(value : any, speed : any, dampening : any)
 	local IsSleeping = true
 	local ActiveSpeed = nil -- The speed and dampening the current motion started with, unset until the spring first moves
 	local ActiveDampening = nil
+	local SpeedScale = 1
+	local DampeningScale = 1
 	local ActiveValue : any
 
 	local function GetCurrentWeights() : (number, number, number, number)
@@ -118,8 +120,8 @@ return Descriptions.Describe(function(value : any, speed : any, dampening : any)
 
 	-- Reads speed and dampening, which can be states, and moves on to them without a jump
 	local function RefreshConstants()
-		local CurrentSpeed = GetValue(speed)
-		local CurrentDampening = GetValue(dampening)
+		local CurrentSpeed = GetValue(speed) * SpeedScale
+		local CurrentDampening = GetValue(dampening) * DampeningScale
 
 		if CurrentSpeed == ActiveSpeed and CurrentDampening == ActiveDampening then
 			return
@@ -309,6 +311,18 @@ return Descriptions.Describe(function(value : any, speed : any, dampening : any)
 		end
 	end
 
+	local function RandomizeSpeed(self, change : number) : any
+		SpeedScale = 1 + change * (math.random() * 2 - 1)
+
+		return self
+	end
+
+	local function RandomizeDampening(self, change : number) : any
+		DampeningScale = 1 + change * (math.random() * 2 - 1)
+
+		return self
+	end
+
 	local function Destroy()
 		AnimationScheduler.Remove(Step)
 		IsSleeping = true
@@ -330,6 +344,8 @@ return Descriptions.Describe(function(value : any, speed : any, dampening : any)
 		SetSpeed = SetSpeed,
 		GetDampening = GetDampening,
 		SetDampening = SetDampening,
+		RandomizeSpeed = RandomizeSpeed,
+		RandomizeDampening = RandomizeDampening,
 		Bind = StateManager.Bind,
 		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,

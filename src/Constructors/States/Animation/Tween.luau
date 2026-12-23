@@ -27,10 +27,11 @@ return Descriptions.Describe(function(value : any, tweenInformation : any)
 	local BucketInstance = Bucket.new()
 	local CurrentValue = CurrentTarget
 	local IsDestroyed = false
+	local TimeScale = 1
 	local ActiveValue : any
 
 	local function GetAlpha(thisTweenInformation : TweenInfo) : number
-		local Duration = thisTweenInformation.Time
+		local Duration = thisTweenInformation.Time * TimeScale
 
 		if Duration <= 0 then
 			return 1
@@ -143,6 +144,12 @@ return Descriptions.Describe(function(value : any, tweenInformation : any)
 		tweenInformation = newTweenInformation
 	end
 
+	local function RandomizeTime(self, change : number) : any
+		TimeScale = 1 + change * (math.random() * 2 - 1)
+
+		return self
+	end
+
 	local function Destroy()
 		IsDestroyed = true
 		AnimationScheduler.Remove(Step)
@@ -159,6 +166,7 @@ return Descriptions.Describe(function(value : any, tweenInformation : any)
 		SetTarget = SetTarget,
 		GetTweenInfo = GetTweenInfo,
 		SetTweenInfo = SetTweenInfo,
+		RandomizeTime = RandomizeTime,
 		Bind = StateManager.Bind,
 		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,

@@ -76,7 +76,7 @@ it("sleeps until its target changes and ignores a target it already has", functi
 	expect(reads).toBe(0)
 
 	goal:Set(10)
-	advance(1)
+	advance(1.01) -- Slightly over, because adding up times is not exact
 	step(0)
 	expect(tween:Get()).toBeCloseTo(10)
 
@@ -109,4 +109,27 @@ it("stops following its source once destroyed", function()
 
 	goal:Set(10)
 	expect(#takeErrors()).toBe(0)
+end)
+
+it("multiplies its time by a random amount within the change", function()
+	local info = { Time = 1 }
+	local positions = {}
+
+	for _ = 1, 20 do
+		local tween = Tween(0, info)
+		expect(tween:RandomizeTime(0.5)).toBe(tween)
+		expect(tween:GetTweenInfo()).toBe(info)
+
+		tween:SetTarget(1)
+		advance(0.4)
+		step(0)
+
+		-- 0.4 seconds in, a time from 0.5 to 1.5 is between 80% and 27% done
+		expect(tween:Get() > 0.26 and tween:Get() < 0.81).toBe(true)
+		table.insert(positions, tween:Get())
+		tween:Destroy()
+	end
+
+	table.sort(positions)
+	expect(positions[20] - positions[1] > 0.01).toBe(true)
 end)

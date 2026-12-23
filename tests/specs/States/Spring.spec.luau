@@ -215,3 +215,39 @@ it("moves every part of a value along the same curve as a spring of its own", fu
 		end
 	end
 end)
+
+it("multiplies speed and dampening by a random amount within the change", function()
+	local function getFirstStep(speed, dampening, speedChange, dampeningChange)
+		local spring = Spring(0, speed, dampening)
+		expect(spring:RandomizeSpeed(speedChange)).toBe(spring)
+		expect(spring:RandomizeDampening(dampeningChange)).toBe(spring)
+		expect(spring:GetSpeed()).toBe(speed)
+		expect(spring:GetDampening()).toBe(dampening)
+
+		spring:SetTarget(100)
+		advance(0.05)
+		step(0)
+
+		local position = spring:Get()
+		spring:Destroy()
+		return position
+	end
+
+	local changes = {
+		{ 0.5, 0, getFirstStep(5, 1, 0, 0), getFirstStep(15, 1, 0, 0) },
+		{ 0, 0.5, getFirstStep(10, 1.5, 0, 0), getFirstStep(10, 0.5, 0, 0) },
+	}
+
+	for _, change in changes do
+		local positions = {}
+
+		for _ = 1, 20 do
+			local position = getFirstStep(10, 1, change[1], change[2])
+			expect(position >= change[3] - 0.001 and position <= change[4] + 0.001).toBe(true)
+			table.insert(positions, position)
+		end
+
+		table.sort(positions)
+		expect(positions[20] - positions[1] > 0.01).toBe(true)
+	end
+end)
