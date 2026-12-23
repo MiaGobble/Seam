@@ -386,3 +386,27 @@ it("sends a repeated write once a state becomes immediate", function()
 		task.wait()
 	end)
 end)
+
+it("always reads the latest value of a computed of plain values, and only checks further up when it has to", function()
+	local source, other = Value(1), Value(0)
+	local doubled = Computed(function(use)
+		return use(source) * 2
+	end)
+	local switched = Computed(function(use)
+		return if use(source) > 5 then use(doubled) else use(source)
+	end)
+	OnChanged(switched, function() end)
+	expect(switched:Get()).toBe(1)
+
+	Batch(function()
+		other:Set(1)
+		source:Set(4)
+		expect(doubled:Get()).toBe(8)
+		expect(switched:Get()).toBe(4)
+
+		source:Set(6) -- Now reads another computed, so its rank goes up
+		expect(switched:Get()).toBe(12)
+		source:Set(7)
+		expect(switched:Get()).toBe(14)
+	end)
+end)
