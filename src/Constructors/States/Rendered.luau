@@ -4,6 +4,7 @@ local Descriptions = require(Modules.Descriptions)
 local Configuration = require(Modules.Configuration)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 local FrameLimiter = require(Modules.FrameLimiter)
@@ -12,7 +13,7 @@ local function GetFrameInterval() : number
 	return 1 / Configuration.Get("MaxRenderedFPS")
 end
 
-return Descriptions.Describe(function(callback : (number) -> any?)
+return Descriptions.Describe(function(callback : (number) -> any?) : Types.RenderedInstance<any>
 	-- The callback runs every frame. Listeners wake only when the value changes.
 	local BucketInstance = Bucket.new()
 	local CurrentValue = nil

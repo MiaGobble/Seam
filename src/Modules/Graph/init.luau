@@ -134,7 +134,7 @@ end
 
 -- Runs the callback after every change to source, in the same flush.
 -- The returned node doubles as the connection: it has Connected and Disconnect, like an RBXScriptConnection.
-function Graph.Listen(source : any, callback : () -> ())
+function Graph.Listen(source : any, callback : () -> ()) : any
 	local Listener = table.clone(ListenerTemplate) :: any
 
 	Listener.Callback = callback

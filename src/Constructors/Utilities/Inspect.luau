@@ -2,8 +2,9 @@
 local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
+local Types = require(Modules.Types)
 
-return Descriptions.Describe(function(object : any, debugName : string)
+return Descriptions.Describe(function(object : any, debugName : string) : Types.Connection
 	if not debugName then
 		error("Expected DebugName, got nil")
 	end

@@ -1,12 +1,13 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Bucket = require(Modules.Bucket)
 local CreateBinding = require(Modules.CreateBinding)
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local IsState = require(script.Parent.Parent.Utilities.IsState)
 
-return Descriptions.Describe(function(attributeName : string)
-	return CreateBinding("Attribute", function(bucket, object : Instance, attributeValue : any) : () -> ()
+return Descriptions.Describe(function(attributeName : string) : CreateBinding.Binding<any, () -> ()>
+	return CreateBinding("Attribute", function(bucket : Bucket.Bucket, object : Instance, attributeValue : any) : () -> ()
 		local PreviousValue = object:GetAttribute(attributeName)
 
 		if IsState(attributeValue) then

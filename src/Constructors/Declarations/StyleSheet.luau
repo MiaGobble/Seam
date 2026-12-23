@@ -34,6 +34,7 @@ local Constructors = script.Parent.Parent
 local Memory = Constructors.Memory
 local Modules = Constructors.Parent.Modules
 local Scope = require(Memory.Scope)
+local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 local Descriptions = require(Modules.Descriptions)
 
 -- Variables
@@ -110,7 +111,7 @@ local function ApplyProperties(instance : Instance, properties : Properties, sco
 		end)
 
 		if not IsSuccess then
-			warn(`[{API_MESSAGE_NAME_INSTANCE}] Could not apply '{propertyName}' on {instance:GetFullName()}: {ErrorMessage}`)
+			warn(`[{API_MESSAGE_NAME_INSTANCE}] Could not apply '{propertyName}' on {instance:GetFullName()}: {ErrorMessage}\n{CreateDeepTraceback()}`)
 		end
 	end
 end
@@ -155,7 +156,7 @@ local function ApplyGroupedStyleSheet(group : StyleSheetGroup, instance : Instan
 	local StyleSheetObject = group.StyleSheets[styleSheetKey]
 
 	if not StyleSheetObject then
-		warn(`[{API_MESSAGE_NAME}] No stylesheet found for key '{styleSheetKey}'`)
+		warn(`[{API_MESSAGE_NAME}] No stylesheet found for key '{styleSheetKey}'\n{CreateDeepTraceback()}`)
 		return
 	end
 
@@ -169,7 +170,7 @@ local function ApplyStyleSheet(_, object : Instance, activeStyleSheet : StyleShe
 	end
 
 	if typeof(activeStyleSheet) == "table" and activeStyleSheet.__SEAM_STYLESHEET_GROUP then
-		warn(`[{API_MESSAGE_NAME}] StyleSheet groups require an explicit key. Use [Seam.StyleSheet.group(...)] = key`)
+		warn(`[{API_MESSAGE_NAME}] StyleSheet groups require an explicit key. Use [Seam.StyleSheet.group(...)] = key\n{CreateDeepTraceback()}`)
 		return
 	end
 
@@ -186,7 +187,7 @@ local function ApplyStyleSheet(_, object : Instance, activeStyleSheet : StyleShe
 		return
 	end
 
-	warn(`[{API_MESSAGE_NAME}] [Seam.StyleSheet] expects Seam.StyleSheet.new() or a rule array`)
+	warn(`[{API_MESSAGE_NAME}] [Seam.StyleSheet] expects Seam.StyleSheet.new() or a rule array\n{CreateDeepTraceback()}`)
 end
 
 function StyleSheet.new() : StyleSheetInstance

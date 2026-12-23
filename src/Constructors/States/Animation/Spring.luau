@@ -1,16 +1,3 @@
--- Imports
-local Constructors = script.Parent.Parent.Parent
-local Utilities = Constructors.Utilities
-local Modules = Constructors.Parent.Modules
-local Descriptions = require(Modules.Descriptions)
-local GetValue = require(Utilities.GetValue)
-local Graph = require(Modules.Graph)
-local StateManager = require(Modules.StateManager)
-local ValuePacker = require(Modules.ValuePacker)
-local AnimationScheduler = require(Modules.AnimationScheduler)
-local Bucket = require(Modules.Bucket)
-local Follow = require(Modules.Follow)
-
 -- Types
 type SpringPart = {
 	StartingPosition : number,
@@ -20,6 +7,20 @@ type SpringPart = {
 
 -- Constants
 const EPSILON = 0.001
+
+-- Imports
+local Constructors = script.Parent.Parent.Parent
+local Utilities = Constructors.Utilities
+local Modules = Constructors.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
+local GetValue = require(Utilities.GetValue)
+local Graph = require(Modules.Graph)
+local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
+local ValuePacker = require(Modules.ValuePacker)
+local AnimationScheduler = require(Modules.AnimationScheduler)
+local Bucket = require(Modules.Bucket)
+local Follow = require(Modules.Follow)
 
 -- Where a spring is after timePassed, as weights that every part of its value shares (see MovePart)
 local function GetWeights(dampening : number, speed : number, timePassed : number) : (number, number, number, number)
@@ -87,7 +88,7 @@ local function CreateParts(value : any) : {SpringPart}
 	return Parts
 end
 
-return Descriptions.Describe(function(value : any, speed : any, dampening : any)
+return Descriptions.Describe(function(value : any, speed : any, dampening : any) : Types.SpringInstance<any>
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
 	local Parts = CreateParts(CurrentTarget)

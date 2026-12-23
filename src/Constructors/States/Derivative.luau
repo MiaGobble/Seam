@@ -1,14 +1,3 @@
--- Imports
-local Constructors = script.Parent.Parent
-local Modules = Constructors.Parent.Modules
-local AnimationScheduler = require(Modules.AnimationScheduler)
-local CreateOutputState = require(Modules.CreateOutputState)
-local Descriptions = require(Modules.Descriptions)
-local Follow = require(Modules.Follow)
-local GetValue = require(Constructors.Utilities.GetValue)
-local Types = require(Modules.Types)
-local ValuePacker = require(Modules.ValuePacker)
-
 -- Constants
 const FIRST_FRAME_TIME = 1 / 60 -- The shortest time a first change is measured over, because nothing timed the frame before it
 const POSITION_PROPERTIES = {
@@ -25,6 +14,17 @@ const RATE_TYPES = {
 	Vector2 = true,
 	Vector3 = true,
 }
+
+-- Imports
+local Constructors = script.Parent.Parent
+local Modules = Constructors.Parent.Modules
+local AnimationScheduler = require(Modules.AnimationScheduler)
+local CreateOutputState = require(Modules.CreateOutputState)
+local Descriptions = require(Modules.Descriptions)
+local Follow = require(Modules.Follow)
+local GetValue = require(Constructors.Utilities.GetValue)
+local Types = require(Modules.Types)
+local ValuePacker = require(Modules.ValuePacker)
 
 local function GetPositionProperty(mover : Instance) : string
 	for className, propertyName in POSITION_PROPERTIES do

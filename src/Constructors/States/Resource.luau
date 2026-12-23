@@ -3,9 +3,10 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 local Bucket = require(Modules.Bucket)
 
-return Descriptions.Describe(function(callback : () -> any)
+return Descriptions.Describe(function(callback : () -> any) : Types.ResourceInstance<any>
 	local BucketInstance = Bucket.new()
 	local CurrentValue = nil
 	local CurrentStatus : string = "Idle"

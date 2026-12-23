@@ -51,13 +51,15 @@ function Batch.End()
 
 	ActiveDepth -= 1
 
-	if ActiveDepth == 0 then
-		if GraphFlush ~= nil then
-			GraphFlush()
-		end
-
-		FlushPendingSignals()
+	if ActiveDepth > 0 then
+		return
 	end
+
+	if GraphFlush ~= nil then
+		GraphFlush()
+	end
+
+	FlushPendingSignals()
 end
 
 -- With AllowBatching off, a batch still counts its depth but never holds updates back
@@ -85,7 +87,7 @@ function Batch.Fire(changedSignal : any, ... : any)
 	PendingSignals[changedSignal] = table.pack(...)
 end
 
-function Batch.__call(_, callback : (...any) -> ...any, ... : any)
+function Batch.__call(_, callback : (...any) -> ...any, ... : any) : ...any
 	Batch.Begin()
 
 	local Results = table.pack(pcall(callback, ...))
@@ -101,6 +103,6 @@ end
 
 Batch.__index = Batch
 
-local Meta = Descriptions.Describe(setmetatable({}, Batch), {Scoping = "Forbidden"})
+local BatchCallable = Descriptions.Describe(setmetatable({}, Batch), {Scoping = "Forbidden"})
 
-return Meta :: Batch
+return BatchCallable :: Batch

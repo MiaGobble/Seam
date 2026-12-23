@@ -3,6 +3,7 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 local Configuration = require(Modules.Configuration)
 
 -- A copy to change, or the table itself when CloneTableValues is off
@@ -175,7 +176,7 @@ local function TableSet(self, newTargetValue : any, path : {any}?)
 	CommitTable(self, NewRoot)
 end
 
-return Descriptions.Describe(function(thisValue : any)
+return Descriptions.Describe(function(thisValue : any) : Types.ValueInstance<any>
 	local ValueType = if thisValue ~= nil then typeof(thisValue) else nil
 
 	if ValueType == "table" and Configuration.Get("CloneTableValues") then

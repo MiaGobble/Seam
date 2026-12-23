@@ -5,7 +5,7 @@ local Computed = require(script.Parent.Computed)
 local Types = require(Modules.Types)
 
 return Descriptions.Describe(function(source : any, conditions : any) : Types.MatchInstance<any>
-	local ActiveMatch : any = Computed(function(use)
+	local ActiveMatch : any = Computed(function(use : (any) -> any)
 		local Key = use(source)
 
 		return use(use(conditions)[Key])

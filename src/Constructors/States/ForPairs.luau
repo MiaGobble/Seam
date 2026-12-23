@@ -7,6 +7,7 @@ local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 local Descriptions = require(Modules.Descriptions)
 local Computed = require(script.Parent.Computed)
 local Scope = require(Memory.Scope)
+local Types = require(Modules.Types)
 
 -- Without isEqual, entries compare by ==. A missing entry is never equal to a present one.
 local function IsEntryChanged(oldValue : any, newValue : any, isEqual : ((oldValue : any, newValue : any) -> boolean)?) : boolean
@@ -36,7 +37,7 @@ local function BuildEntry(entryScopes : {[any] : any}, entriesScope : any, callb
 	return callback(use, index, value, entryScopes[index])
 end
 
-local function ForPairs(trackedValue : any, callback : (use : (any) -> any, index : any, value : any, entryScope : any) -> any, isEqual : ((oldValue : any, newValue : any) -> boolean)?, scope : any?)
+local function ForPairs(trackedValue : any, callback : (use : (any) -> any, index : any, value : any, entryScope : any) -> any, isEqual : ((oldValue : any, newValue : any) -> boolean)?, scope : any?) : Types.ForPairsInstance<any>
 	local LastValues = {}
 	local OutputtedValues = {}
 	local EntryScopes = {}
@@ -46,7 +47,7 @@ local function ForPairs(trackedValue : any, callback : (use : (any) -> any, inde
 	local EntriesScope = if scope ~= nil then scope:InnerScope() else Scope({})
 
 	-- ForPairs is literally just Computed behind the scenes, with the exception that it checks for key differences
-	local ActiveComputation = Computed(function(use)
+	local ActiveComputation : any = Computed(function(use : (any) -> any)
 		local ThisTable = use(trackedValue)
 		local ThisOutput = {}
 

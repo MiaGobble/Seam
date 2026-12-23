@@ -3,6 +3,7 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 
 -- Variables
 local Hold = Graph.Hold
@@ -70,7 +71,7 @@ ComputedTemplate = Graph.CreateTemplate({
 	Destroy = Destroy,
 }, Update)
 
-return Descriptions.Describe(function(callback : ((value : any) -> any) -> any?)
+return Descriptions.Describe(function(callback : ((value : any) -> any) -> any?) : Types.ComputedInstance<any>
 	local ActiveComputation = table.clone(ComputedTemplate)
 
 	ActiveComputation.Callback = callback

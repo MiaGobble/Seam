@@ -182,7 +182,7 @@ local function CreateSeamObjectUpdater(object : any, stateInstance : StateInstan
 	end
 end
 
-function StateManager.AttachStateToObject(object : any, stateInstance : StateInstance)
+function StateManager.AttachStateToObject(object : any, stateInstance : StateInstance) : Bucket.Bucket
 	local ObjectType = GetObjectType(object)
 	local BucketInstance = Bucket.new()
 	local UpdateFunction : () -> ()
@@ -207,14 +207,14 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	local IsSuccess, ErrorMessage = pcall(UpdateFunction)
 
 	if not IsSuccess then
-		warn(ErrorMessage)
+		warn(`{ErrorMessage}\n{CreateDeepTraceback()}`)
 	end
 
 	return BucketInstance
 end
 
 -- Shared by every state as its Bind method.
-function StateManager.Bind(state : any, object : any, propertyName : string)
+function StateManager.Bind(state : any, object : any, propertyName : string) : any
 	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
 
 	if AttachedConnections ~= nil then
@@ -236,7 +236,7 @@ function StateManager.Bind(state : any, object : any, propertyName : string)
 end
 
 -- Shared by every state as its OnAttached method. Runs the callback each time Bind attaches the state to an object.
-function StateManager.OnAttached(state : any, callback : (attachedInstance : Instance) -> ())
+function StateManager.OnAttached(state : any, callback : (attachedInstance : Instance) -> ()) : AttachedConnection
 	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
 
 	-- Created on first use, so a state nobody watches does not carry a list.

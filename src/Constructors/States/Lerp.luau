@@ -40,7 +40,7 @@ end
 
 -- Not clamped, so a spring that goes past 0 or 1 carries over
 return Descriptions.Describe(function(state : any, min : any, max : any) : Types.LerpInstance<any>
-	local ActiveLerp : any = Computed(function(use)
+	local ActiveLerp : any = Computed(function(use : (any) -> any)
 		local Alpha = use(state)
 		local Min = use(min)
 		local Max = use(max)

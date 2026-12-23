@@ -1,10 +1,11 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Bucket = require(Modules.Bucket)
 local CreateBinding = require(Modules.CreateBinding)
 local Descriptions = require(Modules.Descriptions)
 
-return Descriptions.Describe(function(propertyName : string)
-	return CreateBinding("FollowProperty", function(bucket, object : Instance, valueState : any) : () -> ()
+return Descriptions.Describe(function(propertyName : string) : CreateBinding.Binding<any, () -> ()>
+	return CreateBinding("FollowProperty", function(bucket : Bucket.Bucket, object : Instance, valueState : any) : () -> ()
 		bucket:Add(object:GetPropertyChangedSignal(propertyName):Connect(function()
 			local PropertyValue = (object :: any)[propertyName]
 

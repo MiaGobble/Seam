@@ -2,6 +2,7 @@
 local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Bucket = require(Modules.Bucket)
+local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 local UpdateSignals = require(Modules.UpdateSignals)
 
 -- Variables
@@ -10,7 +11,7 @@ local HasWarned = false
 return Descriptions.Describe(function(sequenceKeyframes : {{any}}) : any
 	if not HasWarned then
 		HasWarned = true
-		warn("Seam.EventSequence is deprecated. Use Seam.Sequenced instead")
+		warn(`Seam.EventSequence is deprecated. Use Seam.Sequenced instead\n{CreateDeepTraceback()}`)
 	end
 
 	local CurrentTime = 0
@@ -68,13 +69,15 @@ return Descriptions.Describe(function(sequenceKeyframes : {{any}}) : any
 				end
 			end
 
-			if #sequenceKeyframes == #PlayedIndexes then
-				if EventSequenceInstance.Looped then
-					CurrentTime = -EventSequenceInstance.LoopDelayTime
-					table.clear(PlayedIndexes)
-				else
-					PlayingBucket:Destroy()
-				end
+			if #sequenceKeyframes ~= #PlayedIndexes then
+				return
+			end
+
+			if EventSequenceInstance.Looped then
+				CurrentTime = -EventSequenceInstance.LoopDelayTime
+				table.clear(PlayedIndexes)
+			else
+				PlayingBucket:Destroy()
 			end
 		end))
 

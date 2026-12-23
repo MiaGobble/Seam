@@ -1,3 +1,6 @@
+-- Constants
+const INPUT_NAMES = {"Alpha", "Origin", "Midpoint", "Target"}
+
 -- Imports
 local Constructors = script.Parent.Parent
 local Utilities = Constructors.Utilities
@@ -8,9 +11,6 @@ local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
 local Types = require(Modules.Types)
 local ValuePacker = require(Modules.ValuePacker)
-
--- Constants
-const INPUT_NAMES = {"Alpha", "Origin", "Midpoint", "Target"}
 
 local function ClampAlpha(alphaValue : number) : number
 	return math.clamp(alphaValue, 0, 1)
@@ -82,7 +82,7 @@ return Descriptions.Describe(function(alpha : any, origin : any, midpoint : any,
 	end
 
 	-- The curve is a computed, with the inputs' getters and setters added
-	local ActiveBezier : any = Computed(function(use)
+	local ActiveBezier : any = Computed(function(use : (any) -> any)
 		local CurrentInputs = use(InputSource)
 		local Values = {}
 

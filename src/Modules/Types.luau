@@ -33,7 +33,7 @@ type Properties = InstanceTypeMap.Properties
 -- Selects the class's entry in Properties: the class name itself, the nearest known class an Instance type
 -- inherits from when hydrating, and Instance otherwise
 type function GetNewPropertiesKey(class : type) : (type)
-	const Tag = class.tag
+	local Tag = class.tag
 	if Tag == "singleton" then
 		if pcall(IndexOf, Classes, class) then
 			return class
@@ -57,7 +57,7 @@ type function GetNewPropertiesKey(class : type) : (type)
 end
 
 type function ResolveNewClass(class : type) : (type)
-	const Tag = class.tag
+	local Tag = class.tag
 	if Tag == "intersection" then
 		-- Newer Luau (seen on 0.746/0.747, not 0.740) can run this while T is still being inferred, apparently with the
 		-- class parameter's intersection. Answering with a fallback then stops the properties table literal from being
@@ -67,7 +67,7 @@ type function ResolveNewClass(class : type) : (type)
 			if component.tag == "extern" then
 				return component
 			elseif component.tag == "singleton" then
-				const IsRegistered, ClassType = pcall(IndexOf, Classes, component)
+				local IsRegistered, ClassType = pcall(IndexOf, Classes, component)
 				if IsRegistered then
 					return ClassType
 				end
@@ -78,7 +78,7 @@ type function ResolveNewClass(class : type) : (type)
 	elseif Tag == "extern" then
 		return class
 	elseif Tag == "singleton" then
-		const IsRegistered, ClassType = pcall(IndexOf, Classes, class)
+		local IsRegistered, ClassType = pcall(IndexOf, Classes, class)
 		if IsRegistered then
 			return ClassType
 		end
@@ -91,7 +91,6 @@ type function ResolveNewClass(class : type) : (type)
 	elseif Tag == "any" then
 		return InstanceAlias
 	else
-		--print(`Can't resolve class from {Tag}type.`)
 		return InstanceAlias
 	end
 end
@@ -129,10 +128,10 @@ export type StyleSheetInstance = {
 
 export type StyleSheetGroup = typeof(setmetatable({}, {__call = function() end}))
 
-
 -- States
 export type ValueInstance<T> = {
 	Set : (self : ValueInstance<T>, newValue : T) -> (),
+	Lock : (self : ValueInstance<T>) -> (),
 	TableInsert : (self : ValueInstance<T>, insertedValue : any, path : {any}?) -> (),
 	TableRemove : (self : ValueInstance<T>, removedValueIndex : number, path : {any}?) -> (),
 	TableSet : (self : ValueInstance<T>, newTargetValue : any, path : {any}?) -> (),

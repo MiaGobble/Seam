@@ -9,10 +9,12 @@ export type FrameLimiter = typeof(setmetatable({} :: {
 
 -- Skips frames until the interval, in seconds, has passed. It is read again on every frame.
 function FrameLimiter.new(getInterval : () -> number) : FrameLimiter
-	return setmetatable({
-		GetInterval = getInterval,
-		LastStepTime = -math.huge,
-	}, FrameLimiter)
+	local self = setmetatable({}, FrameLimiter) :: FrameLimiter
+
+	self.GetInterval = getInterval
+	self.LastStepTime = -math.huge
+
+	return self
 end
 
 -- Makes the next step wait a full interval from now. A new limiter's first step is due right away.

@@ -1,16 +1,16 @@
--- Imports
-local Modules = script.Parent.Parent.Parent.Modules
-local Descriptions = require(Modules.Descriptions)
-local Bucket = require(Modules.Bucket)
-local Configuration = require(Modules.Configuration)
-local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
-
 -- Constants
 -- A user's own New or ForPairs takes the scope last, at this argument or later. Any other function takes it first.
 const REPLACED_SCOPE_POSITIONS : {[string] : number} = {
 	New = 3,
 	ForPairs = 4,
 }
+
+-- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
+local Bucket = require(Modules.Bucket)
+local Configuration = require(Modules.Configuration)
+local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 
 -- A scope is destroyed while it has no bucket. Read it raw, because indexing a missing key runs the scope's __index.
 local function IsScopeDestroyed(scope : any) : boolean
@@ -54,7 +54,7 @@ local function GetScopedCall(key : string, object : any) : (scope : any, ...any)
 			error(`{key} is not a valid scopable Seam object`)
 		end
 
-		return ObjectDescription.CallInScope or function(_, ...)
+		return ObjectDescription.CallInScope or function(_, ... : any)
 			return object(...)
 		end
 	end
@@ -69,7 +69,7 @@ local function GetScopedCall(key : string, object : any) : (scope : any, ...any)
 		return object
 	end
 
-	return function(scope, ...)
+	return function(scope : any, ... : any)
 		local Arguments = table.pack(...)
 		local Position = math.max(Arguments.n + 1, ScopePosition)
 
@@ -201,7 +201,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 		local IsSelfTracked = ObjectDescription ~= nil and ObjectDescription.IsSelfTracked == true
 
 		-- Calls the object and adds whatever it returns to the scope's bucket, unless it does that itself
-		local function Wrapper(_, ...)
+		local function Wrapper(_, ... : any)
 			if not CanUseScope(self, `use something in scope ({key})`) then
 				return
 			end

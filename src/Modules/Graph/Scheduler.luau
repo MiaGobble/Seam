@@ -179,11 +179,11 @@ function Scheduler.RequestFlush(isImmediate : boolean?)
 	end
 
 	-- The setting is only read when no flush is waiting yet
-	local BeImmediate = isImmediate or (not IsFlushDeferred and not Configuration.Get("DeferUpdates"))
+	local ShouldFlushNow = isImmediate or (not IsFlushDeferred and not Configuration.Get("DeferUpdates"))
 
 	if Batch.IsOpen() then
 		Hold.IsActive = true
-	elseif BeImmediate then
+	elseif ShouldFlushNow then
 		Scheduler.Flush()
 	else
 		Hold.IsActive = true

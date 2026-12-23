@@ -20,7 +20,7 @@ EffectTemplate = Graph.CreateTemplate({
 	Destroy = Graph.DestroyNode,
 }, Update)
 
-return Descriptions.Describe(function(callback : ((value : any) -> any) -> ())
+return Descriptions.Describe(function(callback : ((value : any) -> any) -> ()) : {Destroy : (self : any) -> ()}
 	local ActiveEffect = table.clone(EffectTemplate)
 
 	ActiveEffect.Callback = callback

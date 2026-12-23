@@ -9,12 +9,13 @@ local Descriptions = require(Modules.Descriptions)
 local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
 local Follow = require(Modules.Follow)
 
-return Descriptions.Describe(function(value : any, tweenInformation : any)
+return Descriptions.Describe(function(value : any, tweenInformation : any) : Types.TweenInstance<any>
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
 

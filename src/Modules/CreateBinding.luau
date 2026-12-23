@@ -9,15 +9,16 @@
 	the binding on every instance.
 ]]
 
--- Imports
-local Bucket = require(script.Parent.Bucket)
-
 -- Types
 export type Binding<Value, Result> = {
 	Bind : (self : Binding<Value, Result>, object : Instance, value : Value) -> Result,
 	Destroy : (self : Binding<Value, Result>) -> (),
 }
 
+-- Imports
+local Bucket = require(script.Parent.Bucket)
+
+-- Types extended
 type Connect<Value, Result> = (bucket : Bucket.Bucket, object : Instance, value : Value) -> Result
 
 return function<Value, Result>(indexName : string, connect : Connect<Value, Result>) : Binding<Value, Result>
