@@ -31,6 +31,7 @@ Scoped version of `Seam.New`.
 #### `Not(Source) -> Computed`
 #### `And(...) -> Computed`
 #### `Or(...) -> Computed`
+#### `MapValues(Userdata) -> {[any] : Value}`
 #### `Spring(Target, Speed, Dampening) -> Spring`
 #### `Tween(Target, TweenInfo) -> Tween`
 #### `Rendered(Callback) -> Rendered`
