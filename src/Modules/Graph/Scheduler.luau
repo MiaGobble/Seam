@@ -31,6 +31,8 @@ local Configuration = require(script.Parent.Parent.Configuration)
 -- It is a table so that a read, which checks it every time, does not pay for a function call.
 Scheduler.Hold = {IsActive = false}
 
+Scheduler.WriteCount = 0 -- Goes up with every write to a plain source, so Pull knows when a computed was last checked
+
 -- Variables
 local Hold = Scheduler.Hold
 local Buckets : {[number] : {Node}} = {} -- Queued nodes, by rank
@@ -40,17 +42,25 @@ local HighestRank = 0
 local OpenNotifyCount = 0
 local IsFlushing = false
 local IsFlushDeferred = false -- A deferred flush is already on its way
-local WriteCount = 0 -- Goes up with every write to a plain source, so Pull knows when a computed was last checked
 local PassRank = 0 -- Where the running pass is, so Flush can continue it after an error
 local PassEndRank = 0
 local RunningNode : Node = nil
 local CaptureEvaluation : () -> (Node, number, number)
 local RestoreEvaluation : (reader : Node, evaluatingCount : number, depth : number) -> ()
 
--- A computed with no readers can wait until something reads it. Effects and listeners have no Get, so they always run.
-local function CanWaitForRead(node : Node) : boolean
-	return node.Dependents == nil and node.Get ~= nil
-end
+-- Every deferred flush runs on this one thread, because starting a new one each time costs more than a small flush
+local FlushThread = coroutine.create(function()
+	while true do
+		IsFlushDeferred = false
+
+		-- A batch that is still open flushes when it ends
+		if not Batch.IsOpen() then
+			Scheduler.Flush()
+		end
+
+		coroutine.yield()
+	end
+end)
 
 -- None of the native functions yield. Pull stays interpreted because a deep read yields.
 @native
@@ -161,23 +171,6 @@ function Scheduler.Flush()
 	IsFlushing = false
 end
 
-local function RunDeferredFlush()
-	IsFlushDeferred = false
-
-	-- A batch that is still open flushes when it ends
-	if not Batch.IsOpen() then
-		Scheduler.Flush()
-	end
-end
-
--- Every deferred flush runs on this one thread, because starting a new one each time costs more than a small flush
-local FlushThread = coroutine.create(function()
-	while true do
-		RunDeferredFlush()
-		coroutine.yield()
-	end
-end)
-
 -- Flushes what is queued, unless an outer call will. With DeferUpdates on, only an immediate node flushes right away.
 @native
 function Scheduler.RequestFlush(isImmediate : boolean?)
@@ -202,10 +195,6 @@ function Scheduler.RequestFlush(isImmediate : boolean?)
 	end
 end
 
-function Scheduler.GetWriteCount() : number
-	return WriteCount
-end
-
 function Scheduler.Queue(node : Node)
 	Scheduler.Enqueue(node)
 	Scheduler.RequestFlush(node.IsImmediate)
@@ -221,7 +210,8 @@ local function MarkDirty(node : Node)
 
 	node.Status = "Dirty"
 
-	if not CanWaitForRead(node) then
+	-- A computed with no readers waits until something reads it. Effects and listeners have no Get, so they always run.
+	if node.Dependents ~= nil or node.Get == nil then
 		Scheduler.Enqueue(node)
 	end
 end
@@ -237,7 +227,7 @@ function Scheduler.Notify(source : any)
 
 	-- Only plain sources have no rank. A computed that changed is still part of an earlier write.
 	if source.Rank == nil then
-		WriteCount += 1
+		Scheduler.WriteCount += 1
 	end
 
 	OpenNotifyCount += 1

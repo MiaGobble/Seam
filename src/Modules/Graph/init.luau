@@ -64,6 +64,9 @@ local Edges = require(script.Edges)
 local Tracking = require(script.Tracking)
 local Pull = require(script.Pull)
 
+-- Variables
+local ListenerTemplate : Node -- Set at the bottom, because it needs the functions
+
 Graph.Notify = Scheduler.Notify
 Graph.Flush = Scheduler.Flush
 Graph.Evaluate = Tracking.Evaluate
@@ -110,12 +113,12 @@ end
 local function CaptureEvaluation() : (any, number, number)
 	local Reader, EvaluatingCount = Tracking.Capture()
 
-	return Reader, EvaluatingCount, Pull.GetDepth()
+	return Reader, EvaluatingCount, Pull.CurrentDepth
 end
 
 local function RestoreEvaluation(reader : any, evaluatingCount : number, depth : number)
 	Tracking.Restore(reader, evaluatingCount)
-	Pull.SetDepth(depth)
+	Pull.CurrentDepth = depth
 end
 
 -- Runs a new node for the first time. An error goes to whoever is creating it.
@@ -129,16 +132,10 @@ function Graph.RunFirst(node : any)
 	end
 end
 
--- TODO: Move this to the top of the file
-const LISTENER_TEMPLATE = Graph.CreateTemplate({
-	Connected = true,
-	Disconnect = DisconnectListener,
-}, UpdateListener)
-
 -- Runs the callback after every change to source, in the same flush.
 -- The returned node doubles as the connection: it has Connected and Disconnect, like an RBXScriptConnection.
 function Graph.Listen(source : any, callback : () -> ())
-	local Listener = table.clone(LISTENER_TEMPLATE)
+	local Listener = table.clone(ListenerTemplate) :: any
 
 	Listener.Callback = callback
 	Edges.Subscribe(source, Listener)
@@ -167,6 +164,11 @@ function Graph.DestroyNode(node : any)
 
 	node.Dependents = nil
 end
+
+ListenerTemplate = Graph.CreateTemplate({
+	Connected = true,
+	Disconnect = DisconnectListener,
+}, UpdateListener)
 
 Scheduler.SetEvaluationState(CaptureEvaluation, RestoreEvaluation)
 Batch.SetGraphFlush(Scheduler.RequestFlush)
