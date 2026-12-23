@@ -6,6 +6,7 @@ it("exports every public feature", function()
 	table.sort(exports)
 
 	expect(exports).toEqual({
+		"And",
 		"Attribute",
 		"Batch",
 		"Bezier",
@@ -26,9 +27,11 @@ it("exports every public feature", function()
 		"Lifetime",
 		"Match",
 		"New",
+		"Not",
 		"OnAttributeChanged",
 		"OnChanged",
 		"OnEvent",
+		"Or",
 		"Rendered",
 		"Resource",
 		"Scope",
