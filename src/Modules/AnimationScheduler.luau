@@ -5,6 +5,7 @@ type Step = () -> boolean
 
 -- Imports
 local Batch = require(script.Parent.Batch)
+local Configuration = require(script.Parent.Configuration)
 local FrameLimiter = require(script.Parent.FrameLimiter)
 local Graph = require(script.Parent.Graph)
 local UpdateSignals = require(script.Parent.UpdateSignals)
@@ -14,7 +15,14 @@ local Active : {Step} = {}
 local IndexOf : {[Step] : number} = {}
 local FrameConnection : any = nil -- An RBXScriptConnection, or the connection a custom signal returns
 local ConnectedSignal : any = nil
-local Limiter = FrameLimiter.new("MaxAnimationFPS") -- Springs and tweens are timed by the clock, so skipped frames keep their speed
+local Limiter : FrameLimiter.FrameLimiter
+
+local function GetFrameInterval() : number
+	return 1 / Configuration.Get("MaxAnimationFPS")
+end
+
+-- Springs and tweens are timed by the clock, so skipped frames keep their speed
+Limiter = FrameLimiter.new(GetFrameInterval)
 
 -- Swap-remove, so the step that moves keeps a valid index.
 local function RemoveAt(index : number)
