@@ -31,6 +31,9 @@ Scoped version of `Seam.New`.
 #### `Not(Source) -> Computed`
 #### `And(...) -> Computed`
 #### `Or(...) -> Computed`
+#### `Hold(Target, Interval) -> Hold`
+#### `Delay(Source, DelayTime) -> Delay`
+#### `Randomizer(Min, Max, UpdateInterval) -> Randomizer`
 #### `MapValues(Userdata) -> {[any] : Value}`
 #### `Spring(Target, Speed, Dampening) -> Spring`
 #### `Tween(Target, TweenInfo) -> Tween`

@@ -15,7 +15,7 @@ Seam.IsState(CheckedValue : any?) -> boolean
 ```
 
 ## Usage
-Returns `true` for every Seam state: `Value`, `Computed`, `ForPairs`, `Spring`, `Tween`, `Bezier`, `Lerp`, `Match`, `Not`, `And`, `Or`, `Resource`, and `Rendered`. Effects and event sequences aren't states, so they return `false`.
+Returns `true` for every Seam state: `Value`, `Computed`, `ForPairs`, `Spring`, `Tween`, `Bezier`, `Lerp`, `Match`, `Not`, `And`, `Or`, `Hold`, `Delay`, `Randomizer`, `Resource`, and `Rendered`. Effects and event sequences aren't states, so they return `false`.
 
 ```luau
 print(Seam.IsState(Seam.Value(100))) -- true
