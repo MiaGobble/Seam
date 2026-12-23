@@ -162,6 +162,10 @@ export type BezierInstance<T> = {
 	SetAlpha : (self : BezierInstance<T>, newAlpha : any) -> (),
 } & BaseState<T>
 
+export type LerpInstance<T> = {} & BaseState<T>
+
+export type MatchInstance<T> = {} & BaseState<T>
+
 export type RenderedInstance<T> = {} & BaseState<T>
 
 export type ForPairsInstance<T> = {} & BaseState<T>
@@ -194,6 +198,8 @@ export type ScopeInstance = {
 	Computed : (self : ScopeInstance, callback : ((value : ValueInstance<any>) -> any) -> any?) -> ComputedInstance<any>,
 	ForPairs : (self : ScopeInstance, trackedValue : ValueInstance<any>, callback : (use : (any) -> any, index : any, value : any, entryScope : ScopeInstance) -> any?, isEqual : ((oldValue : any, newValue : any) -> boolean)?) -> ForPairsInstance<any>,
 	Bezier : (self : ScopeInstance, alpha : any, origin : any, midpoint : any, target : any) -> BezierInstance<any>,
+	Lerp : (self : ScopeInstance, state : any, min : any, max : any) -> LerpInstance<any>,
+	Match : (self : ScopeInstance, source : any, conditions : any) -> MatchInstance<any>,
 	Resource : (self : ScopeInstance, callback : () -> any) -> ResourceInstance<any>,
 	OnChanged : (self : ScopeInstance, object : any, callback : (propertyChanged : string, newValue : any) -> nil) -> RBXScriptConnection,
 	OnAttributeChanged : (self : ScopeInstance, attributeName : string) -> (...any) -> RBXScriptConnection,
