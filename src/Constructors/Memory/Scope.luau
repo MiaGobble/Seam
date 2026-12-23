@@ -197,11 +197,17 @@ local function CreateScope(scopedObjects : {[string] : any})
 		end
 
 		local Call = GetScopedCall(key, Object)
+		local ObjectDescription = Descriptions.Get(Object)
+		local IsSelfTracked = ObjectDescription ~= nil and ObjectDescription.IsSelfTracked == true
 
-		-- Calls the object and adds whatever it returns to the scope's bucket
+		-- Calls the object and adds whatever it returns to the scope's bucket, unless it does that itself
 		local function Wrapper(_, ...)
 			if not CanUseScope(self, `use something in scope ({key})`) then
 				return
+			end
+
+			if IsSelfTracked then
+				return Call(self, ...)
 			end
 
 			local Tuple = {Call(self, ...)}

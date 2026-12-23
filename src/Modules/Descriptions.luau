@@ -14,6 +14,7 @@ local Descriptions = {}
 export type Description = {
 	Scoping : "Allowed" | "Forbidden", -- Allowed: a scope can call it, and cleans up what it returns. Forbidden: a scope refuses it
 	CallInScope : ((scope : any, ...any) -> ...any)?, -- For an allowed constructor that needs the scope
+	IsSelfTracked : boolean?, -- CallInScope adds what it makes to the scope itself, so the scope leaves the result alone
 	IsPropertyKey : boolean?, -- Works as a key in New, like [Seam.Children]
 }
 
