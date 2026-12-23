@@ -7,7 +7,7 @@ import {apiSidebar, blogSidebar, tutorialsSidebar} from './sidebar'
 
 export default defineConfig({
   title: 'Seam',
-  description: 'The next evolution of states and animation on Roblox',
+  description: 'Code really can be beautiful.',
   lang: 'en',
   cleanUrls: true,
   appearance: 'force-dark',
