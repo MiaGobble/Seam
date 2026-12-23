@@ -53,7 +53,7 @@ print(Doubled:Get(), Runs) -- 200 2
 ## Reading during a batch
 While a [batch](/docs/Internals/when-updates-run) is open, a change has only reached its direct readers. A computed two steps away doesn't know yet that it's out of date.
 
-If you read it anyway, Seam goes up through everything it depends on and runs whatever is dirty, lowest rank first. Then it gives you the value. You always get the latest one, but reads during a batch cost more than reads outside of it.
+If you read it anyway, Seam goes up through everything it depends on and runs whatever is dirty, lowest rank first. Then it gives you the value. You always get the latest one, but these reads cost more than reads outside of a batch. A computed that doesn't read any other computeds skips the check, since a change marks it right away.
 
 ## Very long chains
 Reading a computed can run another computed, which can run another, and so on. Luau limits how deep calls like that can go, and a chain of a few hundred computeds would hit it.
