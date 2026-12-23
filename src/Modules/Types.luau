@@ -33,7 +33,7 @@ type Properties = InstanceTypeMap.Properties
 -- Selects the class's entry in Properties: the class name itself, the nearest known class an Instance type
 -- inherits from when hydrating, and Instance otherwise
 type function GetNewPropertiesKey(class : type) : (type)
-	const Tag = class.tag
+	local Tag = class.tag
 	if Tag == "singleton" then
 		if pcall(IndexOf, Classes, class) then
 			return class
@@ -57,7 +57,7 @@ type function GetNewPropertiesKey(class : type) : (type)
 end
 
 type function ResolveNewClass(class : type) : (type)
-	const Tag = class.tag
+	local Tag = class.tag
 	if Tag == "intersection" then
 		-- Newer Luau (seen on 0.746/0.747, not 0.740) can run this while T is still being inferred, apparently with the
 		-- class parameter's intersection. Answering with a fallback then stops the properties table literal from being
@@ -67,7 +67,7 @@ type function ResolveNewClass(class : type) : (type)
 			if component.tag == "extern" then
 				return component
 			elseif component.tag == "singleton" then
-				const IsRegistered, ClassType = pcall(IndexOf, Classes, component)
+				local IsRegistered, ClassType = pcall(IndexOf, Classes, component)
 				if IsRegistered then
 					return ClassType
 				end
@@ -78,7 +78,7 @@ type function ResolveNewClass(class : type) : (type)
 	elseif Tag == "extern" then
 		return class
 	elseif Tag == "singleton" then
-		const IsRegistered, ClassType = pcall(IndexOf, Classes, class)
+		local IsRegistered, ClassType = pcall(IndexOf, Classes, class)
 		if IsRegistered then
 			return ClassType
 		end
@@ -91,7 +91,6 @@ type function ResolveNewClass(class : type) : (type)
 	elseif Tag == "any" then
 		return InstanceAlias
 	else
-		--print(`Can't resolve class from {Tag}type.`)
 		return InstanceAlias
 	end
 end
@@ -129,10 +128,10 @@ export type StyleSheetInstance = {
 
 export type StyleSheetGroup = typeof(setmetatable({}, {__call = function() end}))
 
-
 -- States
 export type ValueInstance<T> = {
 	Set : (self : ValueInstance<T>, newValue : T) -> (),
+	Lock : (self : ValueInstance<T>) -> (),
 	TableInsert : (self : ValueInstance<T>, insertedValue : any, path : {any}?) -> (),
 	TableRemove : (self : ValueInstance<T>, removedValueIndex : number, path : {any}?) -> (),
 	TableSet : (self : ValueInstance<T>, newTargetValue : any, path : {any}?) -> (),
@@ -162,6 +161,10 @@ export type BezierInstance<T> = {
 	SetAlpha : (self : BezierInstance<T>, newAlpha : any) -> (),
 } & BaseState<T>
 
+export type LerpInstance<T> = {} & BaseState<T>
+
+export type MatchInstance<T> = {} & BaseState<T>
+
 export type RenderedInstance<T> = {} & BaseState<T>
 
 export type ForPairsInstance<T> = {} & BaseState<T>
@@ -175,6 +178,8 @@ export type SpringInstance<T> = {
 	SetSpeed : (self : SpringInstance<T>, newSpeed : any) -> (),
 	GetDampening : (self : SpringInstance<T>) -> any,
 	SetDampening : (self : SpringInstance<T>, newDampening : any) -> (),
+	RandomizeSpeed : (self : SpringInstance<T>, change : number) -> SpringInstance<T>,
+	RandomizeDampening : (self : SpringInstance<T>, change : number) -> SpringInstance<T>,
 } & BaseState<T>
 
 export type TweenInstance<T> = {
@@ -182,6 +187,7 @@ export type TweenInstance<T> = {
 	SetTarget : (self : TweenInstance<T>, newTarget : T) -> (),
 	GetTweenInfo : (self : TweenInstance<T>) -> any,
 	SetTweenInfo : (self : TweenInstance<T>, newTweenInfo : any) -> (),
+	RandomizeTime : (self : TweenInstance<T>, change : number) -> TweenInstance<T>,
 } & BaseState<T>
 
 -- Memory
@@ -194,6 +200,17 @@ export type ScopeInstance = {
 	Computed : (self : ScopeInstance, callback : ((value : ValueInstance<any>) -> any) -> any?) -> ComputedInstance<any>,
 	ForPairs : (self : ScopeInstance, trackedValue : ValueInstance<any>, callback : (use : (any) -> any, index : any, value : any, entryScope : ScopeInstance) -> any?, isEqual : ((oldValue : any, newValue : any) -> boolean)?) -> ForPairsInstance<any>,
 	Bezier : (self : ScopeInstance, alpha : any, origin : any, midpoint : any, target : any) -> BezierInstance<any>,
+	MapValues : (self : ScopeInstance, userdata : {[any] : any}) -> {[any] : ValueInstance<any>},
+	Lerp : (self : ScopeInstance, state : any, min : any, max : any) -> LerpInstance<any>,
+	Match : (self : ScopeInstance, source : any, conditions : any) -> MatchInstance<any>,
+	Not : (self : ScopeInstance, source : any) -> ComputedInstance<boolean>,
+	And : (self : ScopeInstance, ...any) -> ComputedInstance<boolean>,
+	Or : (self : ScopeInstance, ...any) -> ComputedInstance<boolean>,
+	Hold : (self : ScopeInstance, target : any, interval : any) -> BaseState<any>,
+	Delay : (self : ScopeInstance, source : any, delayTime : any) -> BaseState<any>,
+	Randomizer : (self : ScopeInstance, min : any, max : any, updateInterval : any) -> BaseState<number>,
+	Derivative : (self : ScopeInstance, mover : any) -> BaseState<any>,
+	Sequenced : (self : ScopeInstance, sequence : {{any}}, properties : {[string] : any}?) -> BaseState<any>,
 	Resource : (self : ScopeInstance, callback : () -> any) -> ResourceInstance<any>,
 	OnChanged : (self : ScopeInstance, object : any, callback : (propertyChanged : string, newValue : any) -> nil) -> RBXScriptConnection,
 	OnAttributeChanged : (self : ScopeInstance, attributeName : string) -> (...any) -> RBXScriptConnection,

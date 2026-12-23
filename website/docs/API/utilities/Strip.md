@@ -7,7 +7,7 @@ Returns a copy of a dictionary without the listed properties.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|Utility|2.0.0|No|
+|Utility|2.0|No|
 
 ## Constructor
 ```luau

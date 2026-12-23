@@ -5,6 +5,7 @@ type Properties = {[any] : any}
 type Log = {[Instance] : Properties}
 type StyleRule = {Selector : string, Properties : Properties}
 type ScopeLike = {
+	Bucket : any,
 	AddObject : (self : ScopeLike, object : any) -> any,
 	Destroy : (self : ScopeLike) -> (),
 }
@@ -33,13 +34,11 @@ local Constructors = script.Parent.Parent
 local Memory = Constructors.Memory
 local Modules = Constructors.Parent.Modules
 local Scope = require(Memory.Scope)
-local ConstructorMetadata = require(Modules.ConstructorMetadata)
+local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
+local Descriptions = require(Modules.Descriptions)
 
 -- Variables
 local ActiveStyleSheets : {[Instance] : StyleSheetInstance} = {}
-
-StyleSheet.__SEAM_INDEX = "StyleSheet"
-StyleSheet.__SEAM_CAN_BE_SCOPED = false
 
 local function TrackResult(scope : ScopeLike, result : any)
 	if result == nil then
@@ -98,7 +97,7 @@ local function ApplyProperties(instance : Instance, properties : Properties, sco
 			continue
 		end
 
-		if ConstructorMetadata.GetType(propertyName) == "index" then
+		if Descriptions.IsPropertyKey(propertyName) then
 			TrackResult(scope, propertyName(instance, value))
 			continue
 		end
@@ -112,7 +111,7 @@ local function ApplyProperties(instance : Instance, properties : Properties, sco
 		end)
 
 		if not IsSuccess then
-			warn(`[{API_MESSAGE_NAME_INSTANCE}] Could not apply '{propertyName}' on {instance:GetFullName()}: {ErrorMessage}`)
+			warn(`[{API_MESSAGE_NAME_INSTANCE}] Could not apply '{propertyName}' on {instance:GetFullName()}: {ErrorMessage}\n{CreateDeepTraceback()}`)
 		end
 	end
 end
@@ -157,7 +156,7 @@ local function ApplyGroupedStyleSheet(group : StyleSheetGroup, instance : Instan
 	local StyleSheetObject = group.StyleSheets[styleSheetKey]
 
 	if not StyleSheetObject then
-		warn(`[{API_MESSAGE_NAME}] No stylesheet found for key '{styleSheetKey}'`)
+		warn(`[{API_MESSAGE_NAME}] No stylesheet found for key '{styleSheetKey}'\n{CreateDeepTraceback()}`)
 		return
 	end
 
@@ -171,7 +170,7 @@ local function ApplyStyleSheet(_, object : Instance, activeStyleSheet : StyleShe
 	end
 
 	if typeof(activeStyleSheet) == "table" and activeStyleSheet.__SEAM_STYLESHEET_GROUP then
-		warn(`[{API_MESSAGE_NAME}] StyleSheet groups require an explicit key. Use [Seam.StyleSheet.group(...)] = key`)
+		warn(`[{API_MESSAGE_NAME}] StyleSheet groups require an explicit key. Use [Seam.StyleSheet.group(...)] = key\n{CreateDeepTraceback()}`)
 		return
 	end
 
@@ -188,7 +187,7 @@ local function ApplyStyleSheet(_, object : Instance, activeStyleSheet : StyleShe
 		return
 	end
 
-	warn(`[{API_MESSAGE_NAME}] [Seam.StyleSheet] expects Seam.StyleSheet.new() or a rule array`)
+	warn(`[{API_MESSAGE_NAME}] [Seam.StyleSheet] expects Seam.StyleSheet.new() or a rule array\n{CreateDeepTraceback()}`)
 end
 
 function StyleSheet.new() : StyleSheetInstance
@@ -264,6 +263,8 @@ function StyleSheet.new() : StyleSheetInstance
 		end
 
 		if ApplyScope then
+			-- Two rules can set the same attribute, so the newest is undone first to get back to the original
+			ApplyScope.Bucket:Reverse()
 			ApplyScope:Destroy()
 		end
 	end
@@ -292,7 +293,4 @@ local StyleSheetCallable = setmetatable({
 	group = StyleSheet.group,
 }, {__call = ApplyStyleSheet})
 
-StyleSheetCallable.__SEAM_INDEX = StyleSheet.__SEAM_INDEX
-StyleSheetCallable.__SEAM_CAN_BE_SCOPED = StyleSheet.__SEAM_CAN_BE_SCOPED
-
-return StyleSheetCallable
+return Descriptions.Describe(StyleSheetCallable, {Scoping = "Forbidden", IsPropertyKey = true})

@@ -3,23 +3,27 @@ FrameLimiter.__index = FrameLimiter
 
 -- Types
 export type FrameLimiter = typeof(setmetatable({} :: {
-	SettingName : string,
+	GetInterval : () -> number,
 	LastStepTime : number,
 }, FrameLimiter))
 
--- Imports
-local Configuration = require(script.Parent.Configuration)
+-- Skips frames until the interval, in seconds, has passed. It is read again on every frame.
+function FrameLimiter.new(getInterval : () -> number) : FrameLimiter
+	local self = setmetatable({}, FrameLimiter) :: FrameLimiter
 
--- Skips frames to keep to the frame rate in the named setting
-function FrameLimiter.new(settingName : string) : FrameLimiter
-	return setmetatable({
-		SettingName = settingName,
-		LastStepTime = -math.huge,
-	}, FrameLimiter)
+	self.GetInterval = getInterval
+	self.LastStepTime = -math.huge
+
+	return self
+end
+
+-- Makes the next step wait a full interval from now. A new limiter's first step is due right away.
+function FrameLimiter.Restart(self : FrameLimiter)
+	self.LastStepTime = os.clock()
 end
 
 function FrameLimiter.IsStepDue(self : FrameLimiter) : boolean
-	local Interval = 1 / Configuration.Get(self.SettingName)
+	local Interval = self.GetInterval()
 	local Now = os.clock()
 
 	if Now - self.LastStepTime < Interval then

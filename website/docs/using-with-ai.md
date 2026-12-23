@@ -1,16 +1,16 @@
 ---
-sidebar_position: 5
+sidebar_position: 6
 llms: false
 ---
 
 # Using Seam with AI
-Most AI models were trained before Seam 2, so left alone they write `State.Value` and other APIs that no longer exist. Giving your AI tool Seam's docs fixes most of that.
+Most AI models were trained before Seam 2, so, left alone, they write `State.Value` and other APIs that no longer exist. Giving your AI tool Seam's docs fixes most of that.
 
 The docs come in a few forms made for AI:
 
 - [llms.txt](https://seam.igottic.com/llms.txt) has the rules below and a link to every docs page.
 - [llms-full.txt](https://seam.igottic.com/llms-full.txt) has the rules and every docs page in one file.
-- Any docs page has a markdown copy at the same address with `.md` on the end, like [Spring.md](https://seam.igottic.com/docs/API/states/Spring.md).
+- Any docs page has a Markdown copy at the same address with `.md` on the end, like [Spring.md](https://seam.igottic.com/docs/API/states/Spring.md).
 
 ## The rules
 Each setup below gives your AI the same short list of rules. They cover the mistakes AI makes most often with Seam:

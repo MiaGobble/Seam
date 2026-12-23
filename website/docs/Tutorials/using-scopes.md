@@ -3,152 +3,109 @@ sidebar_position: 6
 ---
 
 # Using scopes
-As you begin to use Seam, you might be wondering if there is a built-in way to manage memory and instances. Guess what, there is!
-
-This concept is presented in Seam using "scopes". A scope allows you to group instances that should be cleaned up with each other.
-
-To start, require Seam and call `Seam.Scope`. Pass the Seam module so the scope can create the same objects, and destroying the scope cleans them up together:
+Destroying an instance doesn't destroy the states you made for it. In this example, a coin spins using `Seam.Rendered`, and that function keeps running every frame after the coin is gone:
 
 ```luau
-local Seam = require(Path.To.Seam)
-
-local MainScope = Seam.Scope(Seam)
-```
-
-Now, you can use Seam stuff in a special environment!
-
-Let's use scopes from a previous example. Remember when we did the floating block in a previous tutorial? We can do the same thing, but under a scope:
-
-```luau
-local MainScope = Seam.Scope(Seam)
-
-local PartPosition = MainScope:Value(Vector3.new(0, 5, 0))
-local AnimatedPartPosition = MainScope:Spring(PartPosition, 2, 0.1)
-
-local MyPart = MainScope:New("Part", {
-	Size = Vector3.new(5, 5, 5),
+local Coin = Seam.New("Part", {
+	Size = Vector3.new(3, 3, 0.4),
 	Anchored = true,
-	Position = AnimatedPartPosition,
+	Color = Color3.fromRGB(255, 200, 0),
 	Parent = workspace,
-	Color = Color3.fromRGB(255, 100, 100),
 
-	[Seam.Children] = {
-		MainScope:New("Decal", {
-			Texture = "rbxassetid://32012505",
-			Face = "Front",
-		})
-	}
+	CFrame = Seam.Rendered(function()
+		return CFrame.new(0, 5, 0) * CFrame.Angles(0, os.clock() * 2, 0)
+	end),
 })
 
-while true do
-	task.wait(2)
-	PartPosition:Set(Vector3.new(0, 6, 0))
-	task.wait(2)
-	PartPosition:Set(Vector3.new(0, 5, 0))
-end
+Coin:Destroy() -- The Rendered is still running
 ```
 
-Notice that we put `MainScope:` prior to anything that makes something. This is important, since it allows us to later destroy everything at once by just destroying the scope.
+A scope keeps track of everything you make with it, and cleans it all up together.
 
-For example, we could make 10 parts in a `for` loop:
+## Making things with a scope
+Give `Seam.Scope` the Seam module, and the scope can make anything Seam can. The only change to the coin is writing `RoundScope:` where it said `Seam.`:
 
 ```luau
-for _ = 1, 10 do
-	local MyPart = MainScope:New("Part", {
-		Size = Vector3.new(5, 5, 5),
+local RoundScope = Seam.Scope(Seam)
+
+RoundScope:New("Part", {
+	Size = Vector3.new(3, 3, 0.4),
+	Anchored = true,
+	Color = Color3.fromRGB(255, 200, 0),
+	Parent = workspace,
+
+	CFrame = RoundScope:Rendered(function()
+		return CFrame.new(0, 5, 0) * CFrame.Angles(0, os.clock() * 2, 0)
+	end),
+})
+
+RoundScope:Destroy() -- The coin is gone, and the Rendered has stopped
+```
+
+Keys like `Seam.Children` and `Seam.OnEvent` stay as they are, since the instance they're on already cleans them up.
+
+A destroyed scope can't be used again, so make a new one for the next round.
+
+## Scopes inside scopes
+In a real round, there are lots of coins, and each one should disappear when a player touches it. Destroying `RoundScope` would remove all of them, so give each coin an inner scope:
+
+```luau
+local PlayersService = game:GetService("Players")
+
+local RoundScope = Seam.Scope(Seam)
+
+local function SpawnCoin(Position)
+	local CoinScope = RoundScope:InnerScope()
+
+	CoinScope:New("Part", {
+		Size = Vector3.new(3, 3, 0.4),
 		Anchored = true,
-		Position = AnimatedPartPosition,
+		CanCollide = false,
+		Color = Color3.fromRGB(255, 200, 0),
 		Parent = workspace,
-		Color = Color3.fromRGB(255, 100, 100),
 
-		[Seam.Children] = {
-			MainScope:New("Decal", {
-				Texture = "rbxassetid://32012505",
-				Face = "Front",
-			})
-		}
-	})
-end
-```
+		CFrame = CoinScope:Rendered(function()
+			return CFrame.new(Position) * CFrame.Angles(0, os.clock() * 2, 0)
+		end),
 
-And then destroy them all with this:
-
-```luau
-MainScope:Destroy() -- Destroys all 10 parts made, as well as the value and spring
-```
-
-We can also create "inner scopes" to each scope for a sort of branching. In our example, inner scopes would be great if we wanted to clean up the decals separately from the parts.
-
-Create an inner scope like this:
-
-```luau
-local MainScope = Seam.Scope(Seam)
-
--- Making a branch of the main scope
-local DecalsScope = MainScope:InnerScope()
-```
-
-We can then edit the 10 part creator to use the decals inner scope for only the decals:
-
-```luau
-for _ = 1, 10 do
-	local MyPart = MainScope:New("Part", {
-		Size = Vector3.new(5, 5, 5),
-		Anchored = true,
-		Position = AnimatedPartPosition,
-		Parent = workspace,
-		Color = Color3.fromRGB(255, 100, 100),
-
-		[Seam.Children] = {
-			-- We changed the below scope from MainScope to DecalsScope
-			
-			DecalsScope:New("Decal", { -- ❗
-				Texture = "rbxassetid://32012505",
-				Face = "Front",
-			})
-		}
-	})
-end
-```
-
-And we can also destroy the inner scope separately from the main scope:
-
-```luau
--- Destroys the decals, but not the parts
-DecalsScope:Destroy()
-```
-
-Or, if we wanted, we can *still* destroy everything at once:
-
-```luau
--- Destroys the parts AND the decals
-MainScope:Destroy()
-```
-
-Destroying a parent scope destroys all inner scopes, but not vice-versa.
-
-We can also create custom scopes by declaring a table instead of inputting Seam, like so:
-
-```luau
-local function MakeSomething(Scope)
-	return Seam.New("Frame", {
-		-- Properties...
+		[Seam.OnEvent "Touched"] = function(TouchedPart)
+			if PlayersService:GetPlayerFromCharacter(TouchedPart.Parent) then
+				CoinScope:Destroy() -- Only this coin
+			end
+		end,
 	})
 end
 
-local MainScope = Seam.Scope({
-	MakeSomething = MakeSomething
+for Index = 1, 10 do
+	SpawnCoin(Vector3.new(Index * 6, 5, 0))
+end
+
+task.wait(60)
+
+RoundScope:Destroy() -- Every coin that's left
+```
+
+Destroying a scope also destroys the scopes inside it, so when the round ends, you don't have to know which coins were collected.
+
+## Adding other things
+`AddObject` puts something you didn't make with Seam in the scope, like a connection:
+
+```luau
+RoundScope:AddObject(PlayersService.PlayerRemoving:Connect(function(Player)
+	print(`{Player.Name} left during the round`)
+end))
+```
+
+:::warning
+
+`Scope:New` also takes ownership of [existing instances](/docs/Tutorials/using-existing-instances), so destroying the scope destroys them too. For UI you made in Studio and want to keep, call `Seam.New` and make only the states with the scope:
+
+```luau
+Seam.New(PlayButton, {
+	BackgroundColor3 = MenuScope:Spring(TargetColor, 20, 1),
 })
 ```
 
-Anything made with functions in these scopes, if they return the instance created, will be automatically cleaned up:
+:::
 
-```luau
-for _ = 1, 100 do
-	MainScope:MakeSomething() -- Makes our thing by calling the function
-end
-
-MainScope:Destroy() -- Destroys all things made
-```
-
-And that's all scopes are! Now, that you've learned this and everything before, it's time to finally try components.
+`SpawnCoin` is close to being a component already. The [next page](/docs/Tutorials/components) turns that idea into something you can reuse anywhere.

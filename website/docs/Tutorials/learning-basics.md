@@ -3,271 +3,108 @@ sidebar_position: 2
 ---
 
 # Learning the basics
-Let's get started with Seam! To help you learn this state library and some big important features, we're going to make a square frame that chases your mouse.
+In this tutorial, we'll make a square that chases your mouse. It only takes three parts of Seam: `Seam.New`, `Seam.Rendered`, and `Seam.Spring`.
 
 Once you finish, you should have something like this:
 
 ![](/img/tutorials/learning-basics/final-result.gif)
 
-To begin, let's make a couple of assumptions:
-* We're programming this in Studio, not an external editor
-* Seam and the example code are both located in `ReplicatedFirst`
+You'll need Seam in `ReplicatedFirst`. If it isn't there yet, see [How to download](/docs/getting-started).
 
-Let's start by declaring our services and variables
+## Making the square
+Make a LocalScript in `ReplicatedFirst` and put this in it:
 
 ```luau
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local UserInputService = game:GetService("UserInputService")
 local PlayersService = game:GetService("Players")
 
-local Seam = require(ReplicatedFirst.Seam) -- For the sake of this tutorial, this is where Seam is
+local Seam = require(ReplicatedFirst:WaitForChild("Seam"))
 
-local Player = PlayersService.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-```
+local PlayerGui = PlayersService.LocalPlayer:WaitForChild("PlayerGui")
 
-In this tutorial, you'll call `Seam.Rendered`, `Seam.Spring`, and `Seam.New`.
-
-Now, before we get to making the chasing square, we need a *ScreenGui* instance under the player's *PlayerGui* that we can put it in. `Seam.New` acts as if `Instance.new()` had a bunch of extra Seam spice.
-
-You can make a new instance using the format `Seam.New(ClassName, Properties)`. In this case, we want a GUI that:
-* Does not reset when you die
-* Ignores gui inset
-* And of course, is parented to *PlayerGui*
-
-So let's put this at the end of our script:
-
-```luau
 local Gui = Seam.New("ScreenGui", {
 	ResetOnSpawn = false,
 	IgnoreGuiInset = true,
 	Parent = PlayerGui,
 })
-```
 
-So far, it's the equivalent to doing this:
-
-```luau
-local Gui = Instance.new("ScreenGui")
-Gui.ResetOnSpawn = false
-Gui.IgnoreGuiInset = true
-Gui.Parent = PlayerGui
-```
-
-Moving on though, let's get to the meat of this: the chasing square!
-
-Let's start by (at the end of script) making our frame object:
-
-```luau
 local ChasingSquare = Seam.New("Frame", {
 	Size = UDim2.fromOffset(50, 50),
+	AnchorPoint = Vector2.new(0.5, 0.5),
 	BackgroundColor3 = Color3.fromRGB(255, 0, 0),
 	BorderSizePixel = 0,
-	AnchorPoint = Vector2.new(0.5, 0.5),
 	Parent = Gui,
 })
 ```
 
-This frame is 50x50 square size, is red, has no border, anchored in the middle, and is parented to `Gui`.
-
-If you press play right now, you should see it sitting in the top-left corner:
+`Seam.New` makes an instance and sets its properties. So far it does the same thing as `Instance.new` followed by a line for each property. If you press play, the square sits in the top-left corner:
 
 ![](/img/tutorials/learning-basics/making-square.png)
 
-Let's start by making the square lock to where the mouse is. In this case, we'll be using `Rendered`, which returns any value every frame, and that value can be used elsewhere. This means that you can even use this state as a value to an instance property.
+## Following the mouse
+The difference is that a property in `Seam.New` can also be a *state*. A state holds a value that changes over time, and Seam updates the property whenever it does.
 
-We can make a `Rendered` instance from Seam that, every frame, returns the mouse position as a *UDim2*, like so:
+The mouse can move on any frame, so we'll use `Seam.Rendered`, a state that runs a function every frame and holds what it returned. Add this above the square:
 
 ```luau
--- Let's make the rendered instance
-local MousePositionRender = Seam.Rendered(function()
-	local MouseLocation = UserInputService:GetMouseLocation() -- Get mouse position as Vector2
-	local TargetPosition = UDim2.fromOffset(MouseLocation.X, MouseLocation.Y) -- Convert it to UI position
+local MousePosition = Seam.Rendered(function()
+	local MouseLocation = UserInputService:GetMouseLocation()
 
-	return TargetPosition -- Return the UI position
+	return UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
 end)
+```
 
+Then give it to the square as its `Position`:
+
+```luau
 local ChasingSquare = Seam.New("Frame", {
-	Size = UDim2.fromOffset(50, 50),
-	BackgroundColor3 = Color3.fromRGB(255, 0, 0),
-	BorderSizePixel = 0,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Parent = Gui,
+	Position = MousePosition,
 
-	Position = MousePositionRender -- Let's hook it up here
+	-- The other properties stay the same
 })
 ```
 
-The `MousePositionRender` rendered instance is the state, and inside `Seam.New`, we set `Position` to it. The framework handles everything for you, so at this point, you should have a square that locks to your mouse like so:
+Now the square is locked to your mouse:
 
 ![](/img/tutorials/learning-basics/lock-to-mouse.gif)
 
-Now, animating it is super easy; all we have to do is make a `Spring` object, which animates anything as if it were, well, a spring. Below the declaration for the `MousePositionRender` variable, let's make a new `Spring` that takes the render and animates it with a speed of 5 and dampening of 0.5 (these numbers just make it slower, don't worry about their meaning right now):
+## Making it chase
+A spring is a state that follows another state, but takes time to catch up. Put one between the mouse and the square:
 
 ```luau
-local MousePositionRender = Seam.Rendered(function()
-	local MouseLocation = UserInputService:GetMouseLocation()
-	local TargetPosition = UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
+local SquarePosition = Seam.Spring(MousePosition, 5, 0.5)
 
-	return TargetPosition
+local ChasingSquare = Seam.New("Frame", {
+	Position = SquarePosition,
+
+	-- The other properties stay the same
+})
+```
+
+The `5` is how fast it moves and the `0.5` is how much it bounces. [Animating with Seam](/docs/Tutorials/animating) covers both in detail.
+
+## Tidying up
+Setting `Parent` on everything gets hard to follow once there are more than a few instances. `Seam.Children` lets you write the square inside the ScreenGui instead, so the code has the same shape as the Explorer. The square brackets are there because `Seam.Children` is a key made by Seam, not the name of a property.
+
+Here's the final script:
+
+```luau
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local UserInputService = game:GetService("UserInputService")
+local PlayersService = game:GetService("Players")
+
+local Seam = require(ReplicatedFirst:WaitForChild("Seam"))
+
+local PlayerGui = PlayersService.LocalPlayer:WaitForChild("PlayerGui")
+
+local MousePosition = Seam.Rendered(function()
+	local MouseLocation = UserInputService:GetMouseLocation()
+
+	return UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
 end)
 
-local MousePositionSpring = Seam.Spring(MousePositionRender, 5, 0.5) -- Making our spring
-```
-
-And then, we just make it so that the frame's position is set to the spring, and not the render. That's it!
-
-```luau
-local MousePositionSpring = Seam.Spring(MousePositionRender, 5, 0.5)
-
-local ChasingSquare = Seam.New("Frame", {
-	Size = UDim2.fromOffset(50, 50),
-	BackgroundColor3 = Color3.fromRGB(255, 0, 0),
-	BorderSizePixel = 0,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Parent = Gui,
-
-	Position = MousePositionSpring -- Changing it from the render to the spring
-})
-```
-
-And now we have our final result!
-
-```luau
-local ReplicatedFirst = game:GetService("ReplicatedFirst")
-local UserInputService = game:GetService("UserInputService")
-local PlayersService = game:GetService("Players")
-
-local Seam = require(ReplicatedFirst.Seam)
-
-local Player = PlayersService.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-
-local Gui = Seam.New("ScreenGui", {
-	ResetOnSpawn = false,
-	IgnoreGuiInset = true,
-	Parent = PlayerGui,
-})
-
-local MousePositionRender = Seam.Rendered(function()
-	local MouseLocation = UserInputService:GetMouseLocation()
-	local TargetPosition = UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
-
-	return TargetPosition
-end)
-
-local MousePositionSpring = Seam.Spring(MousePositionRender, 5, 0.5)
-
-local ChasingSquare = Seam.New("Frame", {
-	Size = UDim2.fromOffset(50, 50),
-	BackgroundColor3 = Color3.fromRGB(255, 0, 0),
-	BorderSizePixel = 0,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Parent = Gui,
-
-	Position = MousePositionSpring -- Changing it from the render to the spring
-})
-```
-
-![](/img/tutorials/learning-basics/final-result.gif)
-
-That being said, this is a lot of code for something so simple. So, let's simplify it.
-
-First, we can put the `Seam.Rendered` declaration directly inside the spring, like so:
-
-```luau
-local MousePositionSpring = Seam.Spring(Seam.Rendered(function()
-	local MouseLocation = UserInputService:GetMouseLocation()
-	local TargetPosition = UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
-
-	return TargetPosition
-end), 5, 0.5)
-```
-
-But even further, we can set the position property of the frame directly with that. You can delete the variable and move that state directly to `Seam.New`:
-
-```luau
-local ChasingSquare = Seam.New("Frame", {
-	Size = UDim2.fromOffset(50, 50),
-	BackgroundColor3 = Color3.fromRGB(255, 0, 0),
-	BorderSizePixel = 0,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Parent = Gui,
-	
-	Position = Seam.Spring(Seam.Rendered(function()
-		local MouseLocation = UserInputService:GetMouseLocation()
-		local TargetPosition = UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
-
-		return TargetPosition
-	end), 5, 0.5)
-})
-```
-
-After cleaning up the code to remove unused variables, our script should now look like this:
-
-```luau
-local ReplicatedFirst = game:GetService("ReplicatedFirst")
-local UserInputService = game:GetService("UserInputService")
-local PlayersService = game:GetService("Players")
-
-local Seam = require(ReplicatedFirst.Seam) -- For the sake of this tutorial, this is where Seam is
-
-local Player = PlayersService.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-
-local Gui = Seam.New("ScreenGui", {
-	ResetOnSpawn = false,
-	IgnoreGuiInset = true,
-	Parent = PlayerGui,
-})
-
-local ChasingSquare = Seam.New("Frame", {
-	Size = UDim2.fromOffset(50, 50),
-	BackgroundColor3 = Color3.fromRGB(255, 0, 0),
-	BorderSizePixel = 0,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Parent = Gui,
-	
-	Position = Seam.Spring(Seam.Rendered(function()
-		local MouseLocation = UserInputService:GetMouseLocation()
-		local TargetPosition = UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
-
-		return TargetPosition
-	end), 5, 0.5)
-})
-```
-
-*But there is more we can do!*
-
-We'll use `Seam.Children` now. It is an index in `Seam.New`, meaning we use it as a property, not a value.
-
-By doing this:
-
-```luau
-local Gui = Seam.New("ScreenGui", {
-	ResetOnSpawn = false,
-	IgnoreGuiInset = true,
-	Parent = PlayerGui,
-
-	[Seam.Children] = {} -- A table of instances
-})
-```
-
-We are making everything in the table we created be a child of the GUI. Or, in other words, we set the `Parent` property of each of those instances to the GUI.
-
-In this case, we only have a single instance to parent to the GUI: our chasing square frame. Let's do that with `Seam.Children`, and the final full script should look like this:
-
-```luau
-local ReplicatedFirst = game:GetService("ReplicatedFirst")
-local UserInputService = game:GetService("UserInputService")
-local PlayersService = game:GetService("Players")
-
-local Seam = require(ReplicatedFirst.Seam)
-
-local Player = PlayersService.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-
-local Gui = Seam.New("ScreenGui", {
+Seam.New("ScreenGui", {
 	ResetOnSpawn = false,
 	IgnoreGuiInset = true,
 	Parent = PlayerGui,
@@ -275,19 +112,13 @@ local Gui = Seam.New("ScreenGui", {
 	[Seam.Children] = {
 		Seam.New("Frame", {
 			Size = UDim2.fromOffset(50, 50),
+			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = Color3.fromRGB(255, 0, 0),
 			BorderSizePixel = 0,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-
-			Position = Seam.Spring(Seam.Rendered(function()
-				local MouseLocation = UserInputService:GetMouseLocation()
-				local TargetPosition = UDim2.fromOffset(MouseLocation.X, MouseLocation.Y)
-
-				return TargetPosition
-			end), 5, 0.5)
-		})
-	}
+			Position = Seam.Spring(MousePosition, 5, 0.5),
+		}),
+	},
 })
 ```
 
-And that's it! It's a super simple script to do something fun. Now you know the basics!
+`Rendered` runs every single frame, which is right for a mouse but wasteful for things that change now and then. Next, we'll look at [states you change yourself](/docs/Tutorials/states-and-connections).

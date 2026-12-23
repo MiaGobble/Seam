@@ -1,5 +1,5 @@
 ---
-sidebar_position: 9
+sidebar_position: 19
 ---
 
 # Effect
@@ -7,7 +7,7 @@ Runs a callback right away, then again whenever a state it reads changes. Use it
 
 |Type|Since|Scoped|
 |----|-----|------|
-|State|2.0.0|Yes|
+|State|2.0|Yes|
 
 ## Constructor
 ```luau

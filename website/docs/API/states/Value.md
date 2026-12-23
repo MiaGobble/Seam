@@ -36,7 +36,7 @@ Inserts into a nested table after cloning the path.
 Removes an array index from a nested table after cloning the path.
 
 #### `Lock()`
-Permanently freezes the value. Later `Set` calls error, reads still work. Also stops updating any instances `Seam.New` applied it to. Locking is irreversible.
+Permanently freezes the value. Later `Set` calls error, but reads still work. Also stops updating any instances `Seam.New` applied it to. You can still use a locked value on new instances, which sets the property once. Locking is irreversible.
 
 #### `Destroy()`
 Cleans up the value and anything it is updating.

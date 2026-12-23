@@ -7,7 +7,7 @@ import {apiSidebar, blogSidebar, tutorialsSidebar} from './sidebar'
 
 export default defineConfig({
   title: 'Seam',
-  description: 'The next evolution of states and animation on Roblox',
+  description: 'Code really can be beautiful.',
   lang: 'en',
   cleanUrls: true,
   appearance: 'force-dark',
@@ -46,7 +46,7 @@ export default defineConfig({
     siteTitle: false,
 
     nav: [
-      {text: 'Tutorials', link: '/docs/getting-started', activeMatch: '^/docs/(?!API/)'},
+      {text: 'Tutorials', link: '/docs/why-use-seam', activeMatch: '^/docs/(?!API/)'},
       {text: 'API', link: '/docs/API/declarations/New', activeMatch: '^/docs/API/'},
       {text: 'Blog', link: '/blog/', activeMatch: '^/blog/'},
       {text: 'GitHub', link: 'https://github.com/MiaGobble/Seam/'},

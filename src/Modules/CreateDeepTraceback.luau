@@ -1,7 +1,7 @@
 -- Constants
 const DEPTH = 10
 
-return function()
+return function() : string
 	local Traceback = ""
 
 	for index = 1, DEPTH do

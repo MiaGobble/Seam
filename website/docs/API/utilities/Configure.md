@@ -7,7 +7,7 @@ Sets options for how Seam works internally.
 
 |Type|Since|Scoped|
 |----|-----|------|
-|Utility|2.0.0|No|
+|Utility|2.0|No|
 
 ## Constructor
 ```luau
@@ -27,9 +27,9 @@ A setting with the wrong type errors, and nothing from that call is applied.
 
 ## Options
 #### `MaxAnimationFPS : number`
-How many times a second springs and tweens update. Defaults to `math.huge`, which means every frame.
+How many times a second springs, tweens, and the timed states (`Hold`, `Delay`, `Randomizer`, `Derivative`, and `Sequenced`) update. Defaults to `math.huge`, which means every frame.
 
-Lower it for a choppier, stop-motion look, or to save work when lots of things animate at once. Animations keep their speed and still finish on time, they just move in fewer steps. For example, at `10` a one-second tween updates 10 times instead of 60.
+Lower it for a choppier, stop-motion look, or to save work when lots of things animate at once. Animations keep their speed and still finish on time, but they move in fewer steps. For example, at `10` a one-second tween updates 10 times instead of 60.
 
 Must be above `0`. It can be changed at any time, and running animations pick it up on their next frame. `Rendered` states are not limited by it. Use `MaxRenderedFPS` for those.
 
@@ -68,6 +68,36 @@ When `false`, every change goes out the moment it's made, even inside `Seam.Batc
 :::warning
 
 This is unsafe for performance. A state that several changes feed into can recalculate once per change instead of once per batch, and every spring and tween in a frame notifies on its own. Turn it off to debug the order things update in, not as a default.
+
+:::
+
+#### `DeferUpdates : boolean`
+Whether updates wait until the current code finishes. Defaults to `false`, where every `Set` updates everything that depends on it before the next line runs.
+
+When `true`, computeds, effects, `OnChanged` callbacks, and properties driven by states update once, after the current code finishes or yields, and see the final values. It's like putting all of your code in a `Seam.Batch`.
+
+```luau
+Seam.Configure({DeferUpdates = true})
+
+local Coins = Seam.Value(0)
+local CoinText = Seam.Computed(function(Use)
+	return `{Use(Coins)} coins`
+end)
+
+local Label = Seam.New("TextLabel", {Text = CoinText})
+
+Coins:Set(5)
+Coins:Set(10)
+
+print(CoinText:Get()) -- 10 coins
+print(Label.Text) -- 0 coins, until this code finishes or yields
+```
+
+`Get` on a `Value`, `Computed`, `ForPairs`, `Bezier`, `Lerp`, `Match`, `Not`, `And`, or `Or` always gives the latest value. Springs and tweens pick up a new target when the updates run, which is still before the next frame. Use [`Seam.Immediate`](/docs/API/utilities/Immediate) for a state that can't wait.
+
+:::info
+
+This is an early-access feature and is planned to become the default in a later version. Turn it on once, before creating any states.
 
 :::
 

@@ -2,134 +2,47 @@
 sidebar_position: 4
 ---
 
-# Using all declarations
+# Using declarations
+The table you give `Seam.New` can hold more than properties. It also takes *declarations*, which are special keys for things like children, events, and attributes. We'll add them one at a time to a part with a smiley face on it.
 
-:::info
+This page uses `Value`, `Spring`, and `OnChanged`, which are covered in [Using states and connections](/docs/Tutorials/states-and-connections).
 
-**Make sure to first read "Using states and connections"!** This will ensure you fully understand the content of this page, since information surrounding states and connection will be moved through quickly.
-
-:::
-
-Previously, you learned about using states and connections on a basic level to make some things react to others. However, this isn't the full potential of it, and you can use the states with declarations and more!
-
-The most important declaration is `Seam.New`, which creates an instance.
-
-Let's use it in an example to show you how it works. To begin, let's create a part in workspace, and then create a smiling face decal in that part:
+## Children
+Make a part, and put a decal inside it with `Seam.Children`:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
-
--- A 5x5x5 part, parented to workspace
 local MyPart = Seam.New("Part", {
 	Size = Vector3.new(5, 5, 5),
 	Anchored = true,
 	Position = Vector3.new(0, 5, 0),
-	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
-})
+	Parent = workspace,
 
--- A smiley face decal, parented to the part
-local MyDecal = Seam.New("Decal", {
-	Texture = "rbxassetid://32012505",
-	Face = "Front",
-	Parent = MyPart
+	[Seam.Children] = {
+		Seam.New("Decal", {
+			Texture = "rbxassetid://32012505",
+			Face = Enum.NormalId.Front,
+		}),
+	},
 })
 ```
 
 ![](/img/tutorials/states-and-connections/making-part.png)
 
-`Seam.New` takes two parameters. The first tells it what to create (a class name or an existing instance), and the second is a dictionary of properties and values for the properties. In the above example, we create a part with the respective properties, and a decal with the other respective properties.
+`Seam.Children` can also hold a state, which adds and removes children as it changes. [Showing a list](/docs/Tutorials/showing-a-list) uses that.
 
-:::info
-
-**The first parameter matters.** We're going to use a string, which says what type of instance to make. If you put in an instance instead, it will "hydrate" that instance with your new properties. Read about hydration in "Using existing instances"!
-
-:::
-
-A way to simplify our above example is to use `Seam.Children`. Something to note is that property indexes of `Seam.New` can be another Seam declaration. So for example, instead of doing:
+## States as properties
+Any property can be a state. To make the part float up and down, set its `Position` to a spring:
 
 ```luau
-local X = Seam.New("Instance", {
-    -- ...
-})
-
-local Y = Seam.New("Instance", {
-    Parent = X,
-    -- ...
-})
-```
-
-We can do:
-
-```luau
-local X = Seam.New("Instance", {
-    [Seam.Children] = {
-        Seam.New("Instance", {
-            -- ...
-        }),
-
-        -- ...
-    },
-
-    -- ...
-})
-```
-
-So, let's do this for our first example:
-
-```luau
-local Seam = require(ReplicatedFirst.Seam)
-
--- A 5x5x5 part, parented to workspace
-local MyPart = Seam.New("Part", {
-	Size = Vector3.new(5, 5, 5),
-	Anchored = true,
-	Position = Vector3.new(0, 5, 0),
-	Parent = workspace,
-	Color = Color3.fromRGB(255, 100, 100),
-	
-	[Seam.Children] = {
-		-- A smiley face decal, parented to the part
-		Seam.New("Decal", {
-			Texture = "rbxassetid://32012505",
-			Face = "Front",
-		})
-	}
-})
-```
-
-This produces the exact same result as before, so whether or not you use this is completely up to your preference.
-
-:::info
-
-**You can also use a state with `Seam.Children`!** Read more about this on `Children`'s documentation.
-
-:::
-
-Just like property indexes, and you can also set a property value to a Seam object. For example, we can animate the position of the part to float up and down using a spring state!
-
-```luau
-local Seam = require(ReplicatedFirst.Seam)
-
 local PartPosition = Seam.Value(Vector3.new(0, 5, 0))
-local AnimatedPartPosition = Seam.Spring(PartPosition, 2, 0.1)
 
 local MyPart = Seam.New("Part", {
-	Size = Vector3.new(5, 5, 5),
-	Anchored = true,
-	Position = AnimatedPartPosition, -- Now using AnimatedPartPosition for the position
-	Parent = workspace,
-	Color = Color3.fromRGB(255, 100, 100),
-	
-	[Seam.Children] = {
-		Seam.New("Decal", {
-			Texture = "rbxassetid://32012505",
-			Face = "Front",
-		})
-	}
+	Position = Seam.Spring(PartPosition, 2, 0.1),
+
+	-- The rest stays the same
 })
 
--- In a normal circumstance this is bad to do, but hey, it's just for example's sake
 while true do
 	task.wait(2)
 	PartPosition:Set(Vector3.new(0, 6, 0))
@@ -140,70 +53,68 @@ end
 
 ![](/img/tutorials/states-and-connections/floating-part.gif)
 
-By setting `Position` to `AnimatedPartPosition` in this case, we are telling Seam to always update the position of the part to the value of `AnimatedPartPosition`!
+The loop only says where the part should be. The low dampening of `0.1` is what makes it bob.
 
-Another declaration we can try is `Seam.FollowProperty`, which tracks a property of an Instance and sets a value state to the value of that property when it changes.
-
-Here is an example using this for the part's color (and printing the change):
+## Events
+`Seam.OnEvent` connects to an event by name. The function gets the same arguments the event normally gives. This makes the part change color when it's clicked, using a `ClickDetector`:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
+local PartColor = Seam.Value(Color3.fromRGB(255, 100, 100))
 
+local MyPart = Seam.New("Part", {
+	Color = Seam.Spring(PartColor, 15, 1),
+
+	[Seam.Children] = {
+		Seam.New("ClickDetector", {
+			[Seam.OnEvent "MouseClick"] = function(PlayerWhoClicked)
+				print(`{PlayerWhoClicked.Name} clicked the part`)
+				PartColor:Set(Color3.fromHSV(math.random(), 0.6, 1))
+			end,
+		}),
+
+		-- The decal goes here too
+	},
+
+	-- The rest stays the same
+})
+```
+
+## Following a property
+So far, states have been changing the part. `Seam.FollowProperty` goes the other way, and updates a `Value` when something else changes a property, like a player's tool or you in the Properties window:
+
+```luau
 local CurrentColor = Seam.Value(Color3.fromRGB(0, 0, 0))
 
 local MyPart = Seam.New("Part", {
-	Size = Vector3.new(5, 5, 5),
-	Anchored = true,
-	Position = Vector3.new(0, 5, 0),
-	Parent = workspace,
 	Color = Color3.fromRGB(255, 100, 100),
-	
-	[Seam.FollowProperty "Color"] = CurrentColor, -- CurrentColor updates whenever the part's color changes
 
-	[Seam.Children] = {
-		Seam.New("Decal", {
-			Texture = "rbxassetid://32012505",
-			Face = "Front",
-		})
-	}
+	[Seam.FollowProperty "Color"] = CurrentColor,
+
+	-- The rest stays the same
 })
 
-Seam.OnChanged(CurrentColor, function(PropertyChanged : string, NewValue : Color3)
+Seam.OnChanged(CurrentColor, function(_, NewColor)
 	warn("The color changed! Here is the new color:")
-	print(NewValue)
+	print(NewColor)
 end)
 ```
 
 ![](/img/tutorials/states-and-connections/follow-property.gif)
 
-Similar to this is `Seam.FollowAttribute`, which instead tracks an attribute in a similar way. In the below example, we use this and `Seam.Attribute`. `Seam.Attribute` sets an attribute to a value of your choice, including a state.
-
-Here is an example using both:
+## Attributes
+`Seam.Attribute` sets an attribute, and it takes a state the same way a property does. `Seam.FollowAttribute` is the attribute version of `FollowProperty`:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
-
 local CurrentAttributeValue = Seam.Value("")
 
 local MyPart = Seam.New("Part", {
-	Size = Vector3.new(5, 5, 5),
-	Anchored = true,
-	Position = Vector3.new(0, 5, 0),
-	Parent = workspace,
-	Color = Color3.fromRGB(255, 100, 100),
-	
-	[Seam.Attribute "TestAttribute"] = "Swaggy", -- Make TestAttribute attribute start with the "Swaggy" value
-	[Seam.FollowAttribute "TestAttribute"] = CurrentAttributeValue, -- CurrentAttributeValue updates whenever the attribute changes
+	[Seam.Attribute "TestAttribute"] = "Swaggy",
+	[Seam.FollowAttribute "TestAttribute"] = CurrentAttributeValue,
 
-	[Seam.Children] = {
-		Seam.New("Decal", {
-			Texture = "rbxassetid://32012505",
-			Face = "Front",
-		})
-	}
+	-- The rest stays the same
 })
 
-Seam.OnChanged(CurrentAttributeValue, function(PropertyChanged : string, NewValue : string)
+Seam.OnChanged(CurrentAttributeValue, function(_, NewValue)
 	warn("The attribute changed! Here is the new value:")
 	print(NewValue)
 end)
@@ -211,31 +122,17 @@ end)
 
 ![](/img/tutorials/states-and-connections/follow-attribute.gif)
 
-The last declaration we'll cover here is `Seam.Lifetime`, which is super simple. This just tells Seam to despawn something after a defined number of seconds. This must take a number, in seconds.
-
-In this example, we despawn the created part after 5 seconds:
+## Removing it after a while
+`Seam.Lifetime` destroys the instance after a number of seconds, which is handy for effects and dropped items. This part is gone after 5 seconds:
 
 ```luau
-local Seam = require(ReplicatedFirst.Seam)
-
 local MyPart = Seam.New("Part", {
-	Size = Vector3.new(5, 5, 5),
-	Anchored = true,
-	Position = Vector3.new(0, 5, 0),
-	Parent = workspace,
-	Color = Color3.fromRGB(255, 100, 100),
-	
 	[Seam.Lifetime] = 5,
-	
-	[Seam.Children] = {
-		Seam.New("Decal", {
-			Texture = "rbxassetid://32012505",
-			Face = "Front",
-		})
-	}
+
+	-- The rest stays the same
 })
 ```
 
 ![](/img/tutorials/states-and-connections/lifetime.gif)
 
-That covers the main declarations. The rest, like `Tags`, `Destroyed`, and `StyleSheet`, are in the API docs. Learn how to use `Seam.New` and components in the "Making a component" tutorial!
+The API section has a page for each declaration, including the ones we didn't use here: [`Tags`](/docs/API/declarations/Tags), [`Destroyed`](/docs/API/declarations/Destroyed), and [`StyleSheet`](/docs/API/declarations/StyleSheet).

@@ -3,9 +3,7 @@ sidebar_position: 7
 ---
 
 # Making a component
-A component in Seam is just a function. It takes a scope and some properties, and returns the instance it made. There's no special class or wrapper to learn: if you can write a function, you can write a component.
-
-Components are how you make reusable things, like buttons, health bars, or moving platforms.
+A component is a function that makes a piece of your game, like a button or a health bar, so you can use it in more than one place. It takes a scope and some properties, and returns the instance it made.
 
 ## Writing one
 Here is a button component:
@@ -22,37 +20,40 @@ local function Button(Scope, Properties)
 end
 ```
 
-Call it like any other function, giving it the scope it should live in:
+Call it with the scope the button should belong to:
 
 ```luau
-local MainScope = Seam.Scope(Seam)
+local MenuScope = Seam.Scope(Seam)
 
-Button(MainScope, {
+Button(MenuScope, {
 	Text = "Play",
 	Parent = Menu,
+
 	OnClick = function()
 		print("Playing!")
 	end,
 })
 ```
 
-Since the button is made with `Scope:New`, it belongs to that scope. Destroy the scope and the button goes with it.
+The component uses whichever scope it's given, so the code that asks for the button decides when it's cleaned up. Here, that's when `MenuScope` is destroyed.
 
-## Giving a component its own state
-States made inside the component belong to the same scope, so they're cleaned up with it too. This button grows when hovered:
+## Giving it its own state
+States made inside the function belong to that one button. This version grows when you hover over it:
 
 ```luau
 local function Button(Scope, Properties)
 	local IsHovered = Scope:Value(false)
 
-	local Size = Scope:Spring(Scope:Computed(function(Use)
+	local TargetSize = Scope:Computed(function(Use)
 		return if Use(IsHovered) then UDim2.fromOffset(220, 55) else UDim2.fromOffset(200, 50)
-	end), 25, 0.6)
+	end)
 
 	return Scope:New("TextButton", {
-		Size = Size,
+		Size = Scope:Spring(TargetSize, 25, 0.6),
 		Text = Properties.Text,
 		Parent = Properties.Parent,
+
+		[Seam.OnEvent "Activated"] = Properties.OnClick,
 
 		[Seam.OnEvent "MouseEnter"] = function()
 			IsHovered:Set(true)
@@ -61,47 +62,49 @@ local function Button(Scope, Properties)
 		[Seam.OnEvent "MouseLeave"] = function()
 			IsHovered:Set(false)
 		end,
-
-		[Seam.OnEvent "Activated"] = Properties.OnClick,
 	})
 end
 ```
 
-Every button you make gets its own `IsHovered` and its own spring. Nothing is shared between them unless you pass it in through `Properties`.
-
-## Calling it from the scope
-In [Using scopes](/docs/Tutorials/using-scopes), you saw that a scope can hold your own functions. Put your component in a scope and you can call it like a built-in, with the scope passed in for you:
+## Passing in a state
+`Text` goes straight into `Scope:New`, so it can be a string or a state. That lets the button's text change after it's made:
 
 ```luau
-local MainScope = Seam.Scope(Seam):InnerScope({
+local IsMuted = MenuScope:Value(false)
+
+Button(MenuScope, {
+	Parent = Menu,
+
+	Text = MenuScope:Computed(function(Use)
+		return if Use(IsMuted) then "Unmute" else "Mute"
+	end),
+
+	OnClick = function()
+		IsMuted:Set(not IsMuted:Get())
+	end,
+})
+```
+
+If your component has to read a property itself, for example inside a `Computed`, use `Use(Properties.Text)`. `Use` gives back normal values unchanged, so it works for both.
+
+## Adding components to a scope
+A scope can hold your components next to Seam's own constructors. Pass them to `InnerScope`:
+
+```luau
+local MenuScope = Seam.Scope(Seam):InnerScope({
 	Button = Button,
 })
 
-MainScope:Button({
+MenuScope:Button({
 	Text = "Play",
 	Parent = Menu,
 })
 ```
 
-`InnerScope` keeps everything from Seam and adds `Button` on top, so `MainScope:New`, `MainScope:Value`, and the rest still work.
+The scope passes itself in as the first argument. Any component you give this scope to can also call `Scope:Button`, so you don't have to require it in every file.
 
-## Removing one component at a time
-Destroying a scope removes everything in it. If you only want to remove one button, give it an inner scope of its own:
+:::info
 
-```luau
-local ButtonScopes = {}
+`Seam.Component` from older versions was removed in 2.0. To update an old component, turn its `Init` and `Construct` methods into one function like the ones above.
 
-for Index = 1, 3 do
-	ButtonScopes[Index] = MainScope:InnerScope()
-
-	Button(ButtonScopes[Index], {
-		Text = `Option {Index}`,
-		Parent = Menu,
-	})
-end
-
-ButtonScopes[2]:Destroy() -- Only the second button and its states are gone
-MainScope:CleanInnerScopes() -- Every button is gone, but MainScope still works
-```
-
-And that's components! If you used `Seam.Component` in an older version of Seam, it has been removed. Turn your `Init` and `Construct` methods into a function like the ones above.
+:::

@@ -1,6 +1,10 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
+
+-- Variables
+local EffectTemplate : any -- Set below, because it needs the functions
 
 -- Called by the graph when a source changed.
 local function Update(self)
@@ -12,15 +16,15 @@ local function Update(self)
 	Graph.Commit(self)
 end
 
-const EFFECT_TEMPLATE = Graph.CreateTemplate({
+EffectTemplate = Graph.CreateTemplate({
 	Destroy = Graph.DestroyNode,
 }, Update)
 
-return function(callback : ((value : any) -> any) -> ())
-	local ActiveEffect = table.clone(EFFECT_TEMPLATE)
+return Descriptions.Describe(function(callback : ((value : any) -> any) -> ()) : {Destroy : (self : any) -> ()}
+	local ActiveEffect = table.clone(EffectTemplate)
 
 	ActiveEffect.Callback = callback
-	Update(ActiveEffect)
+	Graph.RunFirst(ActiveEffect)
 
 	return ActiveEffect
-end
+end, {Scoping = "Allowed"})

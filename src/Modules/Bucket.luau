@@ -22,6 +22,9 @@ const TABLE_CLEANUP_METHODS = {
 	"Cancel",
 }
 
+-- Imports
+local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
+
 local function DestroyInstance(instance : Instance)
 	instance:Destroy()
 end
@@ -98,7 +101,7 @@ function Bucket.new() : Bucket
 	return self
 end
 
-function Bucket.Add(self : Bucket, object : any, cleanupMethodName : string?)
+function Bucket.Add(self : Bucket, object : any, cleanupMethodName : string?) : any
 	if self.IsCleaning then
 		error("Cannot add an object to bucket during cleanup")
 	end
@@ -114,7 +117,7 @@ function Bucket.Add(self : Bucket, object : any, cleanupMethodName : string?)
 	return object
 end
 
-function Bucket.AddPromise(self : Bucket, object : any)
+function Bucket.AddPromise(self : Bucket, object : any) : any
 	if self.IsCleaning then
 		error("Cannot add a promise to bucket during cleanup")
 	end
@@ -136,7 +139,7 @@ function Bucket.AddPromise(self : Bucket, object : any)
 	return object
 end
 
-function Bucket.AttachToInstance(self : Bucket, object : Instance)
+function Bucket.AttachToInstance(self : Bucket, object : Instance) : RBXScriptConnection
 	if self.IsCleaning then
 		error("Can't attach to instance when cleaning")
 	elseif not object:IsDescendantOf(game) then
@@ -152,7 +155,7 @@ function Bucket.AttachToInstance(self : Bucket, object : Instance)
 	return Connection
 end
 
-function Bucket.Extend(self : Bucket)
+function Bucket.Extend(self : Bucket) : Bucket
 	if self.IsCleaning then
 		error("Can't extend bucket when cleaning")
 	end
@@ -186,7 +189,24 @@ function Bucket.Remove(self : Bucket, object : any)
 	end
 end
 
-function Bucket.GetWrappedDestroy(self : Bucket)
+-- Makes Destroy clean the newest object first, for cleanups that undo each other in layers
+function Bucket.Reverse(self : Bucket)
+	if self.IsCleaning then
+		error("Can't reverse bucket when cleaning")
+	end
+
+	local Queue = self.CleanupQueue
+	local ReversedQueue = {}
+
+	for index = #Queue - 1, 1, -2 do
+		table.insert(ReversedQueue, Queue[index])
+		table.insert(ReversedQueue, Queue[index + 1])
+	end
+
+	self.CleanupQueue = ReversedQueue
+end
+
+function Bucket.GetWrappedDestroy(self : Bucket) : () -> ()
 	return function()
 		self:Destroy()
 	end
@@ -211,7 +231,7 @@ function Bucket.Destroy(self : Bucket)
 				local IsSuccess, ErrorMessage = pcall(CleanupCallback, Object)
 
 				if not IsSuccess then
-					warn(ErrorMessage)
+					warn(`{ErrorMessage}\n{CreateDeepTraceback()}`)
 				end
 			else
 				CleanupCallback(Object)

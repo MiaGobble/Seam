@@ -6,26 +6,26 @@
 
       <section class="features fade-in">
         <div class="feature">
-          <h3>Easy to learn</h3>
+          <h3>Surprisingly easy</h3>
           <p>Seam borrows the easiest parts from other libraries while still being feature-rich and production-ready.</p>
         </div>
         <div class="feature">
-          <h3>Flexible and scalable</h3>
+          <h3>For big games</h3>
           <p>Seam is built for projects of any size; be one person or one hundred, and it will scale with you.</p>
         </div>
         <div class="feature">
-          <h3>Great for animation</h3>
-          <p>Seam comes with spring, tween, and bezier states, alongside other tools to make animation easy in UI and gameplay</p>
+          <h3>Full of animation</h3>
+          <p>Springs, tweens, beziers, sequences, delays, derivatives, randomizers, and more! Seam's animation department is feature-rich.</p>
         </div>
         <div class="feature">
           <h3>Light as feathers</h3>
-          <p>Seam is provably lightweight, being able to handle lots of states and animation at once without a sweat.</p>
+          <p>Seam is provably lightweight, running faster than established giants.</p>
         </div>
       </section>
 
       <section class="demo fade-in">
         <iframe
-          src="https://www.youtube-nocookie.com/embed/QdBQnq1L9f8?autoplay=1&mute=1&loop=1&playlist=QdBQnq1L9f8&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3"
+          src="https://www.youtube-nocookie.com/embed/42ZYaWMsZTs?autoplay=1&mute=1&loop=1&playlist=42ZYaWMsZTs&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3"
           title="Seam demo"
           loading="lazy"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -40,7 +40,7 @@
       </section>
 
       <div class="buttons fade-in">
-        <a href="/docs/getting-started" class="button primary">Tutorials</a>
+        <a href="/docs/why-use-seam" class="button primary">Tutorials</a>
         <a href="/docs/API/declarations/New" class="button">API</a>
         <a href="/blog/" class="button">Blog</a>
       </div>

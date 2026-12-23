@@ -54,3 +54,50 @@ it("rejects alpha or points that do not share a type", function()
 		Bezier(0, 0, "mid", 2)
 	end).toThrow("must resolve to the same type")
 end)
+
+it("notifies once when Set replaces all three points", function()
+	local curve = Bezier(0.5, 0, 100, 0)
+	local seen = {}
+	curve:Get()
+	Seam.OnChanged(curve, function(_, value)
+		table.insert(seen, value)
+	end)
+
+	curve:Set(7)
+	expect(seen).toEqual({ 7 })
+
+	expect(function()
+		curve:SetOrigin("left")
+	end).toThrow("must resolve to the same type")
+	expect(curve:Get()).toBe(7)
+end)
+
+it("reads the latest point before a deferred flush", function()
+	local alpha = Value(0)
+	local curve = Bezier(alpha, 0, 10, 20)
+	local label = Seam.Computed(function(use)
+		return `at {use(curve)}`
+	end)
+	Seam.OnChanged(label, function() end)
+	expect(label:Get()).toBe("at 0")
+
+	Seam.Configure({ DeferUpdates = true })
+	alpha:Set(1)
+	local point, text = curve:Get(), label:Get()
+	Seam.Configure({ DeferUpdates = false })
+
+	expect(point).toBe(20)
+	expect(text).toBe("at 20")
+	task.wait()
+end)
+
+it("stops following its inputs once destroyed", function()
+	local alpha = Value(0)
+	local curve = Bezier(alpha, 0, 10, 20)
+	expect(curve:Get()).toBe(0)
+
+	curve:Destroy()
+	expect(alpha.Dependents).toBeNil()
+	alpha:Set(1)
+	expect(curve:Get()).toBe(0)
+end)

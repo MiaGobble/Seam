@@ -1,9 +1,10 @@
 -- Services
 const DebrisService = game:GetService("Debris")
 
-return function(object : Instance, cleanupTime : number)
-	-- This is really simple, but the reason I use Debris service
-	-- over a task.delay() is because it guarantees error-free cleanup
+-- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 
-	DebrisService:AddItem(object, cleanupTime)
-end
+return Descriptions.Describe(function(object : Instance, cleanupTime : number)
+	DebrisService:AddItem(object, cleanupTime) -- Debris instead of task.delay, because its cleanup never errors
+end, {Scoping = "Forbidden", IsPropertyKey = true})

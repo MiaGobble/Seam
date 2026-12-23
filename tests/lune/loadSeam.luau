@@ -152,6 +152,7 @@ local function loadPackage(srcDirectory: string)
 		now = 0,
 	}
 	local output = {
+		errors = {},
 		prints = {},
 		warns = {},
 	}
@@ -217,6 +218,18 @@ local function loadPackage(srcDirectory: string)
 		return proxy
 	end
 
+	-- Seam reports a contained error with task.spawn(error, message, 0). Recorded here, so a spec can check it.
+	local recordingTask = setmetatable({
+		spawn = function(target: any, ...: any)
+			if target == error then
+				table.insert(output.errors, tostring((...)))
+				return nil
+			end
+
+			return task.spawn(target, ...)
+		end,
+	}, { __index = task })
+
 	local function requireModule(node: ModuleNode): any
 		if node.kind ~= "module" then
 			error(`Cannot require folder '{node.name}'`)
@@ -237,7 +250,7 @@ local function loadPackage(srcDirectory: string)
 			game = game,
 			script = scriptProxy,
 			Instance = roblox.Instance,
-			task = task,
+			task = recordingTask,
 			typeof = typeof,
 			print = function(...)
 				table.insert(output.prints, instancePolyfill.concat({ ... }))
@@ -338,7 +351,11 @@ local function loadPackage(srcDirectory: string)
 		takeWarns = function()
 			return table.clone(output.warns)
 		end,
+		takeErrors = function()
+			return table.clone(output.errors)
+		end,
 		clearOutput = function()
+			table.clear(output.errors)
 			table.clear(output.prints)
 			table.clear(output.warns)
 		end,

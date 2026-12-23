@@ -3,16 +3,49 @@ sidebar_position: 5
 ---
 
 # Using existing instances
-Using `Seam.New`, you can construct instances by passing in a string representing the type of instance. For example, doing `Seam.New("Part", {})` will make a new part.
+You don't have to build your UI in code. If you give `Seam.New` an instance instead of a class name, it uses that instance and sets the properties on it. This is called *hydrating* it.
 
-However, having to make new instances for everything is really annoying sometimes! Fortunately, you can also pass an existing instance to `Seam.New`, like in this example to change a baseplate color:
+For example, this turns the baseplate red:
 
 ```luau
-local Baseplate = Seam.New(workspace.Baseplate, {
-	Color = Color3.fromRGB(255, 0, 0)
+Seam.New(workspace.Baseplate, {
+	Color = Color3.fromRGB(255, 0, 0),
 })
 ```
 
-Everything else remains the exact same, so you can use animations and other states as well! This makes it easy to do a lot of things. For example, if you're making UI, you can pre-design all of your UI assets rather than having to make them in code.
+Everything you can do with a new instance works here too, including states, events, and children. Properties you leave out keep the values they had.
 
-This tutorial is short because it's here to just let you know you can use existing instances with Seam. Keep learning and see how to use scopes!
+## Hooking up UI made in Studio
+Say you designed a ScreenGui named `Menu` in `StarterGui`, with a `PlayButton` inside it. Studio decides what the button looks like, and the script only adds the behavior:
+
+```luau
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local PlayersService = game:GetService("Players")
+
+local Seam = require(ReplicatedFirst:WaitForChild("Seam"))
+
+local PlayerGui = PlayersService.LocalPlayer:WaitForChild("PlayerGui")
+local PlayButton = PlayerGui:WaitForChild("Menu"):WaitForChild("PlayButton")
+
+local RestingColor = PlayButton.BackgroundColor3
+local HoverColor = RestingColor:Lerp(Color3.new(1, 1, 1), 0.3)
+local TargetColor = Seam.Value(RestingColor)
+
+Seam.New(PlayButton, {
+	BackgroundColor3 = Seam.Spring(TargetColor, 20, 1),
+
+	[Seam.OnEvent "MouseEnter"] = function()
+		TargetColor:Set(HoverColor)
+	end,
+
+	[Seam.OnEvent "MouseLeave"] = function()
+		TargetColor:Set(RestingColor)
+	end,
+})
+```
+
+`RestingColor` is read from the button, so you can recolor it in Studio without touching the script.
+
+Turn off `ResetOnSpawn` on the ScreenGui, or put the script inside it. Otherwise, Roblox makes a new copy of the menu each time you respawn, and the script is still holding the old one.
+
+The next page covers [scopes](/docs/Tutorials/using-scopes), which clean up everything you've made in one go.

@@ -5,26 +5,35 @@ type Step = () -> boolean
 
 -- Imports
 local Batch = require(script.Parent.Batch)
+local Configuration = require(script.Parent.Configuration)
 local FrameLimiter = require(script.Parent.FrameLimiter)
+local Graph = require(script.Parent.Graph)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 
 -- Variables
-local Active : {Step} = {}
-local IndexOf : {[Step] : number} = {}
+local ActiveSteps : {Step} = {}
+local StepIndexes : {[Step] : number} = {}
 local FrameConnection : any = nil -- An RBXScriptConnection, or the connection a custom signal returns
 local ConnectedSignal : any = nil
-local Limiter = FrameLimiter.new("MaxAnimationFPS") -- Springs and tweens are timed by the clock, so skipped frames keep their speed
+local Limiter : FrameLimiter.FrameLimiter
+
+local function GetFrameInterval() : number
+	return 1 / Configuration.Get("MaxAnimationFPS")
+end
+
+-- Springs and tweens are timed by the clock, so skipped frames keep their speed
+Limiter = FrameLimiter.new(GetFrameInterval)
 
 -- Swap-remove, so the step that moves keeps a valid index.
 local function RemoveAt(index : number)
-	local LastIndex = #Active
-	local Removed = Active[index]
-	local Last = Active[LastIndex]
+	local LastIndex = #ActiveSteps
+	local RemovedStep = ActiveSteps[index]
+	local LastStep = ActiveSteps[LastIndex]
 
-	Active[index] = Last
-	IndexOf[Last] = index
-	Active[LastIndex] = nil
-	IndexOf[Removed] = nil
+	ActiveSteps[index] = LastStep
+	StepIndexes[LastStep] = index
+	ActiveSteps[LastIndex] = nil
+	StepIndexes[RemovedStep] = nil
 end
 
 local function OnFrame()
@@ -35,8 +44,8 @@ local function OnFrame()
 	Batch.Begin()
 
 	-- Backwards, so a swap-remove only ever moves a step that already ran this frame.
-	for index = #Active, 1, -1 do
-		local CurrentStep = Active[index]
+	for index = #ActiveSteps, 1, -1 do
+		local CurrentStep = ActiveSteps[index]
 
 		if CurrentStep == nil then
 			continue
@@ -48,26 +57,31 @@ local function OnFrame()
 			task.spawn(error, Result, 0)
 		end
 
-		if (not IsSuccess or Result == true) and IndexOf[CurrentStep] ~= nil then
-			RemoveAt(IndexOf[CurrentStep])
+		if (not IsSuccess or Result == true) and StepIndexes[CurrentStep] ~= nil then
+			RemoveAt(StepIndexes[CurrentStep])
 		end
 	end
 
 	Batch.End()
 
-	if #Active == 0 and FrameConnection ~= nil then
+	-- The frame already grouped its updates, so they are not deferred past it
+	if not Batch.IsOpen() then
+		Graph.Flush()
+	end
+
+	if #ActiveSteps == 0 and FrameConnection ~= nil then
 		FrameConnection:Disconnect()
 		FrameConnection = nil
 	end
 end
 
 function AnimationScheduler.Add(step : Step)
-	if IndexOf[step] ~= nil then
+	if StepIndexes[step] ~= nil then
 		return
 	end
 
-	table.insert(Active, step)
-	IndexOf[step] = #Active
+	table.insert(ActiveSteps, step)
+	StepIndexes[step] = #ActiveSteps
 
 	if FrameConnection == nil then
 		ConnectedSignal = UpdateSignals.GetAnimationSignal()
@@ -89,7 +103,7 @@ function AnimationScheduler.RefreshSignal()
 end
 
 function AnimationScheduler.Remove(step : Step)
-	local Index = IndexOf[step]
+	local Index = StepIndexes[step]
 
 	if Index ~= nil then
 		RemoveAt(Index)
@@ -97,7 +111,7 @@ function AnimationScheduler.Remove(step : Step)
 end
 
 function AnimationScheduler.IsActive(step : Step) : boolean
-	return IndexOf[step] ~= nil
+	return StepIndexes[step] ~= nil
 end
 
 return AnimationScheduler

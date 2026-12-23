@@ -46,6 +46,10 @@ Damping ratio. Same read and write rules as speed.
 - `1`: critically damped
 - Greater than `1`: overdamped
 
+#### `RandomizeSpeed(Change : number) -> Spring`
+#### `RandomizeDampening(Change : number) -> Spring`
+Multiplies the speed or dampening by a random amount, up to `Change` either way. For example, `0.2` means up to 20% slower or faster. Returns the same spring.
+
 #### `OnAttached(Callback : (AttachedInstance : Instance) -> ()) -> Connection`
 Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
@@ -69,6 +73,17 @@ Use it in `Seam.New`:
 Seam.New("Frame", {
 	Position = Seam.Spring(Goal, 25, 1),
 })
+```
+
+### Making springs less uniform
+When lots of things spring at once, randomize them so they don't all move the same way:
+
+```luau
+for _, Icon in Icons do
+	Seam.New(Icon, {
+		Position = Seam.Spring(Goal, 20, 0.6):RandomizeSpeed(0.3):RandomizeDampening(0.2),
+	})
+end
 ```
 
 Multi-component types such as `Vector3`, `UDim2`, and `Color3` are unpacked into per-channel springs. When settled within a small epsilon, the spring sleeps until its target, position, or velocity changes.

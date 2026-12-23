@@ -1,8 +1,13 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
-local IsValueChanged = require(Modules.IsValueChanged)
+local Types = require(Modules.Types)
+
+-- Variables
+local Hold = Graph.Hold
+local ComputedTemplate : any -- Set below, because it needs the functions
 
 -- Called by the graph when a source changed, or by Get when the value is stale.
 local function Update(self)
@@ -19,7 +24,7 @@ local function Update(self)
 	self.IsInitialized = true
 	Graph.Commit(self)
 
-	if self.Status == "Destroyed" or IsFirstRun or not IsValueChanged(Previous, Result) then
+	if self.Status == "Destroyed" or IsFirstRun or Previous == Result then
 		return
 	end
 
@@ -27,6 +32,15 @@ local function Update(self)
 end
 
 local function Get(self) : any
+	if self.Status == "Clean" and self.IsInitialized then
+		-- Nearly every read ends here. At rank 1 every source is a plain one, and a write to those marks this right away.
+		if not Hold.IsActive or self.Rank == 1 then
+			return self.__SEAM_VALUE
+		end
+
+		Graph.Refresh(self)
+	end
+
 	local Status = self.Status
 
 	-- Never run, or a source changed while nothing was listening.
@@ -47,7 +61,7 @@ local function Destroy(self)
 	end
 end
 
-const COMPUTED_TEMPLATE = Graph.CreateTemplate({
+ComputedTemplate = Graph.CreateTemplate({
 	__SEAM_STATE = true,
 	__SEAM_OBJECT = "ComputedInstance",
 	IsInitialized = false,
@@ -57,10 +71,10 @@ const COMPUTED_TEMPLATE = Graph.CreateTemplate({
 	Destroy = Destroy,
 }, Update)
 
-return function(callback : ((value : any) -> any) -> any?)
-	local ActiveComputation = table.clone(COMPUTED_TEMPLATE)
+return Descriptions.Describe(function(callback : ((value : any) -> any) -> any?) : Types.ComputedInstance<any>
+	local ActiveComputation = table.clone(ComputedTemplate)
 
 	ActiveComputation.Callback = callback
 
 	return ActiveComputation
-end
+end, {Scoping = "Allowed"})

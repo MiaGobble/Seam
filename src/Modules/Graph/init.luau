@@ -15,6 +15,9 @@
 	A computed nobody is listening to is marked dirty and left there. It
 	runs when something reads it, through Pull.
 
+	With DeferUpdates on, step 1 only marks and queues. One flush runs once
+	the current code finishes. Reads still give the latest value.
+
 	The node is the state
 
 	There is no separate node object. A computed, an effect, or a listener
@@ -49,6 +52,9 @@ export type Node = {
 	-- Read tracking (see Tracking). Set by the first Evaluate
 	ReadIndex : number?,
 	IsReadStable : boolean?,
+
+	-- Set by Seam.Immediate. Plain sources can have it too
+	IsImmediate : boolean?,
 }
 
 -- Imports
@@ -58,11 +64,17 @@ local Edges = require(script.Edges)
 local Tracking = require(script.Tracking)
 local Pull = require(script.Pull)
 
+-- Variables
+local ListenerTemplate : Node -- Set at the bottom, because it needs the functions
+
 Graph.Notify = Scheduler.Notify
 Graph.Flush = Scheduler.Flush
 Graph.Evaluate = Tracking.Evaluate
 Graph.Commit = Tracking.Commit
 Graph.Pull = Pull.Run
+Graph.Refresh = Pull.Refresh
+Graph.Hold = Scheduler.Hold
+Graph.SetImmediate = Edges.SetImmediate
 
 local function UpdateListener(node : any)
 	if node.Status == "Destroyed" or node.Status == "Evaluating" then
@@ -84,8 +96,7 @@ local function DisconnectListener(node : any)
 	end
 
 	node.Connected = false
-	node.Status = "Destroyed"
-	Edges.Unsubscribe(node.Source, node)
+	Graph.DestroyNode(node)
 end
 
 -- Adds the graph fields to a state's fields. Build it once per kind of node, then table.clone it for each
@@ -99,18 +110,33 @@ function Graph.CreateTemplate(fields : any, update : (any) -> ()) : Node
 	return fields
 end
 
-const LISTENER_TEMPLATE = Graph.CreateTemplate({
-	Connected = true,
-	Source = false,
-	Disconnect = DisconnectListener,
-}, UpdateListener)
+local function CaptureEvaluation() : (any, number, number)
+	local Reader, EvaluatingCount = Tracking.Capture()
+
+	return Reader, EvaluatingCount, Pull.CurrentDepth
+end
+
+local function RestoreEvaluation(reader : any, evaluatingCount : number, depth : number)
+	Tracking.Restore(reader, evaluatingCount)
+	Pull.CurrentDepth = depth
+end
+
+-- Runs a new node for the first time. An error goes to whoever is creating it.
+function Graph.RunFirst(node : any)
+	local Reader, EvaluatingCount, Depth = CaptureEvaluation()
+	local IsSuccess, ErrorMessage = pcall(node.Update, node)
+
+	if not IsSuccess then
+		RestoreEvaluation(Reader, EvaluatingCount, Depth)
+		error(ErrorMessage, 0)
+	end
+end
 
 -- Runs the callback after every change to source, in the same flush.
 -- The returned node doubles as the connection: it has Connected and Disconnect, like an RBXScriptConnection.
-function Graph.Listen(source : any, callback : () -> ())
-	local Listener = table.clone(LISTENER_TEMPLATE)
+function Graph.Listen(source : any, callback : () -> ()) : any
+	local Listener = table.clone(ListenerTemplate) :: any
 
-	Listener.Source = source
 	Listener.Callback = callback
 	Edges.Subscribe(source, Listener)
 
@@ -123,7 +149,7 @@ function Graph.DestroyNode(node : any)
 
 	-- Each Unsubscribe removes the last pair.
 	for index = #node - 1, 1, -2 do
-		Edges.Unsubscribe(node[index], node)
+		Edges.Unsubscribe(node, index)
 	end
 
 	local Dependents = node.Dependents
@@ -139,6 +165,12 @@ function Graph.DestroyNode(node : any)
 	node.Dependents = nil
 end
 
-Batch.SetGraphFlush(Scheduler.Flush)
+ListenerTemplate = Graph.CreateTemplate({
+	Connected = true,
+	Disconnect = DisconnectListener,
+}, UpdateListener)
+
+Scheduler.SetEvaluationState(CaptureEvaluation, RestoreEvaluation)
+Batch.SetGraphFlush(Scheduler.RequestFlush)
 
 return Graph

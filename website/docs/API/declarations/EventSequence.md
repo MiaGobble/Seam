@@ -5,6 +5,12 @@ sidebar_position: 12
 # EventSequence
 A playable sequence of timed callbacks.
 
+:::warning
+
+`EventSequence` is deprecated since 2.1. It still works, but warns the first time you use it. Use [`Seam.Sequenced`](/docs/API/states/Sequenced) instead.
+
+:::
+
 |Type|Since|Scoped|
 |----|-----|------|
 |Declaration|0.3.4|Yes|

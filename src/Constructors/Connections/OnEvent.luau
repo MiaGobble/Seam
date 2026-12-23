@@ -1,38 +1,11 @@
--- Types
-type EventBinding = {
-	Destroy : (self : EventBinding) -> (),
-	Bind : (self : EventBinding, object : Instance, callback : (...any?) -> nil) -> RBXScriptConnection,
-}
+-- Imports
+local Modules = script.Parent.Parent.Parent.Modules
+local Bucket = require(Modules.Bucket)
+local CreateBinding = require(Modules.CreateBinding)
+local Descriptions = require(Modules.Descriptions)
 
-return function(eventName : string) : EventBinding
-	local EventBinding = {} :: EventBinding
-	local ActiveConnections = setmetatable({}, {__mode = "k"})
-
-	EventBinding.__SEAM_INDEX = "OnEvent"
-	EventBinding.__SEAM_CAN_BE_SCOPED = false
-
-	function EventBinding.Destroy(_ : EventBinding)
-		for object, connection in ActiveConnections do
-			if connection.Connected then
-				connection:Disconnect()
-			end
-
-			ActiveConnections[object] = nil
-		end
-	end
-
-	function EventBinding.Bind(_ : EventBinding, object : Instance, callback : (...any?) -> nil)
-		local ExistingConnection = ActiveConnections[object]
-
-		if ExistingConnection and ExistingConnection.Connected then
-			ExistingConnection:Disconnect()
-		end
-
-		local Connection = (object[eventName] :: RBXScriptSignal):Connect(callback)
-		ActiveConnections[object] = Connection
-
-		return Connection
-	end
-
-	return EventBinding
-end
+return Descriptions.Describe(function(eventName : string) : CreateBinding.Binding<(...any) -> (), RBXScriptConnection>
+	return CreateBinding("OnEvent", function(bucket : Bucket.Bucket, object : Instance, callback : (...any) -> ()) : RBXScriptConnection
+		return bucket:Add((object :: any)[eventName]:Connect(callback))
+	end)
+end, {Scoping = "Allowed"})

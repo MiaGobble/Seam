@@ -175,3 +175,89 @@ it("rejects objects that cannot be scoped", function()
 	expect(scope.Value).toBeNil()
 	expect(takeWarns()[1]).toContain("already destroyed")
 end)
+
+it("calls constructors kept under another name", function()
+	local scope = Scope({
+		Make = Seam.New,
+		Map = Seam.ForPairs,
+		Value = Value,
+	})
+	local source = Value({ "A" })
+	local entryValue = nil
+
+	local folder = scope:Make("Folder", { Name = "Panel" })
+	expect(folder.Name).toBe("Panel")
+
+	scope
+		:Map(source, function(_, _, name, entryScope)
+			entryValue = entryScope:Value(name)
+			return name
+		end)
+		:Get()
+	expect(entryValue:Get()).toBe("A")
+end)
+
+it("passes the scope first to a component, from an inner scope and under a built-in's name", function()
+	local seen = {}
+	local function Button(innerScope, properties)
+		table.insert(seen, { innerScope, properties.Text })
+		return innerScope:New("Folder", { Name = properties.Text })
+	end
+
+	local scope = Scope(Seam):InnerScope({ Button = Button, Value = Button })
+	local inner = scope:InnerScope()
+
+	expect(inner:Button({ Text = "Play" }).Name).toBe("Play")
+	expect(inner:Value({ Text = "Quit" }).Name).toBe("Quit")
+	expect(seen[1][1]).toBe(inner)
+	expect(seen[2][1]).toBe(inner)
+end)
+
+it("passes the scope last to a replaced New or ForPairs", function()
+	local received = {}
+	local scope = Scope({
+		New = function(...)
+			received.New = table.pack(...)
+		end,
+		ForPairs = function(...)
+			received.ForPairs = table.pack(...)
+		end,
+	})
+	local properties = {}
+
+	scope:New("Frame", properties)
+	expect(received.New.n).toBe(3)
+	expect(received.New[1]).toBe("Frame")
+	expect(received.New[2]).toBe(properties)
+	expect(received.New[3]).toBe(scope)
+
+	scope:ForPairs("Tracked", "Callback")
+	expect(received.ForPairs.n).toBe(4)
+	expect(received.ForPairs[2]).toBe("Callback")
+	expect(received.ForPairs[3]).toBeNil()
+	expect(received.ForPairs[4]).toBe(scope)
+end)
+
+it("refuses constructors that cannot be scoped", function()
+	local scope = Scope(Seam)
+
+	expect(function()
+		return scope.Children
+	end).toThrow("Children is not a valid scopable Seam object")
+	expect(function()
+		return scope.Batch
+	end).toThrow("Batch is not a valid scopable Seam object")
+end)
+
+it("owns a scope made through it", function()
+	local scope = Scope(Seam)
+	local other = scope:Scope({ Value = Value })
+	local cleaned = false
+
+	expect(other:Value(3):Get()).toBe(3)
+	other:AddObject(function()
+		cleaned = true
+	end)
+	scope:Destroy()
+	expect(cleaned).toBe(true)
+end)

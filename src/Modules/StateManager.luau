@@ -17,22 +17,48 @@ type AttachedConnection = {
 -- Imports
 local Bucket = require(script.Parent.Bucket)
 local Graph = require(script.Parent.Graph)
-local IsValueChanged = require(script.Parent.IsValueChanged)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
 -- Variables
-local BindingsBySource = setmetatable({}, {__mode = "k"}) -- One live binding per source, object, and property. A second attach replaces it
+-- One live binding per source, object, and property. A second attach replaces it.
+-- The values are weak too, because a binding points back at its source and would keep it alive. The source's bucket holds them.
+local BindingsBySource = setmetatable({}, {__mode = "kv"})
 local BindingsByInstance : {[Instance] : {[any] : boolean}} = setmetatable({}, {__mode = "k"}) :: any -- One Destroying connection per instance, shared by its bindings
 
-local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
-	local SourceBindings = BindingsBySource[source]
+-- The source's bindings, by object and then property. Destroying the source destroys them.
+local function GetSourceBindings(source : any) : {[any] : {[string] : any}}
+	local ExistingBindings = BindingsBySource[source]
 
-	if SourceBindings == nil then
-		SourceBindings = setmetatable({}, {__mode = "k"})
-		BindingsBySource[source] = SourceBindings
+	if ExistingBindings ~= nil then
+		return ExistingBindings
 	end
 
+	local SourceBindings = {}
+	local SourceBucket = source.__SEAM_BUCKET
+
+	if SourceBucket == nil then
+		SourceBucket = Bucket.new()
+		source.__SEAM_BUCKET = SourceBucket
+	end
+
+	SourceBucket:Add(function()
+		BindingsBySource[source] = nil
+
+		for _, propertyBindings in SourceBindings do
+			for _, binding in propertyBindings do
+				binding:Destroy()
+			end
+		end
+	end)
+
+	BindingsBySource[source] = SourceBindings
+
+	return SourceBindings
+end
+
+local function RememberBinding(source : any, object : any, propertyName : string, bucket : any)
+	local SourceBindings = GetSourceBindings(source)
 	local PropertyBindings = SourceBindings[object]
 
 	if PropertyBindings == nil then
@@ -42,16 +68,20 @@ local function RememberBinding(source : any, object : any, propertyName : string
 
 	local Previous = PropertyBindings[propertyName]
 
+	-- Replaced first, so the previous binding does not clear the entry as it goes
+	PropertyBindings[propertyName] = bucket
+
 	if Previous ~= nil then
-		PropertyBindings[propertyName] = nil
 		Previous:Destroy()
 	end
-
-	PropertyBindings[propertyName] = bucket
 
 	function bucket.Destroy(self)
 		if PropertyBindings[propertyName] == self then
 			PropertyBindings[propertyName] = nil
+		end
+
+		if next(PropertyBindings) == nil then
+			SourceBindings[object] = nil
 		end
 
 		Bucket.Destroy(self)
@@ -67,9 +97,8 @@ local function TrackInstanceBinding(object : Instance, bucket : any)
 		Bindings = NewBindings
 		BindingsByInstance[object] = NewBindings
 
+		-- Does not mention the instance, because the connection would then keep it alive
 		object.Destroying:Once(function()
-			BindingsByInstance[object] = nil
-
 			for binding in NewBindings do
 				binding:Destroy()
 			end
@@ -117,7 +146,7 @@ local function CreateInstanceUpdater(object : Instance, stateInstance : StateIns
 	return function()
 		local NewValue = ReadStateValue(stateInstance)
 
-		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+		if LastValue ~= nil and LastValue == NewValue then
 			return
 		end
 
@@ -144,7 +173,7 @@ local function CreateSeamObjectUpdater(object : any, stateInstance : StateInstan
 	return function()
 		local NewValue = ReadStateValue(stateInstance)
 
-		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+		if LastValue ~= nil and LastValue == NewValue then
 			return
 		end
 
@@ -153,7 +182,7 @@ local function CreateSeamObjectUpdater(object : any, stateInstance : StateInstan
 	end
 end
 
-function StateManager.AttachStateToObject(object : any, stateInstance : StateInstance)
+function StateManager.AttachStateToObject(object : any, stateInstance : StateInstance) : Bucket.Bucket
 	local ObjectType = GetObjectType(object)
 	local BucketInstance = Bucket.new()
 	local UpdateFunction : () -> ()
@@ -178,14 +207,14 @@ function StateManager.AttachStateToObject(object : any, stateInstance : StateIns
 	local IsSuccess, ErrorMessage = pcall(UpdateFunction)
 
 	if not IsSuccess then
-		warn(ErrorMessage)
+		warn(`{ErrorMessage}\n{CreateDeepTraceback()}`)
 	end
 
 	return BucketInstance
 end
 
--- Shared by every state as its Bind method. The bucket is created on first use.
-function StateManager.Bind(state : any, object : any, propertyName : string)
+-- Shared by every state as its Bind method.
+function StateManager.Bind(state : any, object : any, propertyName : string) : any
 	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
 
 	if AttachedConnections ~= nil then
@@ -197,24 +226,17 @@ function StateManager.Bind(state : any, object : any, propertyName : string)
 		end
 	end
 
-	local BucketInstance = state.__SEAM_BUCKET
-
-	if BucketInstance == nil then
-		BucketInstance = Bucket.new()
-		state.__SEAM_BUCKET = BucketInstance
-	end
-
-	BucketInstance:Add(StateManager.AttachStateToObject(object, {
+	StateManager.AttachStateToObject(object, {
 		Value = state.Get,
 		Source = state,
 		PropertyName = propertyName,
-	}))
+	})
 
 	return state
 end
 
 -- Shared by every state as its OnAttached method. Runs the callback each time Bind attaches the state to an object.
-function StateManager.OnAttached(state : any, callback : (attachedInstance : Instance) -> ())
+function StateManager.OnAttached(state : any, callback : (attachedInstance : Instance) -> ()) : AttachedConnection
 	local AttachedConnections = state.__SEAM_ATTACHED_CONNECTIONS
 
 	-- Created on first use, so a state nobody watches does not carry a list.

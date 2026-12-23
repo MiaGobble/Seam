@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 5
 aside: false
 llms: false
 clips: 
@@ -13,10 +13,10 @@ clips:
         feature: Lobby UI
         gif: high-peaks.gif
     -   game: Slap Battles
-        feature: Crate Opening UI
+        feature: Crate opening UI
         gif: slap-battles.gif
     -   game: Velocity
-        feature: Level Up
+        feature: Level up
         gif: velocity-levelup.gif
     -   game: Velocity
         feature: Play button
@@ -24,12 +24,13 @@ clips:
 ---
 
 # Showcase
-Seam has seen uage in many different places! Take a look at the showcase to see how it's been used.
+Seam has seen usage in many different places! Take a look at the showcase to see how it's been used.
 
 Games using Seam include:
 * Slap Battles
 * Velocity
 * High Peaks
+* No-Scope Arcade
 * Deep Depths
 * Mini War
 * Sell Ores

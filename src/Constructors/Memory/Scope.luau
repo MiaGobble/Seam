@@ -1,7 +1,14 @@
+-- Constants
+-- A user's own New or ForPairs takes the scope last, at this argument or later. Any other function takes it first.
+const REPLACED_SCOPE_POSITIONS : {[string] : number} = {
+	New = 3,
+	ForPairs = 4,
+}
+
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local Bucket = require(Modules.Bucket)
-local ConstructorMetadata = require(Modules.ConstructorMetadata)
 local Configuration = require(Modules.Configuration)
 local CreateDeepTraceback = require(Modules.CreateDeepTraceback)
 
@@ -36,6 +43,40 @@ local function CanUseScope(scope : any, action : string) : boolean
 
 	warn(`Attempted to {action} but scope is already destroyed: {CreateDeepTraceback()}`)
 	return false
+end
+
+-- How a scope calls an object: call(scope, ...)
+local function GetScopedCall(key : string, object : any) : (scope : any, ...any) -> ...any
+	local ObjectDescription = Descriptions.Get(object)
+
+	if ObjectDescription ~= nil then
+		if ObjectDescription.Scoping == "Forbidden" then
+			error(`{key} is not a valid scopable Seam object`)
+		end
+
+		return ObjectDescription.CallInScope or function(_, ... : any)
+			return object(...)
+		end
+	end
+
+	if typeof(object) ~= "function" then
+		error(`{key} is not a valid scopable Seam object`)
+	end
+
+	local ScopePosition = REPLACED_SCOPE_POSITIONS[key]
+
+	if ScopePosition == nil then
+		return object
+	end
+
+	return function(scope : any, ... : any)
+		local Arguments = table.pack(...)
+		local Position = math.max(Arguments.n + 1, ScopePosition)
+
+		Arguments[Position] = scope
+
+		return object(table.unpack(Arguments, 1, Position))
+	end
 end
 
 -- Takes ownership of scopedObjects, so callers pass a table nobody else holds
@@ -155,41 +196,21 @@ local function CreateScope(scopedObjects : {[string] : any})
 			return nil
 		end
 
-		local CanBeScoped = ConstructorMetadata.GetCanBeScoped(Object)
+		local Call = GetScopedCall(key, Object)
+		local ObjectDescription = Descriptions.Get(Object)
+		local IsSelfTracked = ObjectDescription ~= nil and ObjectDescription.IsSelfTracked == true
 
-		if typeof(Object) == "function" then
-			if CanBeScoped ~= nil and CanBeScoped ~= true then
-				error("Object is not a valid scopable Seam object")
-			end
-		elseif typeof(Object) ~= "table" or CanBeScoped ~= true then
-			error("Object is not a valid scopable Seam object")
-		end
-
-		-- Calls the object and adds whatever it returns to the scope's bucket
-		local function Wrapper(_, ...)
+		-- Calls the object and adds whatever it returns to the scope's bucket, unless it does that itself
+		local function Wrapper(_, ... : any)
 			if not CanUseScope(self, `use something in scope ({key})`) then
 				return
 			end
 
-			local Tuple
-
-			if key == "New" then
-				-- New takes the scope as its last argument
-				local Arguments = {...}
-
-				table.insert(Arguments, self)
-				Tuple = {Object(table.unpack(Arguments))}
-			elseif key == "ForPairs" then
-				-- ForPairs takes the scope after its optional comparator, so each entry gets an inner scope
-				local TrackedValue, Callback, IsEqual = ...
-
-				Tuple = {Object(TrackedValue, Callback, IsEqual, self)}
-			elseif typeof(Object) == "function" and CanBeScoped == nil then
-				-- A non-Seam function takes the scope as its first argument
-				Tuple = {Object(self, ...)}
-			else
-				Tuple = {Object(...)}
+			if IsSelfTracked then
+				return Call(self, ...)
 			end
+
+			local Tuple = {Call(self, ...)}
 
 			if #Tuple == 0 then
 				return
@@ -218,7 +239,7 @@ local function CreateScope(scopedObjects : {[string] : any})
 	return ScopeInstance
 end
 
-return function(scopedObjects : {[string] : any}?)
+return Descriptions.Describe(function(scopedObjects : {[string] : any}?)
 	-- Cloned so later changes to the caller's table do not reach the scope
 	return CreateScope(if scopedObjects ~= nil then table.clone(scopedObjects) else {})
-end
+end, {Scoping = "Allowed"})

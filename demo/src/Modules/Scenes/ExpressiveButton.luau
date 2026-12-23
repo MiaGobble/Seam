@@ -37,7 +37,7 @@ local Seam = require(Packages.Seam)
 local Timeline = require(Modules.Timeline)
 
 ExpressiveButton.Title = "Expressive buttons"
-ExpressiveButton.Features = {"OnEvent", "Spring", "Computed", "EventSequence"}
+ExpressiveButton.Features = {"OnEvent", "Spring", "Computed", "Sequenced"}
 ExpressiveButton.Code = [[
 local State = Scope:Value("Idle")
 local Presses = Scope:Value(0)
@@ -172,7 +172,7 @@ function ExpressiveButton.Play(scope : any, stage : Frame)
 		State:Set("Idle")
 	end)
 
-	scope:EventSequence(Keyframes):Play()
+	scope:Sequenced(Keyframes)
 	Timeline.WaitExact(SEQUENCE_LENGTH) -- The sequence keeps its own clock
 end
 

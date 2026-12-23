@@ -3,7 +3,7 @@ const columns = [
   {
     title: 'Docs',
     links: [
-      {text: 'Tutorials', href: '/docs/getting-started'},
+      {text: 'Tutorials', href: '/docs/why-use-seam'},
       {text: 'API', href: '/docs/API/declarations/New'},
     ],
   },

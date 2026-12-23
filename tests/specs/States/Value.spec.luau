@@ -104,3 +104,28 @@ it("rejects writes after it is locked and still allows reads", function()
 	end).toThrow("Attempt to modify value when locked.")
 	expect(state:Get()).toBe("open")
 end)
+
+it("can still be bound after it was bound and then locked", function()
+	local name = Value("Panel")
+	name:Bind(Instance.new("Folder"), "Name")
+	name:Lock()
+
+	local folder = Seam.New("Folder", { Name = name })
+	expect(folder.Name).toBe("Panel")
+end)
+
+it("can be bound again after its bindings were destroyed", function()
+	local name = Value("Panel")
+	local first, second = Instance.new("Folder"), Instance.new("Folder")
+
+	name:Bind(first, "Name")
+	name:Destroy()
+	name:Bind(second, "Name")
+	name:Set("Drawer")
+	expect(first.Name).toBe("Panel")
+	expect(second.Name).toBe("Drawer")
+
+	name:Destroy()
+	name:Set("Ignored")
+	expect(second.Name).toBe("Drawer")
+end)

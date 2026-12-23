@@ -26,7 +26,7 @@ local IsState = require(Utilities.IsState)
 
 -- Variables
 local Reader : Node = nil -- The node whose callback is running
-local Evaluating : {Node} = {} -- Nodes between Evaluate and Commit, innermost last. Pull clears their flags if a read throws
+local Evaluating : {Node} = {} -- Nodes between Evaluate and Commit, innermost last. Restore clears their flags after an error
 local EvaluatingCount = 0
 local NewReadsByDepth : {{any}} = {} -- Reads collected after a run stops matching, one reusable list per nesting depth
 
@@ -53,65 +53,54 @@ end
 
 -- Makes the node's source pairs match this run: the matching prefix, then the new reads, in read order.
 local function Relink(node : Node)
-	local NewReads = GetNewReads()
-	local Wanted = {}
+	local NewReads = GetNewReads() -- Holds each source once, and none from the prefix (see Use)
+	local FirstNewIndex = node.ReadIndex
 
-	for index = 1, node.ReadIndex - 2, 2 do
-		table.insert(Wanted, node[index])
-	end
-
-	for _, source in NewReads do
-		if not table.find(Wanted, source) then
-			table.insert(Wanted, source)
-		end
-	end
-
-	table.clear(NewReads)
-
-	-- Unsubscribe swaps the last pair into this index, so only move on after a kept source.
-	local Index = 1
+	-- Drop the sources nobody read. Unsubscribe swaps the last pair into this index, so only move on after a kept one.
+	local Index = FirstNewIndex
 
 	while Index <= #node do
 		local Source = node[Index]
 
-		if table.find(Wanted, Source) then
+		if table.find(NewReads, Source) then
 			Index += 2
 		else
-			Edges.Unsubscribe(Source, node)
+			Edges.Unsubscribe(node, Index)
 		end
 	end
 
 	-- Link what is missing, then put every pair at its read position so the next run can compare in order.
-	for position, source in Wanted do
-		local Found = Edges.FindSource(node, source)
+	for position, source in NewReads do
+		local Target = FirstNewIndex + (position - 1) * 2
+		local Found = Edges.FindSource(node, source, Target) -- Everything before Target is already in place
 
 		if Found == nil then
 			Edges.Subscribe(source, node)
 			Found = #node - 1
 		end
 
-		local Target = position * 2 - 1
-
 		if Found ~= Target then
 			node[Found], node[Target] = node[Target], node[Found]
 			node[Found + 1], node[Target + 1] = node[Target + 1], node[Found + 1]
 		end
 	end
+
+	table.clear(NewReads)
 end
 
 function Tracking.Use(value : any)
-	if not IsState(value) then
-		return value
-	end
-
 	local Node = Reader
 	local Cursor = Node.ReadIndex
 
 	if Node.IsReadStable then
-		-- Same source as last run, in the same place.
-		if Node[Cursor] == value then
+		-- Same source as last run, in the same place. It was linked as a state, so there is nothing to check.
+		if value ~= nil and Node[Cursor] == value then
 			Node.ReadIndex = Cursor + 2
 			return value:Get()
+		end
+
+		if not IsState(value) then
+			return value
 		end
 
 		-- A second read of a source already seen this run.
@@ -120,6 +109,8 @@ function Tracking.Use(value : any)
 		end
 
 		Node.IsReadStable = false
+	elseif not IsState(value) then
+		return value
 	elseif WasReadBefore(Node, value, Cursor) or table.find(GetNewReads(), value) then
 		return value:Get()
 	end
@@ -151,12 +142,13 @@ end
 -- Links the reads from Evaluate, then marks the node clean.
 -- Linking can flush, and this run already read the sources it is linking, so it stays Evaluating until the end.
 function Tracking.Commit(node : Node)
-	local IsUnchanged = node.IsReadStable and node.ReadIndex > #node -- Every source was read again, in order
-
-	if node.Status == "Destroyed" then
-		table.clear(GetNewReads())
-	elseif not IsUnchanged then
-		Relink(node)
+	-- Nearly every run reads the same sources again, in order, and has nothing to link
+	if not node.IsReadStable or node.ReadIndex <= #node then
+		if node.Status == "Destroyed" then
+			table.clear(GetNewReads())
+		else
+			Relink(node)
+		end
 	end
 
 	Evaluating[EvaluatingCount] = nil
@@ -167,9 +159,14 @@ function Tracking.Commit(node : Node)
 	end
 end
 
--- Marks clean every node a failed read left evaluating.
-function Tracking.Reset()
-	for index = EvaluatingCount, 1, -1 do
+-- The reader and evaluation depth right now, for Restore to go back to
+function Tracking.Capture() : (Node, number)
+	return Reader, EvaluatingCount
+end
+
+-- Goes back to a captured point after an error, and marks clean every node that started evaluating since.
+function Tracking.Restore(reader : Node, evaluatingCount : number)
+	for index = EvaluatingCount, evaluatingCount + 1, -1 do
 		local Node = Evaluating[index]
 
 		if Node.Status == "Evaluating" then
@@ -185,8 +182,8 @@ function Tracking.Reset()
 		end
 	end
 
-	EvaluatingCount = 0
-	Reader = nil
+	EvaluatingCount = evaluatingCount
+	Reader = reader
 end
 
 return Tracking

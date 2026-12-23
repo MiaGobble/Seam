@@ -1,19 +1,25 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
+local Configuration = require(Modules.Configuration)
 local Graph = require(Modules.Graph)
-local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 local FrameLimiter = require(Modules.FrameLimiter)
 
-return function(callback : (number) -> any?)
+local function GetFrameInterval() : number
+	return 1 / Configuration.Get("MaxRenderedFPS")
+end
+
+return Descriptions.Describe(function(callback : (number) -> any?) : Types.RenderedInstance<any>
 	-- The callback runs every frame. Listeners wake only when the value changes.
 	local BucketInstance = Bucket.new()
 	local CurrentValue = nil
 	local IsInitialized = false
 	local LastFrame = os.clock()
-	local Limiter = FrameLimiter.new("MaxRenderedFPS")
+	local Limiter = FrameLimiter.new(GetFrameInterval)
 	local ActiveComputation : any
 
 	local function WrappedCallback()
@@ -35,7 +41,7 @@ return function(callback : (number) -> any?)
 		CurrentValue = NextValue
 		IsInitialized = true
 
-		if not IsValueChanged(Previous, NextValue) then
+		if Previous == NextValue then
 			return
 		end
 
@@ -66,4 +72,4 @@ return function(callback : (number) -> any?)
 	}
 
 	return ActiveComputation
-end
+end, {Scoping = "Allowed"})

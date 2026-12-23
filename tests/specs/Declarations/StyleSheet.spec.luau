@@ -103,3 +103,23 @@ it("warns for invalid stylesheets and properties", function()
 	StyleSheet(folder, StyleSheet.group({ A = sheet }))
 	expect(takeWarns()[3]).toContain("explicit key")
 end)
+
+it("restores the original attribute when several rules set it", function()
+	local folder = Instance.new("Folder")
+	local role = Seam.Value("state")
+	folder:SetAttribute("Role", "original")
+
+	local sheet = StyleSheet.new()
+	sheet:Style("Folder")({ [Seam.Attribute("Role")] = "first" })
+	sheet:Style("Folder")({ [Seam.Attribute("Role")] = role })
+	sheet:Style("Folder")({ [Seam.Attribute("Role")] = "last" })
+
+	sheet:Apply(folder)
+	expect(folder:GetAttribute("Role")).toBe("last")
+
+	sheet:Unapply(folder)
+	expect(folder:GetAttribute("Role")).toBe("original")
+
+	role:Set("later")
+	expect(folder:GetAttribute("Role")).toBe("original")
+end)

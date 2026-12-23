@@ -5,15 +5,17 @@ const TweenService = game:GetService("TweenService")
 local Constructors = script.Parent.Parent.Parent
 local Utilities = Constructors.Utilities
 local Modules = Constructors.Parent.Modules
+local Descriptions = require(Modules.Descriptions)
 local GetValue = require(Utilities.GetValue)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
+local Types = require(Modules.Types)
 local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
-local IsValueChanged = require(Modules.IsValueChanged)
+local Follow = require(Modules.Follow)
 
-return function(value : any, tweenInformation : any)
+return Descriptions.Describe(function(value : any, tweenInformation : any) : Types.TweenInstance<any>
 	local CurrentTarget = GetValue(value)
 	local ValueType = typeof(CurrentTarget)
 
@@ -26,10 +28,11 @@ return function(value : any, tweenInformation : any)
 	local BucketInstance = Bucket.new()
 	local CurrentValue = CurrentTarget
 	local IsDestroyed = false
+	local TimeScale = 1
 	local ActiveValue : any
 
 	local function GetAlpha(thisTweenInformation : TweenInfo) : number
-		local Duration = thisTweenInformation.Time
+		local Duration = thisTweenInformation.Time * TimeScale
 
 		if Duration <= 0 then
 			return 1
@@ -39,7 +42,7 @@ return function(value : any, tweenInformation : any)
 	end
 
 	local function Publish(nextValue : any)
-		if not IsValueChanged(CurrentValue, nextValue) then
+		if CurrentValue == nextValue then
 			return
 		end
 
@@ -142,6 +145,12 @@ return function(value : any, tweenInformation : any)
 		tweenInformation = newTweenInformation
 	end
 
+	local function RandomizeTime(self, change : number) : any
+		TimeScale = 1 + change * (math.random() * 2 - 1)
+
+		return self
+	end
+
 	local function Destroy()
 		IsDestroyed = true
 		AnimationScheduler.Remove(Step)
@@ -158,14 +167,15 @@ return function(value : any, tweenInformation : any)
 		SetTarget = SetTarget,
 		GetTweenInfo = GetTweenInfo,
 		SetTweenInfo = SetTweenInfo,
+		RandomizeTime = RandomizeTime,
 		Bind = StateManager.Bind,
 		OnAttached = StateManager.OnAttached,
 		Destroy = Destroy,
 	}
 
-	if typeof(value) == "table" and value.__SEAM_OBJECT then
-		value:Bind(ActiveValue, "Target")
-	end
+	Follow(value, BucketInstance, function(newValue : any)
+		SetTarget(nil, newValue)
+	end)
 
 	return ActiveValue
-end
+end, {Scoping = "Allowed"})

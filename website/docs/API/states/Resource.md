@@ -1,5 +1,5 @@
 ---
-sidebar_position: 8
+sidebar_position: 18
 ---
 
 # Resource
@@ -35,7 +35,7 @@ Error from the last failed callback, if any.
 Runs `Callback` each time `Seam.New` applies this state to an instance property. Reading the state does not count. Disconnect the returned connection to stop.
 
 #### `Refresh()`
-Starts a new load. Increments an internal request id so stale async completions are ignored.
+Starts a new load. Increments an internal request ID so stale async completions are ignored.
 
 #### `Destroy()`
 Cleans up the resource.

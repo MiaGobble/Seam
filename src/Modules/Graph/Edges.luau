@@ -24,9 +24,9 @@ local Scheduler = require(script.Parent.Scheduler)
 -- Variables
 local RaisingNodes : {[Node] : boolean} = {} -- Guards SetRank against a cycle
 
--- Returns where the pair for this source starts in the node's array part.
-function Edges.FindSource(node : Node, source : any) : number?
-	for index = 1, #node, 2 do
+-- Returns where the pair for this source starts in the node's array part, searching from startIndex on.
+function Edges.FindSource(node : Node, source : any, startIndex : number) : number?
+	for index = startIndex, #node, 2 do
 		if node[index] == source then
 			return index
 		end
@@ -35,20 +35,21 @@ function Edges.FindSource(node : Node, source : any) : number?
 	return nil
 end
 
--- Drops the pair from the reader only. The source's Dependents list is left alone.
+-- Drops a source that is being destroyed from one of its readers. The reader can be in the middle of a run, so the
+-- other pairs stay in read order, and ReadIndex stays on the same pair.
 function Edges.ForgetSource(node : Node, source : any)
-	local Index = Edges.FindSource(node, source)
+	local PairIndex = Edges.FindSource(node, source, 1)
 
-	if Index == nil then
+	if PairIndex == nil then
 		return
 	end
 
-	local LastIndex = #node - 1
+	table.remove(node, PairIndex + 1)
+	table.remove(node, PairIndex)
 
-	node[Index] = node[LastIndex]
-	node[Index + 1] = node[LastIndex + 1]
-	node[LastIndex + 1] = nil
-	node[LastIndex] = nil
+	if node.ReadIndex ~= nil and PairIndex < node.ReadIndex then
+		node.ReadIndex -= 2
+	end
 end
 
 -- Raises a node's rank, then its readers'. A dirty node is queued again at the new rank.
@@ -75,11 +76,22 @@ function Edges.SetRank(node : Node, rank : number)
 	RaisingNodes[node] = nil
 end
 
-function Edges.Subscribe(source : any, node : Node)
-	if Edges.FindSource(node, source) ~= nil then
+-- Makes changes to the node flush right away. Its sources are marked too, because a change to them is a change to
+-- the node. Like a rank, the mark is never taken back.
+function Edges.SetImmediate(node : any)
+	if node.IsImmediate then
 		return
 	end
 
+	node.IsImmediate = true
+
+	for index = 1, #node, 2 do
+		Edges.SetImmediate(node[index])
+	end
+end
+
+-- Links a source the node is not linked to yet.
+function Edges.Subscribe(source : any, node : Node)
 	local Dependents = source.Dependents
 
 	if Dependents == nil then
@@ -96,22 +108,22 @@ function Edges.Subscribe(source : any, node : Node)
 
 	Edges.SetRank(node, (source.Rank or 0) + 1)
 
+	if node.IsImmediate then
+		Edges.SetImmediate(source)
+	end
+
 	-- A computed that was left dirty for lack of readers has one now.
 	if source.Status == "Dirty" then
 		Scheduler.Queue(source)
 	end
 end
 
--- Swap-removes the node from the source's Dependents, then fixes the index stored by the reader that moved.
-function Edges.Unsubscribe(source : any, node : Node)
-	local PairIndex = Edges.FindSource(node, source)
-
-	if PairIndex == nil then
-		return
-	end
-
-	local Dependents = source.Dependents
-	local DependentIndex = node[PairIndex + 1]
+-- Unlinks the source at pairIndex with a swap-remove on both ends. On the source's end, that moves another reader, so
+-- the index it stored is fixed.
+function Edges.Unsubscribe(node : Node, pairIndex : number)
+	local Source = node[pairIndex]
+	local Dependents = Source.Dependents
+	local DependentIndex = node[pairIndex + 1]
 
 	if Dependents ~= nil then
 		local LastIndex = #Dependents
@@ -120,7 +132,8 @@ function Edges.Unsubscribe(source : any, node : Node)
 		if DependentIndex ~= LastIndex then
 			Dependents[DependentIndex] = Moved
 
-			local MovedPairIndex = Edges.FindSource(Moved, source)
+			-- Readers of one source often read the same list of sources, so look in the same place first
+			local MovedPairIndex = if Moved[pairIndex] == Source then pairIndex else Edges.FindSource(Moved, Source, 1)
 
 			if MovedPairIndex ~= nil then
 				Moved[MovedPairIndex + 1] = DependentIndex
@@ -130,11 +143,16 @@ function Edges.Unsubscribe(source : any, node : Node)
 		Dependents[LastIndex] = nil
 
 		if LastIndex == 1 then
-			source.Dependents = nil
+			Source.Dependents = nil
 		end
 	end
 
-	Edges.ForgetSource(node, source)
+	local LastPairIndex = #node - 1
+
+	node[pairIndex] = node[LastPairIndex]
+	node[pairIndex + 1] = node[LastPairIndex + 1]
+	node[LastPairIndex + 1] = nil
+	node[LastPairIndex] = nil
 end
 
 return Edges
