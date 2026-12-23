@@ -106,3 +106,11 @@ it("rejects malformed keyframes", function()
 		})
 	end).toThrow("needs callback")
 end)
+
+it("only warns once that it is deprecated", function()
+	EventSequence({}) -- Warns here, unless an earlier spec already used it
+	takeWarns()
+
+	EventSequence({})
+	expect(takeWarns()).toEqual({})
+end)
