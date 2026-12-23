@@ -1,11 +1,16 @@
 -- Imports
 local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
+local Configuration = require(Modules.Configuration)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 local FrameLimiter = require(Modules.FrameLimiter)
+
+local function GetFrameInterval() : number
+	return 1 / Configuration.Get("MaxRenderedFPS")
+end
 
 return Descriptions.Describe(function(callback : (number) -> any?)
 	-- The callback runs every frame. Listeners wake only when the value changes.
@@ -13,7 +18,7 @@ return Descriptions.Describe(function(callback : (number) -> any?)
 	local CurrentValue = nil
 	local IsInitialized = false
 	local LastFrame = os.clock()
-	local Limiter = FrameLimiter.new("MaxRenderedFPS")
+	local Limiter = FrameLimiter.new(GetFrameInterval)
 	local ActiveComputation : any
 
 	local function WrappedCallback()
