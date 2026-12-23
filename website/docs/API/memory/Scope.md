@@ -26,6 +26,8 @@ Scoped version of `Seam.New`.
 #### `ForPairs(TrackedValue, Callback, IsEqual?) -> ForPairs`
 #### `Resource(Callback) -> Resource`
 #### `Bezier(Alpha, Origin, Midpoint, Target) -> Bezier`
+#### `Lerp(State, Min, Max) -> Lerp`
+#### `Match(Source, Conditions) -> Match`
 #### `Spring(Target, Speed, Dampening) -> Spring`
 #### `Tween(Target, TweenInfo) -> Tween`
 #### `Rendered(Callback) -> Rendered`
