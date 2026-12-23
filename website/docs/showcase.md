@@ -30,6 +30,7 @@ Games using Seam include:
 * Slap Battles
 * Velocity
 * High Peaks
+* No-Scope Arcade
 * Deep Depths
 * Mini War
 * Sell Ores
