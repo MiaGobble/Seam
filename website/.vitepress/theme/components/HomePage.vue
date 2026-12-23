@@ -40,7 +40,7 @@
       </section>
 
       <div class="buttons fade-in">
-        <a href="/docs/getting-started" class="button primary">Tutorials</a>
+        <a href="/docs/why-use-seam" class="button primary">Tutorials</a>
         <a href="/docs/API/declarations/New" class="button">API</a>
         <a href="/blog/" class="button">Blog</a>
       </div>
