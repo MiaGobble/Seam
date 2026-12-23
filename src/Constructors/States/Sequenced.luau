@@ -120,5 +120,10 @@ return Descriptions.Describe(function(sequence : {Keyframe}, properties : Proper
 
 	Wake()
 
+	-- Keyframes with no wait play right away, so the state can start with a value
+	if AnimationScheduler.IsActive(Step) and Step() then
+		AnimationScheduler.Remove(Step)
+	end
+
 	return ActiveSequenced
 end, {Scoping = "Allowed"})
