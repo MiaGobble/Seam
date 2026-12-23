@@ -34,11 +34,13 @@ Scoped version of `Seam.New`.
 #### `Hold(Target, Interval) -> Hold`
 #### `Delay(Source, DelayTime) -> Delay`
 #### `Randomizer(Min, Max, UpdateInterval) -> Randomizer`
+#### `Derivative(Mover) -> Derivative`
+#### `Sequenced(Sequence, Properties?) -> Sequenced`
 #### `MapValues(Userdata) -> {[any] : Value}`
 #### `Spring(Target, Speed, Dampening) -> Spring`
 #### `Tween(Target, TweenInfo) -> Tween`
 #### `Rendered(Callback) -> Rendered`
-#### `EventSequence(Keyframes) -> EventSequence`
+#### `EventSequence(Keyframes) -> EventSequence` (deprecated)
 #### `OnChanged(Object, Callback) -> RBXScriptConnection | Connection`
 #### `OnAttributeChanged(AttributeName)`
 #### `OnEvent(EventName)`
