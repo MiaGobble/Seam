@@ -6,6 +6,7 @@ local StateManager = require(Modules.StateManager)
 
 -- Variables
 local Hold = Graph.Hold
+local ComputedTemplate : any -- Set below, because it needs the functions
 
 -- Called by the graph when a source changed, or by Get when the value is stale.
 local function Update(self)
@@ -59,7 +60,7 @@ local function Destroy(self)
 	end
 end
 
-const COMPUTED_TEMPLATE = Graph.CreateTemplate({
+ComputedTemplate = Graph.CreateTemplate({
 	__SEAM_STATE = true,
 	__SEAM_OBJECT = "ComputedInstance",
 	IsInitialized = false,
@@ -70,7 +71,7 @@ const COMPUTED_TEMPLATE = Graph.CreateTemplate({
 }, Update)
 
 return Descriptions.Describe(function(callback : ((value : any) -> any) -> any?)
-	local ActiveComputation = table.clone(COMPUTED_TEMPLATE)
+	local ActiveComputation = table.clone(ComputedTemplate)
 
 	ActiveComputation.Callback = callback
 
