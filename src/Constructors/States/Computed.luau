@@ -3,7 +3,6 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
-local IsValueChanged = require(Modules.IsValueChanged)
 
 -- Variables
 local Hold = Graph.Hold
@@ -23,7 +22,7 @@ local function Update(self)
 	self.IsInitialized = true
 	Graph.Commit(self)
 
-	if self.Status == "Destroyed" or IsFirstRun or not IsValueChanged(Previous, Result) then
+	if self.Status == "Destroyed" or IsFirstRun or Previous == Result then
 		return
 	end
 
@@ -32,8 +31,8 @@ end
 
 local function Get(self) : any
 	if self.Status == "Clean" and self.IsInitialized then
-		-- Nearly every read ends here
-		if not Hold.IsActive then
+		-- Nearly every read ends here. At rank 1 every source is a plain one, and a write to those marks this right away.
+		if not Hold.IsActive or self.Rank == 1 then
 			return self.__SEAM_VALUE
 		end
 

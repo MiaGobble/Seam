@@ -17,7 +17,6 @@ type AttachedConnection = {
 -- Imports
 local Bucket = require(script.Parent.Bucket)
 local Graph = require(script.Parent.Graph)
-local IsValueChanged = require(script.Parent.IsValueChanged)
 local UpdateSignals = require(script.Parent.UpdateSignals)
 local CreateDeepTraceback = require(script.Parent.CreateDeepTraceback)
 
@@ -147,7 +146,7 @@ local function CreateInstanceUpdater(object : Instance, stateInstance : StateIns
 	return function()
 		local NewValue = ReadStateValue(stateInstance)
 
-		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+		if LastValue ~= nil and LastValue == NewValue then
 			return
 		end
 
@@ -174,7 +173,7 @@ local function CreateSeamObjectUpdater(object : any, stateInstance : StateInstan
 	return function()
 		local NewValue = ReadStateValue(stateInstance)
 
-		if LastValue ~= nil and not IsValueChanged(LastValue, NewValue) then
+		if LastValue ~= nil and LastValue == NewValue then
 			return
 		end
 

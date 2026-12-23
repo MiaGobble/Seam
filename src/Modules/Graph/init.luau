@@ -129,6 +129,7 @@ function Graph.RunFirst(node : any)
 	end
 end
 
+-- TODO: Move this to the top of the file
 const LISTENER_TEMPLATE = Graph.CreateTemplate({
 	Connected = true,
 	Disconnect = DisconnectListener,

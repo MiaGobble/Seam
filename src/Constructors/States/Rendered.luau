@@ -2,7 +2,6 @@
 local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
-local IsValueChanged = require(Modules.IsValueChanged)
 local StateManager = require(Modules.StateManager)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
@@ -36,7 +35,7 @@ return Descriptions.Describe(function(callback : (number) -> any?)
 		CurrentValue = NextValue
 		IsInitialized = true
 
-		if not IsValueChanged(Previous, NextValue) then
+		if Previous == NextValue then
 			return
 		end
 

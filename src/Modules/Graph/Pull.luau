@@ -85,6 +85,8 @@ end
 
 local function RunNested(node : Node)
 	if Depth >= SEGMENT_DEPTH then
+		-- Question for Claude: Why do we need to separate RunInSegments as another function?
+		-- I feel like having it separated can be a bit weird. Does it not affect performance?
 		RunInSegments(node)
 		return
 	end

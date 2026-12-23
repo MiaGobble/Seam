@@ -3,7 +3,6 @@ local Modules = script.Parent.Parent.Parent.Modules
 local Descriptions = require(Modules.Descriptions)
 local Graph = require(Modules.Graph)
 local StateManager = require(Modules.StateManager)
-local IsValueChanged = require(Modules.IsValueChanged)
 local Configuration = require(Modules.Configuration)
 
 -- A copy to change, or the table itself when CloneTableValues is off
@@ -91,23 +90,20 @@ end
 local function Set(self, newValue : any)
 	AssertNotLocked(self)
 
-	local ValueType = self.__SEAM_TYPE
-
-	if Configuration.Get("IgnoreValueType") then
-		-- Still tracked, so turning the setting off locks to the current type
-		if newValue ~= nil then
-			self.__SEAM_TYPE = typeof(newValue)
-		end
-	elseif ValueType ~= nil then
-		if newValue ~= nil and typeof(newValue) ~= ValueType then
-			error(`Invalid value type! Expected {ValueType}, got {typeof(newValue)}`)
-		end
-	elseif newValue ~= nil then
-		self.__SEAM_TYPE = typeof(newValue)
+	if self.__SEAM_VALUE == newValue then
+		return
 	end
 
-	if not IsValueChanged(self.__SEAM_VALUE, newValue) then
-		return
+	local ValueType = self.__SEAM_TYPE
+	local NewType = typeof(newValue)
+
+	if newValue ~= nil and NewType ~= ValueType then
+		if ValueType ~= nil and not Configuration.Get("IgnoreValueType") then
+			error(`Invalid value type! Expected {ValueType}, got {NewType}`)
+		end
+
+		-- Tracked even with IgnoreValueType on, so turning it off locks to the current type
+		self.__SEAM_TYPE = NewType
 	end
 
 	self.__SEAM_VALUE = newValue

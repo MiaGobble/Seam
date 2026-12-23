@@ -12,7 +12,6 @@ local StateManager = require(Modules.StateManager)
 local ValuePacker = require(Modules.ValuePacker)
 local AnimationScheduler = require(Modules.AnimationScheduler)
 local Bucket = require(Modules.Bucket)
-local IsValueChanged = require(Modules.IsValueChanged)
 local Follow = require(Modules.Follow)
 
 return Descriptions.Describe(function(value : any, tweenInformation : any)
@@ -41,7 +40,7 @@ return Descriptions.Describe(function(value : any, tweenInformation : any)
 	end
 
 	local function Publish(nextValue : any)
-		if not IsValueChanged(CurrentValue, nextValue) then
+		if CurrentValue == nextValue then
 			return
 		end
 
