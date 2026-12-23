@@ -4,7 +4,15 @@ local Descriptions = require(Modules.Descriptions)
 local Bucket = require(Modules.Bucket)
 local UpdateSignals = require(Modules.UpdateSignals)
 
+-- Variables
+local HasWarned = false
+
 return Descriptions.Describe(function(sequenceKeyframes : {{any}}) : any
+	if not HasWarned then
+		HasWarned = true
+		warn("Seam.EventSequence is deprecated. Use Seam.Sequenced instead")
+	end
+
 	local CurrentTime = 0
 	local PlayedIndexes = {}
 	local EventSequenceInstance = {}
