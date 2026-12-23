@@ -1,6 +1,6 @@
 [package]
 name = "miagobble/seam"
-version = "2.0.2"
+version = "2.1.0"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 description = "A reactive state and animation library for Roblox"
